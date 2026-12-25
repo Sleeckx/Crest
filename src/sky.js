@@ -150,7 +150,7 @@ export function ornaments(c,stage,art,game){
     const sz=u*(.048+.025*cos(t*2.4+i))*clamp(1.3-Math.abs(stage.px(game.x)-x)/w,.48,1);
     sparkle(c,x,y,sz,game.night>.7?'#fffbd9':'#fffcf1',.88);
   }
-  if(game.dancing||game.asleep||game.gameActive)return;
+  if(game.performing||game.asleep||game.gameActive)return;
   const ax=min(.349*w,1.322*u);
   const alpha=.89*(1-game.night*.77);
   const x=cx-ax+(.124*tilt+.041*cos(t*1.275))*u;

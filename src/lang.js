@@ -91,6 +91,10 @@ Pick a treat|Kies iets lekkers|Escolhe uma guloseima
 Play together|Samen spelen|Vamos brincar!
 Pick a trick|Kies een trucje|Escolhe um truque
 Pick a song|Kies een liedje|Escolhe uma música
+Sing|Zingen|Cantar
+Next song|Volgend liedje|Música seguinte
+Previous song|Vorig liedje|Música anterior
+Tap or slide to sing a duet|Tik of veeg om samen te zingen|Toca ou desliza o dedo para cantarmos em dueto
 Drum solo|Drumsolo|Solo de bateria
 Tap to toss or flick the ball|Tik of veeg om te gooien|Toca ou desliza o dedo para lançar a bola
 Pop together · Tap the sky for more|Prik samen · Tik voor meer bellen|Rebenta as bolhas comigo! Toca no céu para fazer mais
@@ -110,7 +114,7 @@ Hold for a cuddle|Houd vast voor een knuffel|Mantém o dedo no ecrã para um abr
 Tap a paw for a high five|Tik op een pootje voor een high five|Toca na patinha para dar mais cinco!
 Rub to pet or drag up to lift|Aai of sleep omhoog om op te tillen|Faz-me festinhas ou arrasta-me para cima
 Music|Muziek|Música
-Soft background music and dance tunes|Zachte muziek en dansliedjes|Música de fundo suave e músicas para dançar
+Background music, dancing and singing|Achtergrondmuziek, dansen en zingen|Música de fundo, dança e canto
 Tilt & shake|Kantelen en schudden|Inclinar e abanar
 Tilt to lean or roll the ball. Shake gently for a spin.|Kantel om te leunen of de bal te rollen. Schud zachtjes voor een draai.|Inclina o telemóvel para o Crest se inclinar ou para fazeres rolar a bola. Abana-o de leve para o Crest dar uma volta.
 Haptics|Trillingen|Vibração
@@ -244,7 +248,7 @@ export const guides=[
   ['paw','Play together','Samen spelen','Brincar juntos','Tap the paw for activities. Tap the toy Crest brings to play.','Tik op het pootje voor het menu. Tik op het speelgoed dat Crest brengt om mee te spelen.','Toca na patinha para abrir o menu. Se o Crest te trouxer um brinquedo, toca nele para começar a jogar.'],
   ['sweet','Treats','Lekkernijen','Guloseimas','Tap the sky to drop a treat or choose one under Feed.','Tik in de lucht voor iets lekkers of kies een hapje bij Voeren.','Toca no céu para fazer cair um doce ou escolhe uma guloseima em «Dar comida».'],
   ['paw','Touch & cuddle','Aaien en knuffelen','Mimos e cócegas','Tap a foot for a high five. Tickle it for giggles. Rub the belly for a purr. Drag up to lift or tap twice to jump.','Tik op een voetje voor een high five. Kietel het voor gegiechel. Aai de buik om gespin te horen. Sleep omhoog om op te tillen of tik twee keer voor een sprong.','Toca num pezinho para dar mais cinco. Faz-lhe cócegas para o ouvires rir ou festinhas na barriga para o ouvires ronronar. Arrasta-o para cima para lhe pegares ao colo ou toca duas vezes para ele saltar.'],
-  ['dance','Make music','Samen muziek maken','Fazer música','Choose a song under Dance. Tap or swipe along, then pause to hear Crest answer. Open Music to switch songs or stop.','Kies een liedje bij Dansen. Tik of veeg mee en pauzeer om Crest te horen antwoorden. Open Muziek om van liedje te wisselen of te stoppen.','Escolhe uma música em «Dançar». Toca no ecrã ou desliza o dedo ao ritmo da música. Faz uma pausa para ouvires o Crest responder. Abre «Música» para mudares de música ou parares.'],
+  ['dance','Make music','Samen muziek maken','Fazer música','Choose Dance or Sing, then tap or slide to play notes. Pause to hear Crest answer. Use the arrows to change songs, tap the title to choose one or tap the square to stop.','Kies Dansen of Zingen. Tik of veeg om noten te spelen. Wacht even tot Crest antwoordt. Wissel van liedje met de pijltjes, tik op de titel om te kiezen of op het vierkantje om te stoppen.','Escolhe «Dançar» ou «Cantar». Toca no ecrã ou desliza o dedo para tocares notas. Espera que o Crest responda. Usa as setas para mudares de música, toca no título para escolheres outra ou no quadrado para parares.'],
   ['ball','Catch & bubbles','Vangen en bellen','Bola e bolhas','Flick or tap to throw. Pop bubbles together or tap the sky to make more.','Veeg of tik om te gooien. Prik samen bellen of tik in de lucht voor meer.','Toca no ecrã ou desliza o dedo para lançar a bola. Rebenta bolhas com o Crest e toca no céu para fazer mais.'],
   ['firefly','Fireflies','Vuurvliegjes','Pirilampos','Guide a jump with your finger or tilt to run.','Leid een sprong met je vinger of kantel om te rennen.','Guia o salto com o dedo ou inclina o telemóvel para o Crest correr.'],
   ['drum','Echo','Echo','Eco','Watch the drums light up, then repeat the rhythm.','Kijk welke trommels oplichten en doe het ritme na.','Vê que tambores se iluminam e repete o ritmo.'],

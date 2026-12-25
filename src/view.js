@@ -205,8 +205,8 @@ export class Scene {
     bg.clearRect(0,0,w,h);
     const {lights,shadow:style}=this.quality.settings;
     const simple=style==='simple';
-    if(lights!=='low'||!g.dancing)ornaments(bg,s,this.art,g);
-    if(g.dancing)danceLights(bg,g,s,lights);
+    if(lights!=='low'||!g.performing)ornaments(bg,s,this.art,g);
+    if(g.performing)danceLights(bg,g,s,lights);
     if(g.play?.mode==='bounce')trampoline(bg,g,s);
     drawShadow(bg,s,g,simple);
     if(p.hits&&!simple)shadow(bg,s.px(g.shownX),s.floor+.036*u,1.817*u,.256*u,.519*p.instrumentScale,'#612852');

@@ -1,6 +1,7 @@
 import {solveRig,projectPoint} from './rig.js';
 import {phrases} from './chirp.js';
-import {songs,labels} from './jam.js';
+import {playlists,labels} from './jam.js';
+import {vowels} from './singing.js';
 import {lang,tr,selectLanguage,guideEntries} from './lang.js';
 import {toyData} from './effects.js';
 import {tricks,treats,wardrobe,bond,milestones,saveMemory,tidyName} from './memory.js';
@@ -9,6 +10,9 @@ import {games,gameArt} from './play.js';
 
 const $=s=>document.querySelector(s);
 const glyphs={
+  skip:'<path d="M5 6.7a1 1 0 0 1 1.53-.85l8.4 5.3a1 1 0 0 1 0 1.7l-8.4 5.3A1 1 0 0 1 5 17.3Z" fill="currentColor"/><path d="M19 5v14" stroke-width="3"/>',
+  stop:'<rect x="5.5" y="5.5" width="13" height="13" rx="3" fill="currentColor"/>',
+  more:'<path d="M6 14l6-6 6 6"/>',
   globe:'<circle cx="12" cy="12" r="9.5"/><path d="M2.5 12h19M12 2.5c-5.8 4-5.8 15 0 19 5.8-4 5.8-15 0-19Z"/>',
   speak:'<path d="M2 9h4l5-4v14l-5-4H2ZM15 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/>',
   awake:'<rect x="5" y="2" width="14" height="20" rx="3"/><path d="M10 19h4m-2-8V6m-2 2 2-2 2 2"/>',
@@ -33,7 +37,7 @@ const icon=name=>glyphs[name]?'<svg aria-hidden="true" viewBox="0 0 24 24" fill=
 const img=key=>'<img alt="" draggable="false" src="'+toyData[key]+'">';
 const words={
   sweet:'Candy',berry:'Berry',donut:'Donut',cookie:'Cookie',feed:'Feed',play:'Play',tricks:'Tricks',
-  nap:'Nap',outfit:'Dress up',dance:'Dance',plain:'None',bow:'Bow',bloom:'Daisy',phones:'Beats',glasses:'Specs',star:'Stars',
+  nap:'Nap',outfit:'Dress up',dance:'Dance',sing:'Sing',plain:'None',bow:'Bow',bloom:'Daisy',phones:'Beats',glasses:'Specs',star:'Stars',
   wave:'Wave',cheer:'Cheer',beg:'Beg',peekaboo:'Peekaboo',sneeze:'Sneeze',stretch:'Stretch',
   jump:'Jump',spin:'Spin',bubbles:'Bubbles',ball:'Catch',flies:'Fireflies',echo:'Echo',cups:'Cups',
   bounce:'Bounce',pairs:'Pairs',snacks:'Cravings'
@@ -41,9 +45,9 @@ const words={
 const pictures={feed:'sweet',play:'ball',outfit:'dress',...gameArt};
 const asks={ball:'Play catch?',bubbles:'Pop bubbles?',flies:'Find fireflies?',echo:'Play the drums?',
   cups:'Find the star?',bounce:'Bounce with me?',pairs:'Play pairs?',snacks:'Guess my snack?'};
-const trayTitles={dance:'Pick a song',feed:'Pick a treat',play:'Play together',tricks:'Pick a trick',outfit:'Dress up'};
-const trayOptions={dance:songs,feed:treats,play:games,tricks:[...tricks,'jump','spin'],outfit:wardrobe};
-const controls=['feed','play','tricks','dance','outfit','nap'];
+const trayTitles={dance:'Pick a song',sing:'Sing',feed:'Pick a treat',play:'Play together',tricks:'Pick a trick',outfit:'Dress up'};
+const trayOptions={...playlists,feed:treats,play:games,tricks:[...tricks,'jump','spin'],outfit:wardrobe};
+const controls=['feed','play','tricks','dance','sing','outfit','nap'];
 const modes={
   ball:['Tap to toss or flick the ball','ball'],
   bubbles:['Pop together · Tap the sky for more','bubbles'],
@@ -55,13 +59,14 @@ const modes={
   snacks:['Guess the treat I’m craving','berry'],
   nap:['Tap to wake up','moon'],
   dance:['Tap to add a little bounce','music'],
+  sing:['Tap or slide to sing a duet','music'],
   lift:['Let go for a bouncy landing','heart'],
   cuddle:['Such a good belly rub!','heart'],
   tickling:['That tickles!','heart'],
   home:['Tap the sky to drop a treat','tap']
 };
 const settings=[
-  ['music','Music','Soft background music and dance tunes','music'],
+  ['music','Music','Background music, dancing and singing','music'],
   ['motion','Tilt & shake','Tilt to lean or roll the ball. Shake gently for a spin.','tilt'],
   ['haptics','Haptics','Tiny taps when you play together','buzz'],
   ['awake','Keep screen awake','Screen stays on while playing','awake'],
@@ -70,7 +75,7 @@ const settings=[
 ];
 
 function tile(id,pic,other=false,selected=false){
-  return '<button class="tile'+(other?' choice':'')+'" '+(other?'data-choice':'data-do')+'="'+id+'"'+(selected?' aria-pressed="true"':'')+'>'+img(pic)+'<span>'+tr(words[id])+'</span></button>';
+  return '<button class="tile'+(other?' choice':'')+'" '+(other?'data-choice':'data-do')+'="'+id+'"'+(selected?' aria-pressed="true"':'')+'>'+(id==='sing'?micIcon():img(pic))+'<span>'+tr(words[id])+'</span></button>';
 }
 
 export class UI {
@@ -81,7 +86,12 @@ export class UI {
     this.tray='';this.page='';this.photo=null;
     this.showing=false;this.hideTimer=0;game.inviting=true;game.showPaw=true;
     this.welcome=$('#welcome');this.trail=$('#pawTrail');
-    this.dock=$('#dock');this.curtain=$('#curtain');this.dialog=$('#dialog');
+    this.duet=$('#duet');this.singHint=$('#singHint');
+    this.syllables=vowels.slice(0,5).map(word=>{
+      const note=document.createElement('b');note.textContent=word;
+      $('#syllables').append(note);return note;
+    });
+    this.player=$('#player');this.dock=$('#dock');this.curtain=$('#curtain');this.dialog=$('#dialog');
     this.content=$('#content');this.trayEl=$('#tray');this.tip=$('#toast');
     for(const o of document.querySelectorAll('[data-icon]'))o.innerHTML=icon(o.dataset.icon);
     for(const i of document.querySelectorAll('[data-art]'))i.src=toyData[i.dataset.art];
@@ -123,7 +133,24 @@ export class UI {
       dot.style.left=(dx*t+bend)+'px';dot.style.top=(dy*t)+'px';
     }
   }
+  singAlong(){
+    const j=this.game.jam;
+    const {slot,phrase}=j.singer;
+    const note=this.syllables[slot];
+    if(note!==this.lit){
+      if(this.lit){
+        this.lit.classList.remove('lit');
+        this.lit.textContent=vowels[this.syllables.indexOf(this.lit)];
+      }
+      this.lit=note;
+      if(note)note.classList.add('lit');
+    }
+    if(note&&note.textContent!==phrase)note.textContent=phrase;
+    const hide=j.count>0||j.beat>14;
+    if(this.singHint.hidden!==hide)this.singHint.hidden=hide;
+  }
   prompt(){
+    if(this.game.singing)this.singAlong();
     this.install?.step();
     const g=this.game;
     if(this.install?.speaking()){
@@ -152,6 +179,11 @@ export class UI {
     document.title=tr('Crest · Pocket Pet');
     $('meta[name=description]').content=tr('Meet Crest, a tiny teal pet who loves candy, belly rubs and dancing.');
     $('#stopSong').textContent=tr('Stop');
+    this.player.setAttribute('aria-label',tr('Music'));
+    for(const [key,label] of [['previousSong','Previous song'],['nextSong','Next song'],['endPerformance','Stop']]){
+      const button=this.player.querySelector('[data-do="'+key+'"]');
+      button.title=tr(label);button.setAttribute('aria-label',button.title);
+    }
     this.install?.refresh();
     $('#world').setAttribute('aria-label',tr("Crest's candy garden"));
     $('#touch').setAttribute('aria-label',tr('Tap to play. Rub to pet, drag up to lift.'));
@@ -209,7 +241,7 @@ export class UI {
   back(){
     if(this.open){this.close();return true}
     if(this.game.gameActive){this.game.endGame();return true}
-    if(this.game.asleep||this.game.dancing){this.game.act(this.game.name);return true}
+    if(this.game.asleep||this.game.performing){this.game.act(this.game.name);return true}
     if(this.showing){this.tuck();return true}
     return false;
   }
@@ -250,17 +282,31 @@ export class UI {
       this.positionInvite();
     }
     document.body.classList.toggle('sleeping',g.asleep);
-    for(const id of ['dance','nap']){
+    for(const id of ['dance','sing','nap']){
       const btn=this.dock.querySelector('[data-do="'+id+'"]'),active=g.name===id;
-      btn.setAttribute('aria-pressed',String(active));btn.querySelector('span').textContent=tr(active?(id==='nap'?'Wake':'Music'):words[id]);
+      btn.setAttribute('aria-pressed',String(active));btn.querySelector('span').textContent=tr(active&&id==='nap'?'Wake':words[id]);
       btn.title=btn.querySelector('span').textContent;btn.setAttribute('aria-label',btn.title);
     }
-    document.body.classList.toggle('performing',g.dancing);
-    const key=g.gameActive?g.mode:g.asleep?'nap':g.dancing?'dance':g.name;
+    document.body.classList.toggle('performing',g.performing);
+    document.body.classList.toggle('singing',g.singing);
+    this.player.hidden=!g.performing;
+    this.duet.hidden=!g.singing;
+    this.singHint.textContent=tr(modes.sing[0]);
+    if(g.singing)this.singAlong();
+    if(g.performing){
+      const title=tr(labels[g.jam.song]);
+      $('#trackTitle').textContent=title;
+      const picker=this.player.querySelector('[data-do=pickSong]');
+      picker.title=tr('Pick a song');
+      picker.setAttribute('aria-label',title+' · '+picker.title);
+      this.announce(title);
+    }
+    const key=g.gameActive?g.mode:g.name;
     const help=modes[key]||(g.feelings.lonely>.3?['Hold for a cuddle','heart']:
       g.feelings.bored>.4?['Tap a paw for a high five','tap']:
         this.m.intro?['Rub to pet or drag up to lift','tap']:modes.home);
     this.setGuide(...help);
+    $('#touch').setAttribute('aria-label',g.performing?tr(help[0]):tr('Tap to play. Rub to pet, drag up to lift.'));
     $('meta[name=theme-color]').content=g.asleep?'#232758':'#ffb4c9';
   }
   mode(mode,score){
@@ -300,7 +346,7 @@ export class UI {
     this.page=page;
     this.curtain.hidden=false;this.dialog.dataset.page=page;
     $('#dialogTitle').textContent=tr(title);this.dialog.scrollTop=0;
-    for(const n of ['#hud','#dockWrap','#touch','#modeBar','#gameTip','#fab'])$(n).inert=true;
+    for(const n of ['#hud','#dockWrap','#touch','#modeBar','#gameTip','#fab','#player'])$(n).inert=true;
     if(document.documentElement.matches(':focus-within'))this.dialog.querySelector('.dismiss').focus({preventScroll:true});
   }
   close(refocus=true) {
@@ -309,7 +355,7 @@ export class UI {
     this.curtain.hidden=this.trayEl.hidden=true;
     this.photo=null;this.content.replaceChildren();$('#choices').replaceChildren();
     $('#dockWrap').classList.remove('hidden');
-    for(const n of ['#hud','#dockWrap','#touch','#modeBar','#gameTip','#fab'])$(n).inert=false;
+    for(const n of ['#hud','#dockWrap','#touch','#modeBar','#gameTip','#fab','#player'])$(n).inert=false;
     document.body.classList.remove('selecting');
     this.controls(this.showing);
     if(refocus&&trigger?.isConnected)trigger.focus({preventScroll:true});
@@ -317,14 +363,14 @@ export class UI {
   }
   openTray(key){
     this.tray=key;this.trayEl.dataset.tray=key;this.trayEl.hidden=false;
-    const playing=key==='dance'&&this.game.dancing?this.game.jam.song:null;
-    $('#trayLabel').textContent=tr(playing?'Music':trayTitles[key]);
+    const playing=key===this.game.name&&this.game.performing?this.game.jam.song:null;
+    $('#trayLabel').textContent=tr(playing&&key==='dance'?'Music':trayTitles[key]);
     $('#stopSong').hidden=!playing;
     $('#dockWrap').classList.add('hidden');
     document.body.classList.add('selecting');
     const choices=$('#choices');
     choices.innerHTML=trayOptions[key].map(id=>{
-      if(key==='dance')return '<button class="tile choice song" data-choice="'+id+'" aria-pressed="'+(playing===id)+'">'+songIcon(id)+'<span>'+tr(labels[id])+'</span></button>';
+      if(playlists[key])return '<button class="tile choice song" data-choice="'+id+'" aria-pressed="'+(playing===id)+'">'+songIcon(id)+'<span>'+tr(labels[id])+'</span></button>';
       const art=key==='tricks'?'pose-'+id:key==='outfit'?'wear-'+id:pictures[id]||id;
       return tile(id,art,true,key==='outfit'&&this.m.hat===id);
     }).join('');
@@ -343,7 +389,11 @@ export class UI {
     }
     this.close(false);
     if(mode!=='play')this.tuck();
-    if(mode==='dance'&&this.game.jam?.song!==id)this.game.act('dance',{song:id});
+    if(playlists[mode]&&this.game.jam?.song!==id){
+      if(this.game.name===mode){
+        this.game.changeSong(playlists[mode].indexOf(id)-playlists[mode].indexOf(this.game.jam.song));
+      }else this.game.act(mode,{song:id});
+    }
     if(mode==='tricks')this.game.act(id);
     if(mode==='feed'){
       this.m.snack=id;this.updateMemory();
@@ -493,14 +543,21 @@ export class UI {
     if(key==='photo'){this.takePhoto();return}
     if(['settings','profile','help','phrases'].includes(key)){this[key]();return}
     if(this.game.asleep&&key!=='nap')this.game.act('wake');
-    if(key==='stopSong'){
-      if(this.game.dancing)this.game.act('dance');
+    if(key==='previousSong'||key==='nextSong'){
+      this.game.changeSong(key==='nextSong'?1:-1);
+      this.tuck();return;
+    }
+    if(key==='pickSong'&&this.game.performing){
+      this.openTray(this.game.name);return;
+    }
+    if(key==='stopSong'||key==='endPerformance'){
+      if(this.game.performing)this.game.act(this.game.name);
       this.tuck();return;
     }
     if(key==='nap'){this.game.act(key);this.tuck();return}
     if(trayOptions[key]){
       if(key==='outfit'||key==='tricks'){
-        if(this.game.dancing)this.game.act('dance');
+        if(this.game.performing)this.game.act(this.game.name);
         if(this.game.treats.length)this.game.act('idle');
       }
       this.openTray(key);
@@ -520,7 +577,9 @@ export class UI {
     const g=this.game;
     if(this.tray&&e.key!=='Escape')return;
     const map={ArrowUp:'jump',KeyW:'wave',KeyD:'dance',KeyN:'nap',KeyP:'peekaboo',KeyS:'spin'};
-    if(g.gameActive&&['Digit1','Digit2','Digit3'].includes(e.code)){
+    if(g.performing&&(e.code==='ArrowRight'||e.code==='ArrowLeft')){
+      g.changeSong(e.code==='ArrowRight'?1:-1);
+    }else if(g.gameActive&&['Digit1','Digit2','Digit3'].includes(e.code)){
       g.toyDown((Number(e.code.at(-1))-2)*g.stage.spread,g.stage.tableY);
     }else if(e.code==='Space'){
       if(g.mode==='bubbles'&&g.bubbles.length){const b=g.bubbles[0];g.toyDown(b.x,b.y)}
@@ -528,6 +587,7 @@ export class UI {
       else if(g.mode==='flies'){const b=g.play.bugs[0];if(b)g.toyDown(b.x,b.y)}
       else if(g.mode==='echo')g.repeatEcho();
       else if(g.gameActive)return;
+      else if(g.performing)g.jam.input(0,1.142);
       else g.drop(g.x>0?-.63:.63,2.821);
     }else if(map[e.code])g.act(map[e.code]);
     else if(e.code==='KeyT'){this.controls(true);this.openTray('tricks')}
@@ -537,7 +597,16 @@ export class UI {
     e.preventDefault();
   }
 }
+// The menu microphone mirrors the prop on stage.
+function micIcon(id='sing',menu=true){
+  const name='mic-'+id+(menu?'-rail':'-art');
+  const paint=id==='groove'?['#c8afff','#8c64ed','#6940b6']:id==='skip'?['#ffdc76','#ffaf3d','#ea614b']:['#ffc1d0','#fa669f','#c83069'];
+  return '<svg aria-hidden="true" viewBox="0 0 64 64"><defs><linearGradient id="'+name+'"><stop stop-color="'+paint[0]+'"/><stop offset=".46" stop-color="'+paint[1]+'"/><stop offset="1" stop-color="'+paint[2]+'"/></linearGradient></defs>'+
+    '<g transform="rotate(35 32 32)"><path d="M23 27h18l-3.1 30q-5.9 6-11.8 0Z" fill="url(#'+name+')"/><path d="M25 35H39M27 54H37" stroke="#fff0bc" stroke-width="3"/><circle cx="32" cy="21" r="15.6" fill="url(#'+name+')"/><path d="M17 20Q32 24 47 20" fill="none" stroke="#fff0bc" stroke-width="3"/><circle cx="27" cy="13" r="3" fill="#fffdf3" opacity=".8"/><rect x="30" y="39" width="4" height="9" rx="2" fill="#fff9dd"/></g>'+
+    '<path fill="#ffbf41" d="m13 7 2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/><path fill="'+paint[1]+'" d="M50 40q0 7 7 8-7 0-7 8-1-8-7-8 7-1 7-8Z"/></svg>';
+}
 function songIcon(id){
+  if(playlists.sing.includes(id))return micIcon(id,false);
   if(id==='dance'||id==='drumset')return img(id==='dance'?'dance':'drum');
   if(id==='rock')return '<svg viewBox="0 0 64 64"><g transform="rotate(-46 32 32)"><path fill="#f35a85" stroke="#d33968" stroke-width="2" d="M25 19C13 20 1 11-2 28s10 21 21 16 15 3 19-4Q29 36 32 30Q28 24 38 22Q32 17 25 19Z"/><rect x="17" y="28" width="48" height="7" rx="3" fill="#613568"/><rect x="58" y="26" width="12" height="11" rx="4" fill="#fec252"/><path d="M12 24v14m8-13v13" stroke="white" stroke-width="4"/><circle cx="7" cy="27" r="3" fill="#ffe5aa"/></g></svg>';
   return '<svg viewBox="0 0 64 64"><defs><linearGradient id="danceglow" x2="0.5" y2="1"><stop stop-color="#b779ff"/><stop offset="1" stop-color="#5643a1"/></linearGradient></defs><circle cx="32" cy="32" r="26" fill="url(#danceglow)"/><circle cx="32" cy="32" r="20" fill="#493481"/><path d="M10 33h8l5-12 5 25 7-34 7 28 4-9h9" fill="none" stroke="#69ffff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>';

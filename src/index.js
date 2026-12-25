@@ -118,7 +118,7 @@ async function init(){
     [game.tiltX,game.tiltY]=senses.motion.frame(dt,t);
     // Dance choreography samples the audio clock. Compute one pose per frame
     // while grounded. Keep the fine physics steps for jumps, tosses and games.
-    const steps=game.dancing&&!game.air&&!game.touch?1:Math.ceil(dt/(1/54));
+    const steps=game.performing&&!game.air&&!game.touch?1:Math.ceil(dt/(1/54));
     for(let i=0;i<steps;i++)game.step(dt/steps);
     ui.prompt();
     // Menus cover the playfield. Keep audio, timers and touch processing

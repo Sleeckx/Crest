@@ -3,7 +3,7 @@ import {clamp,ramp} from './math.js';
 // Touch, food and play change several feelings at once. These fade independently,
 // even while Crest does a trick. A pause is a chance to express one of them.
 const fade={joy:8,trust:16,tickle:6,feet:5,snack:5,sleepy:10,surprise:5};
-const playful=new Set(['wave','jump','dance','cheer','peekaboo','spin','beg']);
+const playful=new Set(['wave','jump','dance','sing','cheer','peekaboo','spin','beg']);
 export class Personality {
   constructor(random=Math.random) {
     this.random=random;this.recent=[];this.next=0;

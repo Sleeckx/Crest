@@ -80,10 +80,38 @@ function drumkit(root,toy){
   });
   return {g,pieces,sticks};
 }
-export function instruments(root,toy){
-  let axe,drums;
+function microphone(body,toy){
+  const mic=group(body);
+  const gold=toy('lemon','',.08,.93),cream=toy('vanilla','',.11,.96);
+  const paint=toy('berry','',.21,.78);
+  const grip=cylinder(mic,paint,0,.003,0,.063,.436,.77);
+  ball(mic,paint,0,-.209,0,.048,.045,.048);
+  cylinder(mic,gold,0,-.166,0,.056,.043);
+  cylinder(mic,gold,0,.159,0,.073,.06);
+  const head=ball(mic,paint,0,.293,0,.143,.163,.143);
+  const ring=mesh(mic,new T.TorusGeometry(.141,.012,6,24),cream,0,.294,0);
+  ring.rotation.x=PI/2;
+  mesh(mic,softenedStar(.06,.018,.55,true),gold,0,.279,.136);
+  ball(mic,cream,-.051,.367,.115,.021,.029,.012);
+  const styles={sing:paint,groove:toy('lilac','',.15,.88),skip:toy('sky','',.13,.77)};
+  return {mic,styles,head,grip};
+}
+export function instruments(root,toy,body){
+  let axe,drums,micro;
   const up=new T.Vector3(0,1,0),v=new T.Vector3();
   return p=>{
+    if(p.mic&&!micro)micro=microphone(body,toy);
+    if(micro){
+      const {mic,head,grip,styles}=micro;
+      mic.visible=!!p.mic;
+      if(p.mic){
+        const [x,y,z]=p.arms[0].b;
+        mic.position.set(x,y,z+.155);
+        mic.scale.setScalar(max(.001,p.mic.scale));
+        mic.rotation.set(.105,.082,p.mic.angle);
+        head.material=grip.material=styles[p.mic.style];
+      }
+    }
     if(p.guitar&&!axe)axe=guitar(root,toy);
     if(p.hits&&!drums)drums=drumkit(root,toy);
     if(axe)axe.visible=!!p.guitar;

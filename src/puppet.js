@@ -175,7 +175,7 @@ export class Puppet {
     }
     this.drawMouth=createMouth(this.body);
     this.hats=accessories(this.body,toy);
-    this.band=instruments(this.root,toy);
+    this.band=instruments(this.root,toy,this.body);
     this.lastHat='';
   }
   resize(unit,dpr,fibres=Infinity,level=0) {

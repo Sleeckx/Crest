@@ -8,7 +8,7 @@ import {solveRig,footClearance,projectPoint,armRadius,pointOn} from '../src/rig.
 function setup(width=390,height=746,hz=60){
   const events=[];
   const log=(kind,...args)=>events.push([kind,...args]);
-  const audio=new Proxy({danceTime:()=>null},{get:(target,key)=>target[key]||((...args)=>log(key,...args))});
+  const audio=new Proxy({songTime:()=>null},{get:(target,key)=>target[key]||((...args)=>log(key,...args))});
   const effects={step(){},spawn:(...args)=>log('spawn',...args)};
   const stage=new Stage(width,height,110,239);
   const g=new Game(stage,normalize({hat:'bow'}),audio,effects,{buzz:s=>log('buzz',s)});
@@ -266,4 +266,79 @@ test('overhead gestures keep round, short paws even with headwear and a tilted p
       }
     }
   }
+});
+
+for(const song of ['sing','groove','skip']){
+  test('Crest sings '+song+' solo, listens, answers and resumes with the microphone',()=>{
+    const {g,step,events}=setup(360,740,30);
+    g.act('sing',{song});
+    step(5.18);
+    assert.ok(g.singing&&g.performing&&!g.dancing);
+    assert.equal(g.jam.song,song);
+    assert.equal(g.memory.dances,0);
+    const notes=()=>events.filter(([id])=>id==='sing');
+    assert.ok(notes().length>5);
+    assert.ok(notes().every(n=>!n[5]));
+    assert.ok(g.pose.mic&&!g.pose.guitar&&!g.pose.hits);
+    events.length=0;
+    for(let i=0;i<5;i++){
+      const x=g.stage.half*(i-2)*.4;
+      if(i)g.drag(x,2);
+      else g.down(x,2);
+      step(.17);
+    }
+    g.up(g.stage.half*.8,2);
+    step(1.91);
+    const answer=notes().filter(n=>n[5]);
+    assert.deepEqual(answer.map(n=>n[1]),['mi','lu','ma','ki','pu','mi','lu','ma','ki','pu']);
+    assert.equal(g.jam.output,5);
+    assert.equal(g.jam.count,5);
+    events.length=0;
+    let wide=0,quiet=0;
+    for(let i=0;i<615;i++){
+      g.tiltX=Math.sin(i/41);g.tiltY=.85*Math.cos(i/73);
+      g.step(1/30);
+      const p=solveRig(g.pose);
+      for(const [j,arm] of p.arms.entries()){
+        assert.ok(footClearance(p,arm,j,32)<.007,song);
+      }
+      if(p.mouth>.67)wide++;
+      if(p.mouth<.32)quiet++;
+    }
+    assert.ok(quiet>12&&wide>12);
+    assert.ok(notes().length>20);
+    assert.ok(notes().every(n=>n[3]>.04&&n[3]<.8&&n[4]>-.08&&n[4]<.116&&!n[5]));
+    g.act('sing');
+    assert.equal(g.jam,null);
+    assert.equal(g.name,'proud');
+  });
+}
+test('Sing and Dance have independent playlists, with one-tap skipping and no extra rewards',()=>{
+  const {g,step}=setup();
+  g.act('sing',{song:'techno'});
+  assert.equal(g.jam.song,'sing');
+  let score=g.memory.stars;
+  g.changeSong(-1);
+  assert.equal(g.jam.song,'skip');
+  g.jam.input(-1,1);step(.2);g.jam.input(1,1);
+  g.changeSong(1);
+  assert.equal(g.jam.song,'sing');
+  step(1.2);
+  assert.equal(g.jam.output,0);
+  assert.ok(g.singing&&!g.dancing);
+  g.changeSong(1);
+  assert.equal(g.jam.song,'groove');
+  assert.equal(g.memory.stars,score);
+  g.act('dance',{song:'skip'});
+  assert.ok(g.dancing&&!g.singing);
+  score=g.memory.stars;
+  for(const name of ['dance','techno','rock','drumset','dance']){
+    assert.equal(g.jam.song,name);
+    assert.equal(g.jam.singer,undefined);
+    g.changeSong(1);
+  }
+  assert.equal(g.memory.stars,score);
+  g.act('sing',{song:'skip'});
+  g.startGame('bubbles');
+  assert.ok(!g.performing&&g.gameActive);
 });

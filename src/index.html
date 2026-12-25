@@ -51,6 +51,16 @@
     <button id="fab" data-do="toggle" aria-expanded="false" aria-controls="dock hud" aria-label="Hide controls">
       <img alt="" data-art="paw"><span data-icon="close"></span>
     </button>
+    <div id="duet" hidden>
+      <div id="syllables" aria-hidden="true"></div>
+      <div id="singHint"></div>
+    </div>
+    <div id="player" role="group" hidden>
+      <button data-do="previousSong"><span data-icon="skip"></span></button>
+      <button data-do="pickSong"><b id="trackTitle"></b><span data-icon="more"></span></button>
+      <button data-do="nextSong"><span data-icon="skip"></span></button>
+      <button data-do="endPerformance"><span data-icon="stop"></span></button>
+    </div>
     <button id="invitation" data-do="invite" hidden></button>
     <aside id="tray" role="dialog" aria-labelledby="trayLabel" hidden>
       <div class="trayHead"><h2 id="trayLabel"></h2><button id="stopSong" data-do="stopSong" hidden></button><button class="dismiss" data-do="close" aria-label="Back to activities"><span data-icon="close"></span></button></div>

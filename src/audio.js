@@ -1,6 +1,7 @@
 import {clamp,rand} from './math.js';
 import {phrases,pronounce} from './chirp.js';
 import {tracks,songs} from './jam.js';
+import {vocalSongs,vowels} from './singing.js';
 const samples=__CLIPS__;
 const laughs=['giggle','chuckle','giddy'];
 
@@ -8,9 +9,9 @@ export class Sound {
   constructor(music=true){
     this.music=music;this.mode="day";
     this.ctx=null;this.pause=false;
-    this.buffers=new Map();this.loops=new Map();this.desired=new Map();
+    this.decoding=new Map();this.buffers=new Map();this.loops=new Map();this.desired=new Map();
     this.lastVoice=-10;this.lastPop=-10;this.song='dance';this.sequence=0;
-    this.voiceOrder=0;this.lastEffects=new Map();
+    this.voiceOrder=0;this.lastEffects=new Map();this.singOrder=0;
   }
   unlock() {
     if(this.pause)return;
@@ -34,9 +35,16 @@ export class Sound {
   buffer(name){
     if(!this.ctx||!samples[name])return;
     if(!this.buffers.has(name)){
-      const sample=samples[name];
-      const bytes=Uint8Array.fromBase64(sample.slice(sample.indexOf(',')+1));
-      this.buffers.set(name,this.ctx.decodeAudioData(bytes.buffer).catch(()=>null));
+      // Several quick skips can circle back to an unfinished decode.
+      // Share it instead of decoding another copy of a whole backing track.
+      if(!this.decoding.has(name)){
+        const sample=samples[name];
+        const bytes=Uint8Array.fromBase64(sample.slice(sample.indexOf(',')+1));
+        const ready=this.ctx.decodeAudioData(bytes.buffer).catch(()=>null)
+          .finally(()=>this.decoding.delete(name));
+        this.decoding.set(name,ready);
+      }
+      this.buffers.set(name,this.decoding.get(name));
       if(tracks.includes(name)){
         for(const other of tracks)if(other!==name)this.buffers.delete(other);
       }
@@ -45,19 +53,23 @@ export class Sound {
   }
   setSong(name){
     const changed=name!==this.song;
+    if(changed)this.stopSinging();
     this.song=songs.includes(name)?name:'dance';
-    if(changed&&this.mode==='dance')this.setScene('dance',true);
+    if(vocalSongs.includes(name))for(const word of vowels)this.buffer('vo-'+word);
+    if(changed&&this.mode==='performance')this.setScene('performance',true);
   }
   setMusic(music,time=0) {
     this.music=music;
+    if(!music)this.stopSinging();
     this.setScene(this.mode,true,time);
   }
   setScene(mode,force=false,time=0) {
     if(mode===this.mode&&!force)return;
+    if(this.mode==='performance'&&mode!=='performance')this.stopSinging();
     this.mode=mode;
-    const track=mode==='dance'?this.song:mode==='nap'?'moon':'home';
-    const levels={dance:.252,rock:.236,techno:.234,drumset:.263,home:.118,moon:.069};
-    this.loop(track,this.music,levels[track],mode==='dance'?time:0);
+    const track=mode==='performance'?this.song:mode==='nap'?'moon':'home';
+    const levels={dance:.252,rock:.236,techno:.234,drumset:.263,sing:.202,groove:.195,skip:.187,home:.118,moon:.069};
+    this.loop(track,this.music,levels[track],mode==='performance'?time:0);
     this.loop('purr',mode==='purr',.52);
   }
   suspend(value){
@@ -162,6 +174,15 @@ export class Sound {
     const transition=songs.includes(current)&&songs.includes(name);
     if(!transition)stop();
     const requested=c.currentTime;
+    if(songs.includes(name)){
+      // During a burst of skips, only the last choice needs decoding.
+      const rapid=requested-this.lastPick<.115;
+      this.lastPick=requested;
+      if(rapid){
+        await new Promise(resolve=>setTimeout(resolve,42));
+        if(this.desired.get(channel)!==request)return;
+      }
+    }
     const buffer=await this.buffer(name);
     if(!buffer||this.desired.get(channel)!==request)return;
     if(transition)stop();
@@ -184,9 +205,51 @@ export class Sound {
     purr.src.playbackRate.setTargetAtTime(pace,now,.126);
     purr.g.gain.setTargetAtTime(.42+.187*energy,now,.093);
   }
-  danceTime(){
-    const dance=this.loops.get(this.song);
-    return dance&&dance.request===this.desired.get('music')&&this.ctx.state==='running'?this.ctx.currentTime-dance.start+dance.offset:null;
+  songTime(){
+    const track=this.loops.get(this.song);
+    return track&&track.request===this.desired.get('music')&&this.ctx.state==='running'?this.ctx.currentTime-track.start+track.offset:null;
+  }
+  stopSinging(){
+    this.singOrder++;
+    if(this.sung){
+      this.end(this.sung,.035);
+      this.sung=null;
+    }
+  }
+  async sing(word,pitch,duration,delay=0,interactive=false){
+    const c=this.ctx;
+    if(!c||this.pause||!interactive&&!this.music||!vocalSongs.includes(this.song)||this.mode!=='performance')return;
+    const order=++this.singOrder;
+    const target=c.currentTime+delay;
+    const buffer=await this.buffer('vo-'+word);
+    if(!buffer||order!==this.singOrder||this.pause||target<c.currentTime-.128)return;
+    const t=Math.max(target,c.currentTime+.002);
+    const g=c.createGain(),src=c.createBufferSource(),rate=2**(pitch/12);
+    const length=Math.min(duration,(buffer.duration-.035)/rate);
+    src.buffer=buffer;src.connect(g);g.connect(this.master);
+    // Scoop into each note, hold briefly, then release with a soft trill.
+    const curve=new Float32Array(24);
+    for(let i=0;i<curve.length;i++){
+      const v=i/(curve.length-1);
+      const bend=-.083*Math.exp(-v*15)+.018*Math.sin(v*length*36)*v+
+        (word==='pu'?.096:-.042)*v**5;
+      curve[i]=rate*(1+bend);
+    }
+    src.playbackRate.setValueCurveAtTime(curve,t,length);
+    const peak=(word==='bi'?.293:word==='ki'?.231:.264)*(interactive?1.09:1);
+    g.gain.setValueAtTime(0,t);
+    g.gain.linearRampToValueAtTime(peak,t+Math.min(.032,length*.21));
+    g.gain.linearRampToValueAtTime(peak*.83,t+.645*length);
+    g.gain.setTargetAtTime(.0001,t+length*.777,length*.071);
+    // A player's note can interrupt a pre-scheduled syllable.
+    if(this.sung){
+      const old=this.sung;
+      const cut=interactive?c.currentTime:Math.max(c.currentTime,t-.022);
+      old.g.gain.cancelAndHoldAtTime(cut);
+      old.g.gain.linearRampToValueAtTime(0,cut+.02);old.src.stop(cut+.023);
+    }
+    this.sung={src,g,start:t,end:t+length,word,pitch};
+    src.start(t);src.stop(t+length+.035);
   }
   // Each toy drum is a single pitched membrane hit. Playback order belongs to
   // the live memory game. These are touch sound effects like pops and thumps.

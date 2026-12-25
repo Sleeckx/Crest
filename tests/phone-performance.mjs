@@ -8,7 +8,7 @@ const executablePath=process.env.CHROME||'/usr/bin/chromium';
 const file=process.env.BENCH_FILE||'build/test.html';
 const label=process.env.BENCH_LABEL||'phone';
 const rate=Number(process.env.CPU_RATE||3);
-const modes=(process.env.BENCH_MODES||'idle ball bubbles dance drumset rock techno menu').split(' ');
+const modes=(process.env.BENCH_MODES||'idle ball bubbles dance drumset rock techno sing menu').split(' ');
 const browser=await chromium.launch({executablePath,args:['--enable-unsafe-swiftshader']});
 const errors=[];
 try {
@@ -60,17 +60,18 @@ try {
       g.begin('idle');g.fx.list=[];g.x=g.air=g.returnX=0;g.feelings.alone=0;g.nextEmote=g.nextAsk=1e6;
       if(name==='menu')ui.settings();
       else if(['dance','rock','drumset','techno'].includes(name))g.act('dance',{song:name});
+      else if(['sing','groove','skip'].includes(name))g.act('sing',{song:name});
       else if(name!=='idle')g.startGame(name);
       const frame=()=>new Promise(r=>requestAnimationFrame(r));
       const init=await frame();
       let t=init,count=0;
       while(t-init<2450||count<10){t=await frame();count++}
-      if(interactive&&g.dancing)await g.sound.buffer(name);
+      if(interactive&&g.performing)await g.sound.buffer(name);
       let next=t,beat=0;
       for(const k in stats)stats[k]=[];
       let start=t;
       while(t-start<2850&&stats.delta.length<160||stats.delta.length<16){
-        if(interactive&&g.dancing&&t>=next){
+        if(interactive&&g.performing&&t>=next){
           g.jam.input([-.9,.41,.88,-.33,0][beat++%5],.835);
           next=t+355;
         }
@@ -86,7 +87,7 @@ try {
         interval50:fix(percentile(stats.delta,.50)),interval90:fix(percentile(stats.delta,.90)),
         avgScript:fix((sum(stats.paint)+sum(stats.update))/stats.delta.length),
         steps:stats.update.length,rendered:stats.paint.length,
-        music:g.dancing&&g.sound.loops.has(name),inputs:g.jam?.count,
+        music:g.performing&&g.sound.loops.has(name),inputs:g.jam?.count,
         calls:Math.round(sum(stats.calls)/Math.max(stats.calls.length,1)),
         triangles:Math.round(sum(stats.tri)/Math.max(stats.tri.length,1)),
         pixelCount:px(s.glass)+px(s.bgCanvas)+px(s.fxCanvas),

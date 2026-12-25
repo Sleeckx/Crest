@@ -12,7 +12,7 @@ const phones=[[320,568],[360,740],[390,746],[412,919],[430,916]];
 function create(mode,w=390,h=746,hz=60){
   const events=[];
   const s=new Stage(w,h,97,54);
-  const a=new Proxy({danceTime:()=>null},{get:(target,k)=>target[k]||((...args)=>events.push([k,...args]))});
+  const a=new Proxy({songTime:()=>null},{get:(target,k)=>target[k]||((...args)=>events.push([k,...args]))});
   const g=new Game(s,normalize({hat:'bow'}),a,{step(){},spawn(){}},{
     mode:mode=>{if(mode!==s.mode)s.fit(w,h,mode==='home'?97:67,mode==='home'?54:mode==='echo'?58:45,mode)}
   });

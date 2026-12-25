@@ -31,12 +31,13 @@ try {
   for(const [width,height] of [[320,568],[360,740],[412,915]]){
     await page.setViewportSize({width,height});
     await page.waitForFunction(w=>__crest.stage.w===w,width);
-    for(const sheet of ['settings','phrases','help','profile','outfit','feed','play','tricks','dance']){
+    for(const sheet of ['settings','phrases','help','profile','outfit','feed','play','tricks','dance','sing']){
       const issues=await page.evaluate(sheet=>{
         const {ui,game}=__crest;ui.close(false);ui.controls(true);
         if(['settings','phrases','help','profile'].includes(sheet))ui[sheet]();
         else{
           if(sheet==='dance')game.act('dance',{song:'drumset'});
+          if(sheet==='sing')game.act('sing',{song:'groove'});
           ui.openTray(sheet);
         }
         const issues=[];
@@ -55,7 +56,7 @@ try {
         return issues;
       },sheet);
       if(issues.length){errors.push([width,issues]);console.log(width,issues)}
-      if(width===320||width===360&&['outfit','settings','dance'].includes(sheet))
+      if(width===320||width===360&&['outfit','settings','dance','sing'].includes(sheet))
         await page.screenshot({path:'check-results/pt-'+width+'-'+sheet+'.png',scale:'css'});
       if(sheet==='phrases')assert.match(await page.textContent('#content'),/Tenho saudades tuas/);
       if(sheet==='help')assert.match(await page.textContent('#content'),/telemóvel/);

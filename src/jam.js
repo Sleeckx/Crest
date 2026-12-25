@@ -1,8 +1,10 @@
 import {clamp,max,min,abs,rand,PI,TAU,sin,cos,ramp,bell} from './math.js';
-export const songs=['dance','techno','rock','drumset'];
-export const bpm={dance:120,techno:128,rock:144,drumset:120};
-export const labels={dance:'Candy Pop',techno:'Techno',rock:'Hard Rock',drumset:'Drum solo'};
-export const colors={dance:'#ed4b84',techno:'#7a4adb',rock:'#c44263',drumset:'#037c88'};
+import {Singer,vocalSongs} from './singing.js';
+export const playlists={dance:['dance','techno','rock','drumset'],sing:vocalSongs};
+export const songs=[...playlists.dance,...playlists.sing];
+export const bpm={dance:120,techno:128,rock:144,drumset:120,sing:120,groove:100,skip:150};
+export const labels={dance:'Candy Pop',techno:'Techno',rock:'Hard Rock',drumset:'Drum solo',sing:'Milu Pop',groove:'Space Funk',skip:'Star Swing'};
+export const colors={dance:'#ed4b84',techno:'#7a4adb',rock:'#c44263',drumset:'#037c88',sing:'#d84976',groove:'#7b5ace',skip:'#d68125'};
 export const tracks=['home','moon',...songs];
 // Centres and radii of the five playable pieces, in the same units as the rig.
 export const kit=[
@@ -23,6 +25,7 @@ export function localGuitar(target,d,h=0){
   return [x+cos(angle)*d-sin(angle)*h,y+sin(angle)*d+cos(angle)*h,1.472];
 }
 function slotFor(g,x,y) {
+  if(g.singing)return clamp(Math.floor((x/g.stage.half+1)*2.5),0,4);
   const local=x-g.shownX;
   if(g.jam.song==='drumset'){
     let nearest=Infinity,slot=2;
@@ -52,13 +55,15 @@ export class Jam {
     this.section=0;this.lastCheer=-8;this.count=0;this.output=0;this.echo=0;
     this.startX=game.x;this.flair=0;this.lastSlot=-1;this.lastSwipe=-4;
     this.nextFlair=7.6;this.aim=0;
+    if(vocalSongs.includes(this.song))this.singer=new Singer(this);
   }
   hit(i,friend,x,y){
     const g=this.g,s=g.sound,song=this.song;
     this.lastHit=this.beat;this.side=i<2?-1:i>2?1:-this.side;
     this.aim=i;this.pulses[i]=1;
     const strength=friend?1:.69;
-    if(song==='drumset'){
+    if(this.singer)this.singer.hit(i,friend);
+    else if(song==='drumset'){
       const {x:dx,y:dy,sound,pitch}=kit[i];
       s.clip(sound,(sound==='splash'?.453:sound==='snare'?.404:.287)*strength,pitch*rand(.982,1.024));
       x=g.shownX+dx;y=dy+(i===2?.272:.096);
@@ -91,7 +96,7 @@ export class Jam {
     g.flourish=1;g.animator.jiggle(.68+this.energy*.31);
     if(this.count===1||b-this.lastCheer>7&&this.energy>.51){
       this.lastCheer=b;
-      g.sound.say(this.count===1?'giggle':'duet',.307,1.057);
+      if(!this.singer)g.sound.say(this.count===1?'giggle':'duet',.307,1.057);
       g.fx.spawn('heart',g.shownX,1.91,2,.75);
       if(this.count>1){g.fx.spawn('paper',g.shownX,2.1,10);g.buzz(1)}
     }
@@ -120,17 +125,18 @@ export class Jam {
       this.hit(response.i,false);this.joy=.977;
       if(!this.answers.length){
         g.fx.spawn('heart',g.shownX,1.71,2,.681);
-        if(b-this.lastCheer>5){
+        if(!this.singer&&b-this.lastCheer>5){
           this.lastCheer=b;g.sound.say(this.count>3?'duet':'again',.251,1.056);
         }
       }
     }
+    this.singer?.step();
     if(Math.floor(b)!==Math.floor(old)){
       const beat=Math.floor(b);
       g.fx.spawn('dance',g.shownX+(beat%2?-1:1)*1.038,g.pose.air+1.206,1,.73);
       if(beat%8===0){
         this.section++;
-        if(beat===8)g.award(4,v=>v.dances++);
+        if(beat===8)g.award(4,v=>{if(!this.singer)v.dances++});
         if(beat%16===0||this.energy>.57)g.fx.spawn('paper',g.shownX,1.912,11);
       }
     }
@@ -139,7 +145,7 @@ export class Jam {
       this.flair=1;
       if(b-this.lastInput>5&&b-this.lastCheer>16&&!g.events.panel?.()){
         this.lastCheer=b;
-        g.sound.say(Math.random()<.5?'trill':'giddy',.186,1.04);
+        if(!this.singer)g.sound.say(Math.random()<.5?'trill':'giddy',.186,1.04);
         g.fx.spawn('star',g.shownX,2.014,3,.761);
       }
     }

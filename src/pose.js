@@ -20,7 +20,7 @@ export const lengths = {
   hi:2.08,wave:2.05,stretch:3.26,cheer:2.3,beg:2.67,peekaboo:2.97,sneeze:2.63,
   spin:1.55,jump:1.06,boop:1.14,tickle:1.65,press:Infinity,cuddle:Infinity,tickling:Infinity,
   lift:Infinity,fall:Infinity,land:1.04,approach:Infinity,eat:1.83,
-  dance:Infinity,nap:Infinity,wake:1.48,pat:.84,watch:Infinity,
+  dance:Infinity,sing:Infinity,nap:Infinity,wake:1.48,pat:.84,watch:Infinity,
   wink:1.31,look:2.36,sway:2.73,proud:1.67,skip:Infinity,
   sniffle:1.68,lick:1.67,bashful:2.36,kiss:1.85,hiccup:1.45,snuggle:2.89,toes:2.21,
   fidget:3.34,search:4.71,reach:3.81,wait:4.46,fetch:3.878,invite:8.6,solo:5.774,call:5.239
@@ -198,6 +198,41 @@ function jamPose(p,state,t){
   p.blush+=.338*energy+.199*pop;p.glint+=.177*energy;
   p.mouth+=.119*energy;p.tongue=.43*delighted;
   if(song!=='drumset')p.gazeX=mix(p.gazeX,side*.723,pop*.721);
+}
+
+function singPose(p,state){
+  const j=state.jam,s=j.singer,b=j.beat;
+  const pop=j.song==='sing',swing=j.song==='skip';
+  const w=ramp(0,.61,b),pulse=cos(b*TAU),sway=sin(b*PI*.5);
+  const dance=sin(PI*b),voice=s.open,lift=clamp((s.pitch+5)/14);
+  const solo=rise(b%16,7.44,8.31,13.71,15.85);
+  const delight=max(j.joy,.68*j.echo,j.flair);
+  const belt=voice*(.33+.67*lift);
+  const vibrato=sin(b*PI*5.2)*voice;
+  stand(p,w*(swing?.91:pop?.48+.33*solo:.086),b*PI,(swing?.647:.33)*w);
+  squeeze(p,w*((swing?.045:.062)*pulse-.049*belt+.024*s.breath));
+  p.tilt+=w*(sway*(swing?.114:.152)+.058*dance+.042*delight+.023*vibrato);
+  p.turn+=w*(sway*.135+.095*j.side*delight);
+  p.pitch-=w*(.117*belt+.043*voice-.038*pulse);
+  p.bend+=w*sway*(swing?.113:.078);
+  p.beat=voice;
+  p.gazeY=mix(p.gazeY,voice*(lift-.43),.64);
+  p.gazeX=mix(p.gazeX,.34*sway+j.side*.48*delight,w);
+  p.blush+=.21*w+.172*delight;p.glint+=.31*delight;
+  p.open*=1-rise(b%8,1.37,1.68,2.77,3.124)*(.9+.1*solo);
+  p.open*=1-.96*rise(b%16,12.91,13.18,13.823,14.07);
+  p.mouth=mix(.232,.83+.14*lift,voice)+.056*delight;
+  p.wide=mix(.98,s.width,voice);
+  p.smile=mix(.969,s.width,voice);
+  const accent=bell(b%4,2.006,.348),hop=arc(b%8,6.85,.873);
+  if(pop||swing)p.air+=hop*w*(.156+.121*delight);
+  p.feet[1][1]+=w*(1-p.stance)*.11*max(0,dance);
+  // Tuck the microphone under the left cheek. A short right-paw flourish
+  // answers a high note and the player's last touch.
+  hand(p,0,.433+.067*(1-voice),-.419+.057*voice-.027*pulse,1.001,w,0,-.013);
+  const wave=clamp(.24+.451*accent+.521*delight+.61*solo);
+  hand(p,1,.432+.673*wave,-.31+.616*wave+.061*dance,.98-.359*wave,w,ramp(.33,.86,wave),-.006);
+  p.mic={scale:w,angle:-.367-.076*voice-.064*sway,style:j.song};
 }
 
 function beckon(p,state) {
@@ -863,6 +898,9 @@ export class Animator {
       case 'cheer':case 'spin':case 'jump':
         victory(p,t,name==='spin',name==='jump');
         break;
+      case 'sing':
+        singPose(p,state);
+        break;
       case 'dance':
         jamPose(p,state,t);
         break;
@@ -941,7 +979,7 @@ export class Animator {
     }
     if(name==='idle'||(name==='hi'&&!a.home&&state.inviting))beckon(p,state);
     const speech=state.sound?.mouth?.();
-    if(Number.isFinite(speech?.level)&&name!=='tickling'&&name!=='tickle'&&name!=='cuddle'&&name!=='press'){
+    if(Number.isFinite(speech?.level)&&name!=='sing'&&name!=='tickling'&&name!=='tickle'&&name!=='cuddle'&&name!=='press'){
       p.mouth=mix(p.mouth,.102+.759*speech.level,.878);
       p.wide=mix(p.wide,speech.wide,.651);
       p.smile=mix(p.smile,.951*speech.wide,.524);

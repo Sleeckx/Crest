@@ -263,7 +263,7 @@ if (window.isSecureContext && /^https?:$/.test(location.protocol) && window.top 
       } else {
         if(update)return;
         if(ui.showing)ui.controls(false);
-        if(game.name!=='idle'&&!game.busy&&!game.dancing&&!game.asleep)game.begin('idle');
+        if(game.name!=='idle'&&!game.busy&&!game.performing&&!game.asleep)game.begin('idle');
         bubble.dataset.kind='install';
         question='Can I live on your phone?';
         bubble.querySelector('img').src='./icon-192.png';
@@ -285,7 +285,7 @@ if (window.isSecureContext && /^https?:$/.test(location.protocol) && window.top 
     window.addEventListener('resize',()=>{if(!bubble.hidden)requestAnimationFrame(place)});
     function celebrate(){
       if(game.name==='idle'&&!game.gameActive&&!game.air&&!game.touch&&!ui.open)game.begin('cheer',{auto:true});
-      if(!game.gameActive&&!game.asleep&&!game.dancing){
+      if(!game.gameActive&&!game.asleep&&!game.performing){
         game.fx.spawn('heart',game.x,1.81,5,.9);
         game.sound.say('love',.31);
       }

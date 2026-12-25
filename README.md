@@ -16,7 +16,9 @@ Use **Settings → Download HTML** for a single-file copy with its own separate 
 
 The interface follows the phone's language and supports English, Nederlands and Português (Portugal). Other languages default to English. You can change this in Settings. Time away from the game never makes Crest lonely.
 
-Choose **Paw → Dance** to start a song. While Crest dances, open **Paw → Music** and tap another song to switch. The current song is highlighted. **Stop** ends the performance. Music is optional. Sound effects begin with the first interaction.
+Choose **Paw → Sing** for Milu Pop, Space Funk or Star Swing. Crest sings in a little alien language. Tap or slide over the syllables and pause to hear Crest sing your pattern back. Choose **Paw → Dance** for Candy Pop, Techno, Hard Rock or a drum solo. You can join in by tapping or swiping during any song.
+
+The arrows beside the song title switch tracks in the current mode. Tap the title to pick a specific song, or the square to stop. Music is optional. Sound effects begin with the first interaction.
 
 Crest targets 30 FPS or better during play. It measures delivered frames and reduces the cost of shadows, lights, fur, particles and rendering resolution when needed. It restores detail gradually as performance recovers. Tilt, vibration and screen wake lock depend on device and browser permissions. Crest needs WebGL 2.
 
@@ -27,9 +29,9 @@ Use Node.js 24 and run `npm ci`, then `npm test`. The unbundled game lives in `s
 - `npm run build` writes the standalone game to `dist/Crest.html`.
 - `npm run pages` also builds the installable version under `build/pages/`.
 - After building, set `CHROME` to a recent Chrome for Testing executable. Run `npm run check:pwa` to test the phone layout, cache, offline play and HTML download. Run `npm run check:install` for a full install and offline restart with an isolated Chrome profile. Both use a temporary local server by default.
-- `npm run check:updates` tests release changes and interrupted updates. `npm run check:portugal` checks translated menus at three phone sizes. `npm run check:performance` measures frame times in a 360 × 760 Chrome test with a 3× CPU slowdown.
+- `npm run check:updates` tests release changes and interrupted updates. `npm run check:sing` tests both playlists, playback controls and interactive vocals offline. `npm run check:portugal` checks translated menus at three phone sizes. `npm run check:performance` measures frame times in a 360 × 760 Chrome test with a 3× CPU slowdown.
 - `npm run publish:files` rebuilds and copies the deployable files to the repository root. Commit the generated files together with the source changes. GitHub Pages serves the root of `main`.
 
-The app identity is scoped to `/Crest/`. The hosted game checks for updates on launch, when reconnecting and periodically while open. Its service worker verifies each release in a separate cache before replacing the previous one. Crest asks you to **Reload** once the new game is ready. Both the install and reload requests wait until you finish playing, dancing or napping. You can tap away or choose **Later** for a longer break. Crest will ask again. Open the paw menu to install or reload at any time in the garden. A verified update is used automatically on the next launch. Downloaded HTML files remain standalone copies.
+The app identity is scoped to `/Crest/`. The hosted game checks for updates on launch, when reconnecting and periodically while open. Its service worker verifies each release in a separate cache before replacing the previous one. Crest asks you to **Reload** once the new game is ready. Both the install and reload requests wait until you finish playing, singing, dancing or napping. You can tap away or choose **Later** for a longer break. Crest will ask again. Open the paw menu to install or reload at any time in the garden. A verified update is used automatically on the next launch. Downloaded HTML files remain standalone copies.
 
 If an early install keeps opening the old game, [check for an update](https://sleeckx.github.io/Crest/update.html) in the same Chrome profile while online. This keeps local progress and opens the game.
