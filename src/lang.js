@@ -161,7 +161,7 @@ Rub to pet or drag up to lift|Aai of sleep omhoog om op te tillen|Faz-me festinh
 Music|Muziek|Música
 Background music, dancing and singing|Achtergrondmuziek, dansen en zingen|Música de fundo, dança e canto
 Tilt & shake|Kantelen en schudden|Inclinar e abanar
-Tilt to lean or roll the ball. Shake gently for a spin.|Kantel om te leunen of de bal te rollen. Schud zachtjes voor een draai.|Inclina o telemóvel para o Crest se inclinar ou para fazeres rolar a bola. Abana-o de leve para o Crest dar uma volta.
+Tilt to slide or roll the ball. Turn your phone upside down for a back roll. Shake for a spin.|Kantel om te glijden of de bal te rollen. Houd je telefoon ondersteboven en Crest rolt op zijn rug. Schud voor een draai.|Inclina o telemóvel para o Crest deslizar ou para fazeres rolar a bola. Vira-o de pernas para o ar e o Crest deita-se de costas. Abana-o para o Crest dar uma volta.
 Haptics|Trillingen|Vibração
 Tiny taps when you play together|Zachte tikjes tijdens het spelen|Pequenas vibrações enquanto brincam
 Hand sensor|Handsensor|Sensor de proximidade
@@ -306,7 +306,7 @@ export const guides=[
   ['tricks','Tricks','Trucjes','Truques','Try Peekaboo, Sneeze and more.','Probeer Kiekeboe, Nies en meer.','Experimenta o «Cu-cu!», o «Espirrar» e os outros truques.'],
   ['nap','Sweet dreams','Slaap lekker','Bons sonhos','After lots of play, Crest may yawn and nap for a little while. Tap to wake Crest up. If you choose Nap, Crest sleeps until you wake your pet.','Na veel spelen gaat Crest soms gapen en even slapen. Tik om je maatje te wekken. Kies je zelf Slapen, dan slaapt Crest tot je hem wakker maakt.','Depois de brincar muito, o Crest pode bocejar e fazer uma sesta curta. Toca nele para o acordares. Se escolheres «Dormir», o Crest dorme até o acordares.'],
   ['dress','Dress up','Verkleden','Vestir','Pick colours, horns and paw pads. Tap the dice for a surprise, or save your pet’s icon from the profile.','Kies kleuren, hoorns en voetzooltjes. Tik op de dobbelsteen voor een verrassing of sla het icoon van je maatje op via het profiel.','Escolhe as cores, os chifres e as almofadinhas das patas. Toca no dado para teres uma surpresa ou guarda o ícone do Crest no perfil.'],
-  ['star','Phone motion','Beweging','Movimento do telemóvel','Tilt to lean or roll the ball. Shake gently for a spin.','Kantel om te leunen of de bal te rollen. Schud zachtjes voor een draai.','Inclina o telemóvel para o Crest se inclinar ou para fazeres rolar a bola. Abana-o de leve para o Crest dar uma volta.'],
+  ['star','Phone motion','Beweging','Movimento do telemóvel','Tilt to slide or roll the ball. Turn your phone upside down for a back roll. Shake for a spin.','Kantel om te glijden of de bal te rollen. Houd je telefoon ondersteboven en Crest rolt op zijn rug. Schud voor een draai.','Inclina o telemóvel para o Crest deslizar ou para fazeres rolar a bola. Vira-o de pernas para o ar e o Crest deita-se de costas. Abana-o para o Crest dar uma volta.'],
   ['heart','Memories','Herinneringen','Recordações','Tap the name for friendship progress and stickers. The camera saves a photo.','Tik op de naam voor jullie vriendschap en stickers. Maak een foto met de camera.','Toca no nome para veres o nível de amizade e os autocolantes que já tens. Toca na máquina fotográfica para tirar uma fotografia.']
 ];
 export function guideEntries(){

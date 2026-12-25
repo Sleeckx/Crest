@@ -19,7 +19,7 @@ export function neutral() {
 // Times are local to each beat, independent of display refresh rate.
 export const lengths = {
   hi:2.08,wave:2.05,stretch:3.26,cheer:2.3,beg:2.67,peekaboo:2.97,sneeze:2.63,
-  spin:1.55,jump:1.06,boop:1.14,tickle:1.65,press:Infinity,cuddle:Infinity,tickling:Infinity,
+  spin:1.55,roll:Infinity,jump:1.06,boop:1.14,tickle:1.65,press:Infinity,cuddle:Infinity,tickling:Infinity,
   lift:Infinity,fall:Infinity,land:1.04,approach:Infinity,eat:1.83,
   dance:Infinity,sing:Infinity,yawn:2.79,nap:Infinity,wake:1.72,pat:.84,watch:Infinity,
   wink:1.31,look:2.36,sway:2.73,proud:1.67,skip:Infinity,
@@ -414,6 +414,18 @@ export class Animator {
     p.pitch=-lookY*.16+breath*.017;
     p.tilt=sway*.043-.063*lookX-.15*tiltX;
     p.bend=-.045*tiltX;
+    if(name==='idle'&&state.slide){
+      const slide=state.slide.offset;
+      p.bend+=.173*slide.x;
+      p.tilt-=.11*slide.x+.045*slide.v;
+      p.gazeX+=.173*slide.v;
+      p.open+=.082*abs(slide.v);
+      for(let i=0;i<2;i++){
+        const catchUp=clamp(sides[i]*slide.v*.76);
+        hand(p,i,.791,-.136,.707,catchUp,.79);
+        p.feet[i][3]+=.167*slide.v;
+      }
+    }
     p.mouth=.475+.052*sin(t0*2.48+.38);
     p.hat=state.hat;p.look=state.memory;
     squeeze(p,-.021*breath);
@@ -442,6 +454,38 @@ export class Animator {
     const duration=lengths[name]??Infinity;
     const base=calm||t>duration-.19?structuredPose(p):null;
     switch(name) {
+      case 'roll':{
+        const up=a.riseAt===undefined?0:t-a.riseAt;
+        const flop=ramp(.089,.659,t),rest=flop*(1-ramp(.033,.635,up));
+        const tumble=bell(t,.389,.217),bounce=bell(t,.645,.123);
+        const rock=sin(t*5.61),kick=sin(t*9.27+.17);
+        const tuck=bell(up,.35,.148);
+        const wiggle=ramp(.38,.933,t)*rest;
+        p.tilt=mix(p.tilt,side*(.253+.087*rock),rest)+side*(.275*tumble-.134*tuck);
+        p.turn=side*(.186*tumble-.312*rest+.076*rock*rest);
+        p.pitch=mix(p.pitch,-.627+.047*rock,rest)-.081*bounce+.118*tuck;
+        p.bend+=side*(.098*tumble-.078*tuck-.052*rest);
+        p.bodyY+=.016*rest;
+        squeeze(p,.073*bell(t,.124,.091)+.091*bounce-.063*tumble+.067*tuck);
+        p.air+=.062*arc(t,.167,.395);
+        p.gazeX=mix(p.gazeX,-.21*rock,rest);p.gazeY-=.76*rest;
+        p.blush+=.285*rest;
+        surprise(p,.93*rise(t,0,.219,.386,.543));
+        smile(p,rise(t,.429,.594,.878,1.144)*rest,.846);
+        p.mouth+=.157*wiggle;
+        for(let i=0;i<2;i++){
+          const s=sides[i],pedal=.5+.5*side*s*kick;
+          const raise=ramp(.071,.525,t)*(1-ramp(.155,.601,up));
+          const f=p.feet[i];
+          f[0]=mix(f[0],s*(.513+.091*pedal)+.172*side,raise);
+          f[1]+=raise*(.304+.324*pedal+.09*side*s);
+          f[2]+=raise*(.307-.034*pedal);
+          f[3]+=s*(.317*raise-.296*pedal*wiggle);
+          f[4]-=.284*raise+.188*pedal*wiggle;
+          hand(p,i,1.087+.088*pedal,-.114+.19*pedal,.56+.089*pedal,raise,1);
+        }
+        break;
+      }
       case 'fetch': {
         const {walk,stride,leaving,returning,stand:w,carry}=trip(t);
         const scan=rise(t,.021,.206,.413,.59);
@@ -1093,7 +1137,7 @@ export class Animator {
     const biting=name==='eat'&&t<1.09||state.mode==='snacks'&&state.play.phase==='eat'&&state.play.phaseTime<lastBite;
     affection(p,state,biting);
     const speech=biting?null:state.sound?.mouth?.();
-    if(speech?.laugh&&(state.response&&name!=='sing'||['tickling','tickle','cuddle','boop','bashful','proud','jump','eat','watch'].includes(name))){
+    if(speech?.laugh&&(state.response&&name!=='sing'||['tickling','tickle','cuddle','boop','bashful','proud','jump','roll','eat','watch'].includes(name))){
       // Match the little rests between peals, including a laugh that carries
       // over from a moving finger into the release animation.
       p.mouth=mix(p.mouth,.222+.741*speech.level,.86);

@@ -159,6 +159,27 @@ test('feet stay attached in each game, idle gestures, fetching, tickles, jumps a
     run(g,name==='solo'?5:3.75,name);
   }
 });
+test('both soles stay joined to the belly through a back roll, tickle and recovery',()=>{
+  for(const calm of [false,true])for(const side of [-1,1]){
+    const g=game();
+    g.memory.motion=true;g.memory.calm=calm;
+    g.begin('idle');g.orient(.94*side,0,false);
+    for(let i=0;i<206;i++){
+      if(i===28)g.orient(.17*side,-.51,true);
+      if(i===78){
+        const [x,y]=g.pose.feet[0];
+        g.down(g.shownX+x,y,4);
+        g.drag(g.shownX+x+.19,y,4);
+        assert.equal(g.name,'roll');assert.ok(g.response.ticklish);
+      }
+      if(i===92)g.up(0,.841,false,4);
+      if(i===137)g.orient(0,0,false);
+      g.step(1/60);
+      check(g.pose,'roll '+i+' '+calm+' '+side);
+    }
+    assert.equal(g.name,'idle');
+  }
+});
 test('the raised pad stays ticklish before and after the pet lands',()=>{
   const g=game();
   for(const side of [-1,1]){

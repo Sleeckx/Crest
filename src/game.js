@@ -9,7 +9,7 @@ import {PeekGesture} from './peek.js';
 import {Personality} from './personality.js';
 import {tripOffset,soloPlay,selectedToy} from './companion.js';
 import {solveRig,projectPoint,pointOn} from './rig.js';
-import {PI,TAU,sin,cos,min,max,hypot,clamp,mix,ease,ramp,rand,pick,abs,damp} from './math.js';
+import {PI,TAU,sin,cos,min,max,hypot,clamp,mix,ease,ramp,rand,pick,abs,damp,Spring} from './math.js';
 import {tricks,treats,bond,milestones} from './memory.js';
 
 export class Game {
@@ -21,6 +21,7 @@ export class Game {
     this.feelings=new Personality();this.laughter=new Laughter();this.tasting=new TreatReactions();
     if(memory.lastSeen>0&&!memory.calm)this.feelings.reunion=.85;
     this.tiltX=this.tiltY=this.vx=this.vy=this.rubs=this.flourish=this.night=0;
+    this.inverted=false;this.slide=null;
     this.dim=0;this.tint=[0,0,0];this.stride=0;this.speed=0;this.facing=1;
     this.inviting=false;this.introTime=0;this.pawTime=-1;this.showPaw=false;this.firstTap=true;this.jam=null;
     this.treats=[];this.tastingUntil=0;this.mode='home';this.bubbles=[];this.ball=null;this.score=0;
@@ -39,7 +40,7 @@ export class Game {
   get dancing(){return this.name==='dance'}
   get singing(){return this.name==='sing'}
   get performing(){return !!this.jam}
-  get busy(){return this.mode!=='home'||['approach','eat','lift','fall','press','cuddle','tickling'].includes(this.name)}
+  get busy(){return this.mode!=='home'||['approach','eat','lift','fall','press','cuddle','tickling','roll'].includes(this.name)}
   get gameActive(){return this.mode!=='home'}
   // Match the projected size and feet of the approaching pet in the scene,
   // shadows and touch targets. The underlying floor and gravity never move.
@@ -311,7 +312,7 @@ export class Game {
     }
     if(this.responding)return music;
     const layered=petOnly||woke||this.gameActive||this.performing||!!this.treats.length||
-      this.name==='lift'||tricks.includes(this.name);
+      this.name==='lift'||this.name==='roll'||tricks.includes(this.name);
     const foot=this.foot(x,y);
     const height=(y-this.pose.air-this.pathY)/this.petScale;
     const pad=!!foot||(height<.478&&abs(x-this.shownX)>.435*this.petScale);
@@ -470,6 +471,47 @@ export class Game {
     this.begin(twice?'jump':'boop',{side:d.side,pad:d.pad,head:d.head,first:d.first,answer:d.answer});
     this.award(1);this.fx.spawn(d.pad?'star':'heart',x,y,2,.734);
   }
+  orient(x,y,inverted){
+    this.tiltX=x;this.tiltY=y;
+    const flip=inverted&&!this.inverted;
+    this.inverted=inverted;
+    // Only react to the turn itself. A flip during a song or a game must
+    // not queue up a surprise for the moment the activity ends.
+    if(!flip||!this.memory.motion||this.busy||this.performing||this.asleep||this.treats.length||
+       this.touch||this.responding||this.air||this.peek.waiting.size||this.events.panel?.()||
+       this.events.railOpen?.()||this.name==='fetch'||this.name==='invite')return;
+    if(this.name!=='idle'&&!this.action.auto)return;
+    const side=this.slide?.offset.x||x;
+    this.attend();
+    this.slide=null;
+    this.begin('roll',{side:side<0?-1:1,auto:true});
+  }
+  balance(dt){
+    if(this.name==='roll'){
+      const a=this.action;
+      if((!this.inverted||!this.memory.motion)&&a.time>.64)a.riseAt??=a.time;
+      if(a.riseAt!==undefined&&a.time-a.riseAt>.667)this.begin('idle');
+      return;
+    }
+    const free=this.memory.motion&&!this.air&&!this.touch&&!this.responding&&!this.events.panel?.()&&
+      !this.events.railOpen?.()&&!this.treats.length&&!this.gameActive;
+    if(!free||this.name!=='idle'||this.pawTime>=0){
+      this.slide=null;
+      return;
+    }
+    const x=this.tiltX;
+    const strength=ramp(.182,1,abs(x));
+    if(!this.slide){
+      if(!strength)return;
+      this.slide={base:this.x,offset:new Spring()};
+    }
+    const {base,offset}=this.slide;
+    const target=Math.sign(x)*strength*(this.calm?.109:.373);
+    this.x=this.stage.safe(base+offset.step(target,dt,9.1,.706));
+    if(!strength&&abs(offset.x)<.001&&abs(offset.v)<.009){
+      this.x=this.stage.safe(base);this.slide=null;
+    }
+  }
   shake(){
     this.attend();
     if(this.asleep){this.act('nap');return}
@@ -583,6 +625,15 @@ export class Game {
       if(at(4.91))this.laugh(.31,.157);
     }
     if(n==='chat'&&at(.475))s.say(a.line,a.line.tone==='secret'?.214:.268);
+    if(n==='roll'){
+      if(at(.081))s.say('peep',.223,1.116);
+      if(at(.591)){
+        s.thump(.38);this.buzz(0);this.animator.jiggle(.81);
+        burst('cloud',.059,4,.617);
+      }
+      if(at(.797)&&!this.responding)this.laugh(.42,.254);
+      if(a.riseAt!==undefined&&at(a.riseAt+.388))s.pop(1.186,.104,.143);
+    }
     if(n==='sneeze'){
       if(at(.295)||at(.81))s.puff(.068,3120,.16);
       if(at(1.297))s.say('achoo',.48);
@@ -711,6 +762,7 @@ export class Game {
     if(!dt)return;
     this.clock+=dt;
     this.peek.hold();
+    this.balance(dt);
     const panel=!!this.events.panel?.();
     const available=!panel&&!this.responding&&!this.events.controlsVisible?.();
     if(this.inviting&&available&&!this.asleep)this.introTime+=dt;
@@ -804,7 +856,7 @@ export class Game {
         this.clock>=this.nextChat&&idleFor>.739&&!this.feelings.tired&&this.clock>this.tastingUntil+.75){
       this.nextChat=this.clock+rand(24,41);
       this.begin('chat',{line:this.chatter.choose(),side:this.x>.15?-1:this.x<-.15?1:pick([-1,1]),auto:true});
-    }else if(a.name==='idle'&&this.clock>this.nextEmote&&!this.calm&&!panel&&!this.responding){
+    }else if(a.name==='idle'&&this.clock>this.nextEmote&&!this.calm&&!panel&&!this.responding&&!this.slide){
       if(abs(this.x)>.253&&idleFor>3.32&&!this.events.railOpen?.()){
         this.facing=-Math.sign(this.x);
         this.begin('skip',{duration:.406+.351*abs(this.x),init:this.x,treat:{target:0}});
@@ -817,7 +869,7 @@ export class Game {
     if(this.events.railOpen?.()&&this.stage.h>this.stage.w&&this.name==='idle'&&!this.touch){
       this.x=damp(this.x,-min(this.stage.limit,.462),9,dt);
     }
-    if(['stretch','wave','cheer','jump','dance','sing','peekaboo','spin','sneeze','wake','pat','sniffle','solo'].includes(this.name)||this.name==='boop'&&this.action.pad){
+    if(['stretch','wave','cheer','roll','jump','dance','sing','peekaboo','spin','sneeze','wake','pat','sniffle','solo'].includes(this.name)||this.name==='boop'&&this.action.pad){
       this.x=damp(this.x,this.stage.safe(this.x,1.84),16,dt);
     }
     this.fx.step(dt);

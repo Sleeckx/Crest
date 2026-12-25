@@ -134,7 +134,7 @@ async function init(){
     const dt=last===undefined?1/60:min(.22,max(.0001,gap*.001));
     last=t;
     senses.cover.frame(t);
-    [game.tiltX,game.tiltY]=senses.motion.frame(dt,t);
+    game.orient(...senses.motion.frame(dt,t));
     // Dance choreography samples the audio clock. Compute one pose per frame
     // while grounded. Keep the fine physics steps for jumps, tosses and games.
     const steps=game.performing&&!game.air&&!game.touch?1:Math.ceil(dt/(1/54));

@@ -94,5 +94,35 @@ try {
   });
   assert.deepEqual(sensor,[true,'peekaboo','idle',true,'peekaboo','idle',0]);
   console.log('Touch cover, alternating peeks, lift, swipe, cancellation and simulated sensors passed');
+  await page.context().grantPermissions(['accelerometer','gyroscope']);
+  await page.evaluate(async()=>{
+    const {game:g,senses:s}=__crest;
+    g.memory.motion=true;g.begin('idle');g.nextEmote=g.nextAsk=g.nextChat=100;
+    await s.start();
+    window.tilt=(beta,gamma,seconds)=>{
+      for(let j=0;j<Math.round(seconds*60);j++){
+        window.dispatchEvent(new DeviceOrientationEvent('deviceorientation',{beta,gamma}));
+        g.orient(...s.motion.frame(1/60,performance.now()));
+        g.step(1/60);
+      }
+      return {...advance(0),status:s.status,last:s.motion.last,tx:s.motion.tx,motion:g.memory.motion,angle:screen.orientation.angle,x:g.shownX,lean:g.pose.tilt,pitch:g.pose.pitch,pad:g.pose.feet[0]};
+    };
+    tilt(38,0,.2);
+  });
+  const tilt=(...args)=>page.evaluate(args=>tilt(...args),args);
+  const first=await tilt(38,0,.177),sliding=await tilt(38,31,.74);
+  assert.ok(sliding.x-first.x>.26&&sliding.lean<-.16,JSON.stringify({first,sliding}));await shot('slide');
+  assert.equal((await tilt(-68,5,.134)).name,'idle');
+  assert.equal((await tilt(-68,5,.981)).name,'roll');
+  const roll=await tilt(-64,1,.627);await shot('roll');
+  assert.ok(roll.pitch<-.53&&roll.pad[1]>.431);
+  const [x,y]=roll.pad;
+  await touch('touchStart',await point(x,y));
+  await touch('touchMove',await point(x+.24,y));
+  assert.ok(await page.evaluate(()=>__crest.game.response?.ticklish));await shot('feet');
+  await touch('touchEnd');
+  const up=await tilt(38,0,1.371);
+  assert.equal(up.name,'idle');assert.ok(Math.abs(up.pitch)<.13&&Math.abs(up.x-first.x)<.02);
+  console.log('Chrome orientation, slide, roll, ticklish raised pad and recovery passed');
   assert.deepEqual(errors,[]);
 }finally{await browser.close()}

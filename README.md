@@ -8,6 +8,8 @@ You can pet Crest during games, songs, tricks and feeding, and while choosing an
 
 For **Peekaboo**, swipe across Crest’s eyes or down over the face. In the garden, hold a finger on the top fifth of the screen for a third of a second, or touch it with two fingers. Watch Crest peek from alternate sides. Let go to see a happy hop. A quick sky tap still throws a treat. On devices that expose a proximity or ambient light sensor to the game, you can turn on **Hand sensor** in Settings and try covering the sensor without touching the screen. The camera stays off.
 
+With **Tilt & shake** on, tip the phone sideways to send Crest sliding across the garden. Turn the phone so its top edge points down for a moment. Crest rolls onto its back and kicks both feet. Try tickling a foot, then turn the phone upright to help Crest sit up.
+
 Tap the garden to toss a treat, or pick a favourite from **Paw → Feed**. Crest has ten ways to react after a snack, from happy little hums to giggles and a bouncing “Ki-ma!” Listen for different bites when you switch treats. In **Cravings**, tap a plate or drag a snack to Crest. The treat moves to the lips and follows each bite. Tap Crest for a reminder of the order.
 
 ## Install on your phone
