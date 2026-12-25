@@ -78,7 +78,8 @@ export class Jam {
       if(song!=='rock'&&song!=='drumset'){x=g.shownX+(i-2)*.49;y=g.pose.air+1.253}
     }
     g.fx.spawn('twinkle',x,y,4,.83);
-    g.fx.spawn('dance',x,y,1,.625);
+    const side=x<g.shownX?-1:1;
+    g.fx.spawn('dance',g.shownX+side*max(1.02,abs(x-g.shownX)),y,1,.625);
     if(friend)g.buzz(0);
   }
   input(x,y,drag=false){

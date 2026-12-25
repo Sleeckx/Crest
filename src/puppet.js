@@ -177,8 +177,30 @@ export class Puppet {
     this.hats=accessories(this.body,toy);
     this.band=instruments(this.root,toy,this.body);
     this.lastHat='';
+    this.full={body:this.skin.geometry,spike,foot:this.foot[0].children[0].geometry,eye:this.eyes[0].geometry};
+    this.compact=false;
+  }
+  detail(compact){
+    if(compact===this.compact)return;
+    this.compact=compact;
+    this.materials.detail(compact);
+    if(compact&&!this.reduced)this.reduced={
+      body:pear(28,18),spike:plume(12,10),
+      foot:new T.SphereGeometry(1,14,9),eye:new T.SphereGeometry(1,15,12)
+    };
+    const shape=compact?this.reduced:this.full;
+    this.skin.geometry=shape.body;
+    for(const tuft of this.crest)tuft.children[0].geometry=shape.spike;
+    for(let i=0;i<2;i++){
+      this.foot[i].children[0].geometry=shape.foot;
+      this.eyes[i].geometry=shape.eye;
+      this.arms[i].detail(compact,11,5);
+      this.lids[i].detail(compact,8,7);
+      this.brows[i].detail(compact,7,5);
+    }
   }
   resize(unit,dpr,fibres=Infinity,level=0) {
+    this.detail(level>=3);
     this.level=level;
     this.fleece.visible=fibres>0;
     this.materials.global.simple.value=level>=2;
@@ -206,7 +228,9 @@ export class Puppet {
     body.scale.set(p.width,p.height,1+(p.width-1)*.52);
     body.rotation.set(p.pitch,p.turn,p.tilt,'YXZ');
     body.updateWorldMatrix(true,false);
-    body.getWorldPosition(U.center.value);
+    const matrix=body.matrixWorld;
+    U.center.value.setFromMatrixPosition(matrix);
+    const contacts=!U.simple.value;
     this.crest.forEach((g,i)=>{
       const s=i-1;
       g.rotation.set(.046+p.beat*.11,0,-s*.498+p.plumes[i]);
@@ -223,11 +247,11 @@ export class Puppet {
       const sole=this.soles[i];
       sole.visible=p.stance<.644;
       sole.position.z=-.109*clamp((p.stance-.15)/.48);
-      joint(4+i,ft.getWorldPosition(tmp),.308);
+      if(contacts)joint(4+i,tmp.copy(ft.position).applyMatrix4(this.root.matrixWorld),.308);
       const arm=this.arms[i],{a,b:end,c,r0,r1}=p.arms[i];
       arm.bend(...a,...end,...c,r0,r1);
-      joint(i,body.localToWorld(tmp.copy(arm.b)),.18);
-      joint(2+i,body.localToWorld(tmp.copy(arm.mid)),.164);
+      joint(i,tmp.copy(arm.b).applyMatrix4(matrix),.18);
+      if(contacts)joint(2+i,tmp.copy(arm.mid).applyMatrix4(matrix),.164);
       const pad=this.mitts[i];
       const padSize=clamp((p.paws[i]-.45)*2.1)*clamp((end[1]+.307)*8.55);
       pad.position.set(end[0],end[1],end[2]+r1-.006);
@@ -240,7 +264,7 @@ export class Puppet {
       eye.material.uniforms.aperture.value=opening;
       eye.material.uniforms.curve.value=p.arch;
       eye.position.set(x,y,z+.016);eye.scale.set(.169,.192*(1+max(0,opening-1)*.52),.104);
-      joint(6+i,eye.getWorldPosition(tmp),opening*.158);
+      if(contacts)joint(6+i,tmp.copy(eye.position).applyMatrix4(matrix),opening*.158);
       const brow=this.brows[i],sad=p.sad;
       brow.visible=sad>.048;
       if(brow.visible){

@@ -50,6 +50,18 @@ test('protect the 30 fps budget quickly and avoid a spiral on a stable 30 Hz dis
   assert.equal(q.level,0);
   assert.equal(q.settings.shadow,'soft');
 });
+test('an intermittent late frame can be absorbed but repeated misses reduce cost',()=>{
+  const q=new RenderQuality(2);
+  for(let i=0;i<27;i++)q.sample(i===8?50:1000/30);
+  assert.equal(q.level,2);
+  for(let i=0;i<27;i++)q.sample(i%6===0?50:1000/30);
+  assert.ok(q.level>2);
+  deliver(q,19,3);
+  assert.ok(q.settings.singleLayer);
+  assert.equal(q.settings.fibres,0);
+  deliver(q,60,30);
+  assert.ok(!q.settings.singleLayer&&q.settings.fibres>0);
+});
 test('device hints are only the starting point',()=>{
   assert.equal(modestDevice({deviceMemory:4,hardwareConcurrency:8}),true);
   assert.equal(modestDevice({deviceMemory:8,hardwareConcurrency:4}),true);

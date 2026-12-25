@@ -15,6 +15,7 @@ try {
   const page=await browser.newPage({viewport:{width:360,height:760},deviceScaleFactor:Number(process.env.DPR||2.625),hasTouch:true,isMobile:true,locale:'pt-PT'});
   page.setDefaultTimeout(75000);
   await fs.mkdir('check-results',{recursive:true});
+  page.on('console',msg=>{if(msg.type()==='error')errors.push(msg.text().slice(0,320))});
   page.on('pageerror',e=>{errors.push(e.message);console.error(String(e.stack).slice(0,200))});
   const session=await page.context().newCDPSession(page);
   await session.send('Emulation.setHardwareConcurrencyOverride',{hardwareConcurrency:4});

@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {attach,ball,softenedStar,batchRigid} from './geometry.js';
+import {attach,ball,softenedStar,batchRigid,paintedPiece} from './geometry.js';
 import {projectPoint} from './rig.js';
 import {PI,cos,sin,max} from './math.js';
 import {kit} from './jam.js';
@@ -38,7 +38,7 @@ function guitar(root,toy){
   for(let i=-1;i<=1;i++)box(g,white,.822,i*.046,.153,2.173,.009,.006);
   mesh(g,softenedStar(.107,.023,.55,true),yellow,-.253,.183,.118);
   for(let i=0;i<2;i++)ball(g,yellow,-.105+i*.104,-.209,.116,.037);
-  return batchRigid(g);
+  return paintedPiece(g,toy);
 }
 function drumkit(root,toy){
   const g=group(root),brass=toy('lemon','',.1,1.08),ivory=toy('white','',.15,.84),
@@ -68,7 +68,7 @@ function drumkit(root,toy){
       cylinder(part,ivory,0,.008,0,r*.838,.057);
       for(let j=-1;j<2;j++)box(part,ivory,j*.227,-.212,.361-.086*j*j,.028,.29,.026);
     }
-    return batchRigid(part);
+    return paintedPiece(part,toy);
   });
   batchRigid(stand);
   const sticks=[0,1].map(()=>{
@@ -76,7 +76,7 @@ function drumkit(root,toy){
     cylinder(piece,wood,0,.36,0,.025,.933,.859);
     ball(piece,pink,0,.833,0,.063);
     ball(piece,brass,0,-.119,0,.039);
-    return piece;
+    return paintedPiece(piece,toy);
   });
   return {g,pieces,sticks};
 }
@@ -84,17 +84,19 @@ function microphone(body,toy){
   const mic=group(body);
   const gold=toy('lemon','',.08,.93),cream=toy('vanilla','',.11,.96);
   const paint=toy('berry','',.21,.78);
-  const grip=cylinder(mic,paint,0,.003,0,.063,.436,.77);
-  ball(mic,paint,0,-.209,0,.048,.045,.048);
+  const handle=group(mic);
+  cylinder(handle,paint,0,.003,0,.063,.436,.77);
+  ball(handle,paint,0,-.209,0,.048,.045,.048);
   cylinder(mic,gold,0,-.166,0,.056,.043);
   cylinder(mic,gold,0,.159,0,.073,.06);
-  const head=ball(mic,paint,0,.293,0,.143,.163,.143);
+  ball(handle,paint,0,.293,0,.143,.163,.143);
   const ring=mesh(mic,new T.TorusGeometry(.141,.012,6,24),cream,0,.294,0);
   ring.rotation.x=PI/2;
   mesh(mic,softenedStar(.06,.018,.55,true),gold,0,.279,.136);
   ball(mic,cream,-.051,.367,.115,.021,.029,.012);
   const styles={sing:paint,groove:toy('lilac','',.15,.88),skip:toy('sky','',.13,.77)};
-  return {mic,styles,head,grip};
+  batchRigid(mic);batchRigid(handle);
+  return {mic,styles,coating:handle.children[0]};
 }
 export function instruments(root,toy,body){
   let axe,drums,micro;
@@ -102,14 +104,14 @@ export function instruments(root,toy,body){
   return p=>{
     if(p.mic&&!micro)micro=microphone(body,toy);
     if(micro){
-      const {mic,head,grip,styles}=micro;
+      const {mic,coating,styles}=micro;
       mic.visible=!!p.mic;
       if(p.mic){
         const [x,y,z]=p.arms[0].b;
         mic.position.set(x,y,z+.155);
         mic.scale.setScalar(max(.001,p.mic.scale));
         mic.rotation.set(.105,.082,p.mic.angle);
-        head.material=grip.material=styles[p.mic.style];
+        coating.material=styles[p.mic.style];
       }
     }
     if(p.guitar&&!axe)axe=guitar(root,toy);

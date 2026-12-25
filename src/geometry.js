@@ -41,6 +41,31 @@ export function batchRigid(group){
   }
   return group;
 }
+// Keep one draw call per moving instrument piece even when it uses several
+// colours. Store the four palette colours as normalized bytes at each vertex.
+export function paintedPiece(group,toy){
+  const parts=group.children.map(mesh=>{
+    mesh.updateMatrix();
+    const shape=mesh.geometry.clone().applyMatrix4(mesh.matrix);
+    const count=shape.attributes.position.count;
+    const u=mesh.material.uniforms;
+    if(!shape.index)shape.setIndex(new T.Uint16BufferAttribute(Uint16Array.from({length:count},(_,i)=>i),1));
+    shape.deleteAttribute('uv');
+    for(const [name,swatch] of [['baseColor',u.low],['middleColor',u.mid],['topColor',u.high],['glossColor',u.shine]]){
+      const palette=new Uint8Array(4*count);
+      const data=swatch.value.toArray().map(c=>Math.round(c*255));
+      data.push(Math.round(u.glaze.value*204));
+      for(let i=0;i<count;i++)palette.set(data,4*i);
+      shape.setAttribute(name,new T.Uint8BufferAttribute(palette,4,true));
+    }
+    return shape;
+  });
+  const piece=mergeGeometries(parts);
+  group.clear();
+  attach(group,new T.Mesh(piece,toy('vanilla','PAINT')));
+  return group;
+}
+
 function sheet(m,n){
   const g=new T.BufferGeometry(),length=(m+1)*(n+1),indices=[];
   g.setAttribute('position',new T.BufferAttribute(new Float32Array(3*length),3));
@@ -64,8 +89,8 @@ function bodyNormal(a,y,out=vec()) {
   const v=(radiusAt(min(1,y+.0001))-radiusAt(max(-1,y-.0001)))/.0002;
   return out.set(sin(a)/1.032,-v,cos(a)/.884).normalize();
 }
-export function pear() {
-  const m=lite?36:78,n=lite?24:56,g=sheet(m,n);
+export function pear(m=lite?36:78,n=lite?24:56) {
+  const g=sheet(m,n);
   for(let j=0;j<=n;j++)for(let i=0;i<=m;i++){
     const k=j*(m+1)+i,a=(i/m-.5)*TAU,y=sin((j/n-.5)*PI);
     bodyPoint(a,y).toArray(g.attributes.position.array,k*3);
@@ -100,14 +125,14 @@ export function down(strands=26000) {
   return g;
 }
 
-export function plume(){
+export function plume(rows=lite?15:38,sides=lite?16:32){
   const profile=[
     [0,0],[.062,.137],[.19,.225],[.34,.216],[.65,.161],[.81,.131],
     [.908,.101],[.965,.065],[.992,.033],[1,0]
   ];
   const path=new T.CatmullRomCurve3(profile.map(([y,r])=>vec(r,y,0)));
-  const points=path.getPoints(lite?15:38).map(p=>new T.Vector2(p.x,p.y));
-  const g=new T.LatheGeometry(points,lite?16:32);
+  const points=path.getPoints(rows).map(p=>new T.Vector2(p.x,p.y));
+  const g=new T.LatheGeometry(points,sides);
   // A soft backward curl with a slightly flatter profile front to back.
   const q=g.attributes.position;
   for(let i=0;i<q.count;i++)q.setZ(i,q.getZ(i)*.78-.089*q.getY(i)**2);
@@ -115,21 +140,33 @@ export function plume(){
   return g;
 }
 
+// Cache both resolutions so a switch or a photo never reallocates the mesh.
+function capsule(segments,rings,caps){
+  const geometry=sheet(segments,rings+2*caps);
+  const cosines=Float32Array.from({length:segments+1},(_,i)=>cos(TAU*i/segments));
+  const sines=Float32Array.from({length:segments+1},(_,i)=>sin(TAU*i/segments));
+  const {position,normal}=geometry.attributes;
+  position.setUsage(T.DynamicDrawUsage);normal.setUsage(T.DynamicDrawUsage);
+  return {segments,rings,caps,cosines,sines,geometry};
+}
+
 // A curved capsule with hemispherical knuckles, updated in place for each pose.
 export class Limb extends T.Mesh{
   constructor(parent,material,segments=22,rings=12) {
-    super(sheet(segments,rings+12),material);
-    this.segments=segments;this.rings=rings;
-    this.cosines=Float64Array.from({length:segments+1},(_,i)=>cos(TAU*i/segments));
-    this.sines=Float64Array.from({length:segments+1},(_,i)=>sin(TAU*i/segments));
-    const {position,normal}=this.geometry.attributes;
-    position.setUsage(T.DynamicDrawUsage);normal.setUsage(T.DynamicDrawUsage);
+    const full=capsule(segments,rings,6);
+    super(full.geometry,material);
+    this.full=full;
+    Object.assign(this,full);
     this.a=vec();this.b=vec();this.mid=vec();this.curve=vec();
     this.frustumCulled=false;parent.add(this);
     this.ref=vec();this.axis=vec();this.tan=vec();this.u=vec();this.v=vec();this.at=vec();
   }
+  detail(compact,segments=10,rings=5) {
+    if(compact&&!this.compact)this.compact=capsule(segments,rings,3);
+    Object.assign(this,compact?this.compact:this.full);
+  }
   bend(x1,y1,z1,x2,y2,z2,dx,dy,dz,radius,tip=radius) {
-    const {a,b,curve,ref,axis,tan,u,v,at,cosines,sines,geometry:g,rings:n,segments:m}=this;
+    const {a,b,curve,ref,axis,tan,u,v,at,cosines,sines,geometry:g,rings:n,segments:m,caps}=this;
     a.set(x1,y1,z1);b.set(x2,y2,z2);curve.set(dx,dy,dz);
     axis.subVectors(b,a);
     ref.set(0,0,1);
@@ -137,16 +174,16 @@ export class Limb extends T.Mesh{
     ref.crossVectors(axis,ref).normalize();
     this.mid.copy(a).lerp(b,.5).add(curve);
     const {position,normal}=g.attributes;
-    for(let j=-6;j<=n+6;j++) {
+    for(let j=-caps;j<=n+caps;j++) {
       const t=max(0,min(1,j/n));
       at.copy(a).lerp(b,t).addScaledVector(curve,4*t*(1-t));
       tan.copy(axis).addScaledVector(curve,4-8*t).normalize();
       u.crossVectors(ref,tan).normalize();
       v.crossVectors(tan,u);
-      const angle=(j<0?j:j>n?j-n:0)*PI/12;
+      const angle=(j<0?j:j>n?j-n:0)*PI/(2*caps);
       const r=mix(radius,tip,t)*(1-.035*sin(t*PI)),ca=cos(angle),sa=sin(angle);
       for(let i=0;i<=m;i++){
-        const k=(j+6)*(m+1)+i,c=cosines[i]*ca,s=sines[i]*ca;
+        const k=(j+caps)*(m+1)+i,c=cosines[i]*ca,s=sines[i]*ca;
         const x=u.x*c+v.x*s+tan.x*sa,y=u.y*c+v.y*s+tan.y*sa,z=u.z*c+v.z*s+tan.z*sa;
         normal.setXYZ(k,x,y,z);
         position.setXYZ(k,at.x+x*r,at.y+y*r,at.z+z*r);

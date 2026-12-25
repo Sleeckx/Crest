@@ -203,7 +203,7 @@ export class Scene {
     }
     const bg=this.bg;
     bg.clearRect(0,0,w,h);
-    const {lights,shadow:style}=this.quality.settings;
+    const {lights,singleLayer,shadow:style}=this.quality.settings;
     const simple=style==='simple';
     if(lights!=='low'||!g.performing)ornaments(bg,s,this.art,g);
     if(g.performing)danceLights(bg,g,s,lights);
@@ -216,6 +216,12 @@ export class Scene {
     this.pet.place(x,s.py(p.air+g.pathY),u);this.pet.draw(p);
     const c=this.fg;
     if(this.fgDirty)c.clearRect(0,0,w,h);
+    // Keep party notes off the eyes. On a struggling phone draw all the music
+    // effects on the light layer, avoiding an extra full-screen upload.
+    if(g.performing){
+      g.fx.paint(bg,singleLayer?'all':'behind');
+      if(singleLayer&&!g.treats.length){this.fgDirty=false;return}
+    }
     this.fgDirty=!!(g.gameActive||toy||g.treats.length||g.ball||g.bubbles.length||g.fx.list.length);
     if(!this.fgDirty)return;
     if(g.gameActive)playView(c,g,s,this.art);
@@ -234,7 +240,7 @@ export class Scene {
       sticker(c,this.art.ball,s.px(b.x),s.py(b.y),b.r*2.335*u,b.spin);
     }
     if(g.bubbles.length)bubbles(c,g,s);
-    g.fx.paint(c);
+    if(!g.performing||!singleLayer)g.fx.paint(c,g.performing?'front':'all');
   }
   photo(){
     // Capture only the world, without controls or personal device information.

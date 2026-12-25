@@ -6,7 +6,8 @@ export const profiles=[
   {background:1.1, foreground:1.4, pet:1.55, fibres:4200,  particles:.65, shadow:'simple', lights:'light'},
   {background:.9,  foreground:1.1, pet:1.18, fibres:1000,  particles:.46, shadow:'simple', lights:'light'},
   {background:.72, foreground:.93, pet:.96,  fibres:0,     particles:.32, shadow:'simple', lights:'low'},
-  {background:.55, foreground:.8,  pet:.78,  fibres:0,     particles:.21, shadow:'simple', lights:'low'}
+  {background:.64, foreground:.8,  pet:.78,  fibres:0,     particles:.26, shadow:'simple', lights:'low', singleLayer:true},
+  {background:.56, foreground:.75, pet:.66,  fibres:0,     particles:.21, shadow:'simple', lights:'low', singleLayer:true}
 ];
 export function modestDevice({deviceMemory,hardwareConcurrency}){
   return deviceMemory<=4||hardwareConcurrency<=4;
@@ -38,7 +39,7 @@ export class RenderQuality {
     const elapsed=this.total;
     this.count=this.late=this.overBudget=this.total=0;
     const previous=this.level;
-    const struggling=fps<29&&missed>.12;
+    const struggling=fps<29.8&&missed>.09;
     const headroom=fps<46&&late>.2&&previous<2;
     if(struggling||headroom){
       if(this.probing)this.recovery=Math.min(48000,this.recovery*2);

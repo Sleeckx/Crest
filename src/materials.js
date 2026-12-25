@@ -50,6 +50,107 @@ const lighting = /* glsl */ `
   }
 `;
 
+const details = /* glsl */ `
+  float spot(vec2 p,vec2 origin,vec2 size){return length((p-origin)/size);}
+  vec3 cheeks(vec3 color,vec3 vP,vec3 shine,float blush,float nd,float noise) {
+    vec2 p=vec2(abs(vP.x),vP.y);
+    if(vP.z>.20){
+      // Tiny temple speckles, blush and reflected light on each cheek.
+      float spots=min(spot(p,vec2(.842,.355),vec2(.036,.043)),
+                      min(spot(p,vec2(.77,.445),vec2(.042,.051)),spot(p,vec2(.746,.335),vec2(.021,.024))));
+      color=mix(color,shine,(1.-smoothstep(.82,1.,spots))*.35);
+      vec2 cp=p-vec2(.664,-.016);
+      cp.y-=cp.x*.084;
+      float cheek=length(cp/vec2(.177,.117));
+      float hot=exp(-cheek*cheek*.74)*blush;
+      vec3 cheekColor=mix(vec3(.98,.395,.57),vec3(1.,.72,.72),smoothstep(-.16,.16,cp.y+nd*.051));
+      color=mix(color,vec3(.99,.48,.6),hot*.6);
+      color=mix(color,cheekColor,(1.-smoothstep(.69,1.09,cheek+noise*.1))*(.74+.2*blush));
+      float glimmer=length((cp-vec2(-.045,.049))/vec2(.051,.025));
+      color=mix(color,vec3(1.,.92,.88),.51*(1.-smoothstep(0.,1.,glimmer)));
+      float glimmer2=length((cp-vec2(.036,.049))/vec2(.018,.014));
+      color=mix(color,vec3(1.,.94,.92),.54*(1.-smoothstep(.2,1.,glimmer2)));
+    }
+    return color;
+  }
+`;
+
+// For small screens, calculate the broad pools of coloured light once per
+// vertex. Keep the face, glints and blush sharp at the final pixel resolution.
+const lightVertex = /* glsl */ `
+  varying vec3 vPaint;
+  #ifdef PAINT
+    attribute vec4 baseColor, middleColor, topColor, glossColor;
+  #else
+    uniform vec3 low,mid,high,shine;
+    uniform float glaze;
+  #endif
+  #ifdef BODY
+    uniform vec4 joints[8];
+    varying vec3 vLocal;
+    varying float vLight;
+  #endif
+  uniform float air;
+  uniform vec3 center;
+  ${lighting}
+  void main(){
+    #ifdef PAINT
+      vec3 low=baseColor.rgb,mid=middleColor.rgb,high=topColor.rgb,shine=glossColor.rgb;
+      float glaze=glossColor.a*1.25;
+    #endif
+    vec3 N=normalize(normalMatrix*normal);
+    vec3 world=(modelMatrix*vec4(position,1.)).xyz;
+    vec3 L=normalize(vec3(-.55,.78,.62));
+    float nd=dot(N,L);
+    vec3 color=mix(low,mid,smoothstep(-.86,.19,nd));
+    color=mix(color,high,smoothstep(-.28,.96,nd));
+    color=mix(color,shine,smoothstep(.66,1.08,nd)*.45);
+    float under=1.-smoothstep(-.06,.31,world.y+air);
+    float ao=.63*under;
+    #ifdef BODY
+      float hand=min(distance(world,joints[0].xyz),distance(world,joints[1].xyz));
+      ao+=.58*(1.-smoothstep(.099,.45,hand));
+      vLocal=position;vLight=nd;
+    #endif
+    #ifdef CREST
+      ao+=.39*(1.-smoothstep(.05,.52,uv.y));
+    #endif
+    #ifdef LIMB
+      ao+=(1.-smoothstep(.68,1.19,distance(world,center)))*.55;
+    #endif
+    float rim=max(0.,dot(N,normalize(vec3(.69,.45,-.58))));
+    float rimL=max(0.,dot(N,normalize(vec3(-.8,.47,-.35))));
+    float edge=1.-clamp(N.z,0.,1.);
+    color+=vec3(.24,.09,.126)*smoothstep(.39,1.,-N.y)*(.96-.63*under);
+    color+=vec3(.51,.35,.245)*rim*rim+vec3(.086,.128,.16)*rimL*rimL*rimL;
+    color+=edge*edge*mix(vec3(.14,.145,.13),vec3(.43,.33,.25),smoothstep(-.47,.69,N.y));
+    color=mix(color,color*vec3(.52,.61,.68)+low*.10,clamp(ao,0.,1.));
+    float spec=smoothstep(.89,1.,dot(N,normalize(L+vec3(0.,0.,1.))));
+    vPaint=finishColor(color+spec*spec*glaze*vec3(.25,.23,.21),N);
+    gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+  }
+`;
+const lightSurface = /* glsl */ `
+  varying vec3 vPaint;
+  #ifdef BODY
+    varying vec3 vLocal;
+    varying float vLight;
+    uniform vec3 shine;
+    uniform float blush,dusk;
+    ${details}
+  #endif
+  void main(){
+    vec3 color=vPaint;
+    #ifdef BODY
+      if(abs(vLocal.x)>.23 && abs(vLocal.y)<.53 && vLocal.z>.2){
+        vec3 face=cheeks(color,vLocal,shine,blush,vLight,0.);
+        color+=(face-color)*(1.-.24*dusk);
+      }
+    #endif
+    gl_FragColor=vec4(color,1.);
+  }
+`;
+
 const surface = /* glsl */ `
   varying vec3 vN, vP, vWorld;
   varying vec2 vUV;
@@ -60,7 +161,7 @@ const surface = /* glsl */ `
   uniform float blush,air,fuzziness,glaze;
   uniform bool simple;
   ${lighting}
-  float spot(vec2 p,vec2 origin,vec2 size){return length((p-origin)/size);}
+  ${details}
   float shade(int i,float expand) {
     vec4 c=joints[i];
     float d=distance(vWorld,c.xyz)-c.w;
@@ -91,24 +192,7 @@ const surface = /* glsl */ `
         ao=clamp(.81*arm+.67*foot+.31*eye,0.,.86);
       }
       ao+=.22*smoothstep(.885,1.06,vP.y)*(1.-smoothstep(.12,.52,abs(vP.z)));
-      vec2 p=vec2(abs(vP.x),vP.y);
-      if(vP.z>.20){
-        // Tiny temple speckles, blush and reflected light on each cheek.
-        float spots=min(spot(p,vec2(.842,.355),vec2(.036,.043)),
-                        min(spot(p,vec2(.77,.445),vec2(.042,.051)),spot(p,vec2(.746,.335),vec2(.021,.024))));
-        color=mix(color,shine,(1.-smoothstep(.82,1.,spots))*.35);
-        vec2 cp=p-vec2(.664,-.016);
-        cp.y-=cp.x*.084;
-        float cheek=length(cp/vec2(.177,.117));
-        float hot=exp(-cheek*cheek*.74)*blush;
-        vec3 cheekColor=mix(vec3(.98,.395,.57),vec3(1.,.72,.72),smoothstep(-.16,.16,cp.y+nd*.051));
-        color=mix(color,vec3(.99,.48,.6),hot*.6);
-        color=mix(color,cheekColor,(1.-smoothstep(.69,1.09,cheek+noise*.1))*(.74+.2*blush));
-        float glimmer=length((cp-vec2(-.045,.049))/vec2(.051,.025));
-        color=mix(color,vec3(1.,.92,.88),.51*(1.-smoothstep(0.,1.,glimmer)));
-        float glimmer2=length((cp-vec2(.036,.049))/vec2(.018,.014));
-        color=mix(color,vec3(1.,.94,.92),.54*(1.-smoothstep(.2,1.,glimmer2)));
-      }
+      color=cheeks(color,vP,shine,blush,nd,noise);
     #endif
     #ifdef CREST
       ao+=.39*(1.-smoothstep(.05,.52,vUV.y));
@@ -187,18 +271,32 @@ export function materials() {
     dusk:{value:0},tint:{value:new T.Vector3()},blush:{value:.67},air:{value:0},dew:{value:0}
   };
   const shared=new Map();
+  let fast=false;
+  function setLighting(mat){
+    const light=mat.defines.PAINT||fast&&!mat.defines.EYE&&!mat.defines.FLAKE;
+    mat.vertexShader=light?lightVertex:vertex;
+    mat.fragmentShader=light?lightSurface:mat.defines.EYE?eye:surface;
+    mat.needsUpdate=true;
+  }
+  function detail(compact){
+    if(compact===fast)return;
+    fast=compact;
+    for(const mat of shared.values()){
+      if(!mat.defines.PAINT&&!mat.defines.EYE&&!mat.defines.FLAKE)setLighting(mat);
+    }
+  }
   function toy(name='lagoon',kind='',soft=1,gloss=.18){
     const key=[name,kind,soft,gloss].join('/');
     if(kind!=='EYE'&&shared.has(key))return shared.get(key);
     const [low,mid,high,shine]=palettes[name].map(rgb);
     const mat=new T.ShaderMaterial({
-      vertexShader:vertex,fragmentShader:kind==='EYE'?eye:surface,
       defines:Object.fromEntries(kind.split(' ').filter(Boolean).map(k=>[k,1])),
       uniforms:{...global,aperture:{value:1},curve:{value:1},low:{value:low},mid:{value:mid},high:{value:high},shine:{value:shine},fuzziness:{value:soft},glaze:{value:gloss}},
       side:kind.includes('FLAKE')?T.DoubleSide:T.FrontSide
     });
+    setLighting(mat);
     shared.set(key,mat);
     return mat;
   }
-  return {toy,global};
+  return {toy,global,detail};
 }

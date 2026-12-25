@@ -96,9 +96,10 @@ export class Effects {
       p.x+=dt*p.vx;p.y+=dt*p.vy-dt*dt*p.g*.5;p.vy-=p.g*dt;p.angle+=p.spin*dt;
     }
   }
-  paint(c) {
+  paint(c,layer='all') {
     const {u}=this.stage;
     for(const p of this.list){
+      if(layer!=='all'&&(p.type==='dance'||p.type==='paper')!==(layer==='behind'))continue;
       const t=(p.age-p.delay)/p.life;
       if(t<0)continue;
       const x=this.stage.px(p.x+.106*sin(t*4.283)*p.drift),y=this.stage.py(p.y);
