@@ -154,7 +154,7 @@ test('feet stay attached in each game, idle gestures, fetching, tickles, jumps a
     const g=game();g.startGame(mode);run(g,7,mode);
   }
   const g=game();
-  for(const name of ['hi','stretch','cheer','sneeze','jump','spin','nap','tickle','toes','peekaboo','yawn','fetch','solo']){
+  for(const name of ['hi','stretch','cheer','sneeze','jump','spin','nap','tickle','toes','peekaboo','dizzy','yawn','fetch','solo']){
     g.begin(name,{side:-1,from:0,home:name==='hi',power:1,prop:'ball',wish:'ball',pad:true});
     run(g,name==='solo'?5:3.75,name);
   }

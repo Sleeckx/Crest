@@ -17,11 +17,12 @@ export class MotionFilter {
     this.x=this.y=this.tx=this.ty=this.twist=0;
     this.lastShake=-5000;this.peak=-5000;this.lastSample=-5000;
     this.inverted=this.topDown=false;this.dwell=0;
+    this.armed=true;this.turningUntil=-5000;
   }
   calibrate(){
     this.neutral=this.last?.slice()||null;
     this.tx=this.ty=this.x=this.y=this.twist=0;
-    this.armed=true;this.peak=-5000;
+    this.armed=true;this.peak=this.turningUntil=-5000;
     this.topDown=this.inverted=false;this.dwell=0;
   }
   clear(){
@@ -30,11 +31,13 @@ export class MotionFilter {
   reading(time,g,force,spin,angle=0){
     if(g&&g.every(v=>Number.isFinite(v))&&hypot(...g)>.47){
       const size=hypot(...g);
+      const previous=this.last,age=time-this.lastSample;
       this.last=g.map(v=>v/size);this.lastSample=time;
       if(!this.neutral)this.calibrate();
       const [x,y,z]=this.last,[u,v,w]=this.neutral;
       // Lean follows the displayed page. Upside down follows the phone's
       // physical top edge, even if Android has just rotated the page.
+      if(previous&&age<211&&x*previous[0]+y*previous[1]+z*previous[2]<.926)this.turningUntil=time+181;
       const [across,top]=angle?screenGravity(x,y,z,-angle):this.last;
       this.topDown=this.inverted?top<-.31&&abs(across)<.86:top<-.51&&abs(across)<-.93*top;
       const horiz=(u-x)*2.34,vert=(y*w-z*v)*1.99;
@@ -42,13 +45,29 @@ export class MotionFilter {
       this.ty=clamp(vert,-1,1);
     }
     if(Number.isFinite(spin))this.twist=clamp(spin*.0024,-.46,.46);
-    if(force<3.12)this.armed=true;
-    if(this.armed&&force>6.35&&time-this.lastShake>1800){
-      this.armed=false;
-      const gap=time-this.peak;
-      if(gap>74&&gap<532){
-        this.onShake();this.peak=-5000;this.lastShake=time;
-      }else if(gap>=532)this.peak=time;
+    if(!Number.isFinite(force))return;
+    // Two distinct impulses with a quiet valley. A slow pickup, a
+    // sustained acceleration and a rotation are not light shakes.
+    if(force<1.46)this.armed=true;
+    if(force<2.78||time-this.lastShake<1800)return;
+    const strong=force>6.35;
+    if(!strong&&(time<this.turningUntil||abs(spin||0)>164)){
+      this.peak=-5000;
+      return;
+    }
+    // A hard stroke may cross the light threshold one sample before
+    // reaching its peak. Keep measuring until the valley re-arms it.
+    if(!this.armed){
+      if(strong)this.strongPeak=true;
+      return;
+    }
+    this.armed=false;
+    const gap=time-this.peak;
+    if(gap>74&&gap<532){
+      this.onShake(strong||this.strongPeak?'strong':'light');
+      this.peak=-5000;this.lastShake=time;
+    }else if(gap>=532){
+      this.peak=time;this.strongPeak=strong;
     }
   }
   frame(dt,time) {

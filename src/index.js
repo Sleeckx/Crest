@@ -37,7 +37,7 @@ async function init(){
   });
   const scene=new Scene(stage,game,art);
   const senses=new Senses({settings:m,
-    onShake:()=>{if(!ui?.open&&m.motion)game.shake()},
+    onShake:strength=>{if(!ui?.open&&m.motion)game.shake(strength)},
     onStatus:status=>ui?.refreshSensors(status),
     onCover:covered=>game.peek.sensor(covered),
     onLight:lux=>{if(lux<12)game.dim=.69;else if(lux>30)game.dim=0}

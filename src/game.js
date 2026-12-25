@@ -312,7 +312,7 @@ export class Game {
     }
     if(this.responding)return music;
     const layered=petOnly||woke||this.gameActive||this.performing||!!this.treats.length||
-      this.name==='lift'||this.name==='roll'||tricks.includes(this.name);
+      this.name==='lift'||this.name==='roll'||this.name==='dizzy'||tricks.includes(this.name);
     const foot=this.foot(x,y);
     const height=(y-this.pose.air-this.pathY)/this.petScale;
     const pad=!!foot||(height<.478&&abs(x-this.shownX)>.435*this.petScale);
@@ -512,13 +512,22 @@ export class Game {
       this.x=this.stage.safe(base);this.slide=null;
     }
   }
-  shake(){
+  shake(strength='strong'){
+    if(this.peek.held||this.name==='roll'||this.name==='dizzy')return;
     this.attend();
     if(this.asleep){this.act('nap');return}
     if(this.gameActive){this.play.shake();return}
     if(this.touch||this.responding||this.treats.length)return;
     if(this.performing){this.jam.input(this.x,2);return}
-    this.act('spin');this.fx.spawn('paper',this.x,1.6,18);
+    if(strength==='light'){
+      if(this.air||this.peek.waiting.size)return;
+      const side=abs(this.tiltX)>.18?Math.sign(this.tiltX):pick([-1,1]);
+      this.begin('dizzy',{side,auto:true});
+      this.feelings.notice('cheer');
+      this.buzz(0);
+    }else{
+      this.act('spin');this.fx.spawn('paper',this.x,1.6,18);
+    }
   }
   stroke(d,dt){
     d.speed=damp(d.speed,0,6.1,dt)+d.stroke*6.1;
@@ -625,6 +634,16 @@ export class Game {
       if(at(4.91))this.laugh(.31,.157);
     }
     if(n==='chat'&&at(.475))s.say(a.line,a.line.tone==='secret'?.214:.268);
+    if(n==='dizzy'){
+      if(at(.091))s.say(pick(['brrp','trill','lilt']),.234,rand(.85,.981));
+      if(at(.229)||at(.475)||at(.788))s.pop(t<.46?1.062:t<.681?1.292:1.55,.059,.093);
+      if(at(1.262)){
+        this.animator.jiggle(.673);
+        if(!this.responding)this.laugh(.684,.321);
+        burst('twinkle',2.338,4,.573);
+      }
+      if(at(1.626))s.thump(.268);
+    }
     if(n==='roll'){
       if(at(.081))s.say('peep',.223,1.116);
       if(at(.591)){
@@ -869,7 +888,7 @@ export class Game {
     if(this.events.railOpen?.()&&this.stage.h>this.stage.w&&this.name==='idle'&&!this.touch){
       this.x=damp(this.x,-min(this.stage.limit,.462),9,dt);
     }
-    if(['stretch','wave','cheer','roll','jump','dance','sing','peekaboo','spin','sneeze','wake','pat','sniffle','solo'].includes(this.name)||this.name==='boop'&&this.action.pad){
+    if(['stretch','wave','cheer','roll','dizzy','jump','dance','sing','peekaboo','spin','sneeze','wake','pat','sniffle','solo'].includes(this.name)||this.name==='boop'&&this.action.pad){
       this.x=damp(this.x,this.stage.safe(this.x,1.84),16,dt);
     }
     this.fx.step(dt);

@@ -70,7 +70,13 @@ test('tap, long press, cancellation and snack never strand the pet off the groun
       case 'lift-cancel':g.down(g.x,g.air+1.01);g.drag(g.x+.35,g.air+1.04);g.up(g.x,g.air+1.01,true);break;
     }
     assert.ok(g.air>.1,kind+' should not teleport to the ground');
-    step(1.2);
+    // Observe the actual landing. In Bubbles, Crest can already be
+    // airborne again chasing a new target at the end of the window.
+    for(let i=0;i<72&&g.air>0;i++){
+      const before=g.vy;
+      step(1/60);
+      if(g.air>0)assert.ok(g.vy<before,kind+' should keep falling');
+    }
     assert.equal(g.air,0,kind);assert.equal(g.vy,0,kind);
   }
 });

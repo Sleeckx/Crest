@@ -90,3 +90,48 @@ test('turns do not steal an active finger, a nap, food, a game, a performance or
     g.act('idle');move(.55,-68,12);assert.equal(g.name,'idle',job);
   }
 });
+
+test('two light pulses produce one wobble, turning the phone and sensor noise produce none',()=>{
+  const results=[],m=new MotionFilter(kind=>results.push(kind));
+  const read=(t,n,gamma=0,spin=0)=>m.reading(t,anglesToGravity(24,gamma),n,spin);
+  read(0,0);
+  for(let t=10;t<455;t+=15)read(t,1.3+Math.sin(t));
+  read(490,3.8);read(577,4.7);read(685,4.4);read(735,0);
+  assert.deepEqual(results,[]);
+  read(1275,3.41,40,234);read(1321,.16,30,208);read(1466,4.1,0,208);
+  assert.deepEqual(results,[]);
+  read(1943,3.32);read(2025,1.19);read(2119,4.05);read(2157,.6);read(2243,3.11);
+  assert.deepEqual(results,['light']);
+  read(4560,0);read(4687,3.96);read(4701,8.34);read(4740,0);read(4831,3.4);
+  assert.deepEqual(results,['light','strong']);
+  read(7014,0);read(7250,3.94);m.clear();read(7333,0);read(7411,4.22);
+  assert.equal(results.length,2);
+});
+
+test('the wobble gives way to a little laugh, hop and soft landing at different frame rates',()=>{
+  for(const hz of [24,60,120]){
+    const {g,m,move,events}=setup(360,740,hz);
+    m.reading(264,null,3.31);m.reading(310,null,0);m.reading(427,null,3.81);
+    assert.equal(g.name,'dizzy');
+    move(.297);const first=g.pose.tilt;move(.276);
+    assert.ok(first*g.pose.tilt<0&&Math.abs(first)>.139);
+    assert.ok(g.pose.gazeY>.71);
+    move(.88);assert.ok(g.pose.air>.09&&g.pose.open<.06);
+    assert.equal(events.filter(([k,v])=>k==='say'&&g.laughter.recent.includes(v)).length,1);
+    move(1.13);
+    assert.equal(g.name,'idle');assert.equal(g.pose.air,0);
+    assert.equal(events.filter(([k])=>k==='thump').length,1);
+  }
+});
+
+test('shake still works for games, performances, spins and a ticklish wobble',()=>{
+  const {g,move}=setup();
+  g.startGame('ball');g.shake('light');assert.ok(g.ball.vy>6);
+  g.act('dance',{song:'rock'});move(.3);g.shake('light');
+  assert.equal(g.jam.count,1);assert.equal(g.name,'dance');
+  g.begin('idle');g.shake('strong');assert.equal(g.name,'spin');
+  move(1.82);g.shake('light');move(.23);assert.equal(g.name,'dizzy');
+  g.down(g.x,1.02,6);g.drag(g.x-.38,1.02,6);g.drag(g.x+.35,1.02,6);
+  assert.equal(g.name,'dizzy');assert.ok(g.response.ticklish);
+  g.up(g.x,1.02,false,6);
+});

@@ -68,7 +68,7 @@ const modes={
 };
 const settings=[
   ['music','Music','Background music, dancing and singing','music'],
-  ['motion','Tilt & shake','Tilt to slide or roll the ball. Turn your phone upside down for a back roll. Shake for a spin.','tilt'],
+  ['motion','Tilt & shake','Tilt to slide or roll the ball. Turn upside down for a back roll. Shake gently for stars and giggles.','tilt'],
   ['haptics','Haptics','Tiny taps when you play together','buzz'],
   ['awake','Keep screen awake','Screen stays on while playing','awake'],
   ['light','Hand sensor','Play Peekaboo by covering the sensor. Room light can also soften the sky.','sun'],

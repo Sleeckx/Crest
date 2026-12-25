@@ -90,6 +90,37 @@ function sweets(c,game,s,model,art) {
     c.restore();
   }
 }
+// Draw each half of the orbit on its own side of the silhouette so the
+// stars pass behind tall hats and then swing forward above the eyes.
+function dizzyStars(c,g,s,art,front){
+  const t=g.action.time,p=g.pose;
+  const w=ramp(.109,.324,t)*(1-ramp(1.09,1.418,t));
+  if(!w)return;
+  const u=s.u,cx=s.px(g.shownX+p.bend-.491*sin(p.tilt));
+  const cy=max(.403*u,s.py(p.air+p.bodyY+p.height+.516+.144*w));
+  const phase=g.action.side*(g.calm?.173:5.31*t-.771*t*t);
+  for(let i=0;i<3;i++){
+    const a=phase+TAU*i/3,depth=sin(a);
+    if((depth>=0)!==front)continue;
+    const radius=.689+.111*w;
+    const x=cx+u*radius*cos(a);
+    const y=cy+u*(.24*depth+.032*sin(2*a));
+    const size=u*w*(.344+.074*depth);
+    if(!g.calm){
+      for(let j=1;j<=4;j++){
+        const tail=a-g.action.side*.148*j;
+        const ty=cy+u*(.24*sin(tail)+.032*sin(2*tail));
+        const r=(.034-.004*j)*u*w;
+        oval(c,cx+u*radius*cos(tail),ty,r,r,'#fff1c8cc');
+      }
+    }
+    sticker(c,art.star,x,y,size,.322*sin(a*2),w*(front?1:.783));
+    if(!g.calm){
+      const sparkleSize=.059*u*w*(.74+.26*cos(a*3));
+      sparkle(c,x+.408*size,y-.294*size,sparkleSize,'#fffcef',w);
+    }
+  }
+}
 // One little memory drifts up during the nap. It has no hit target and
 // disappears immediately on waking, even with reduced motion enabled.
 function dreamBubble(c,g,s,art){
@@ -240,6 +271,8 @@ export class Scene {
     if(g.play?.mode==='bounce')trampoline(bg,g,s);
     drawShadow(bg,s,g,simple);
     if(g.asleep)dreamBubble(bg,g,s,this.art);
+    const dizzy=g.name==='dizzy'&&g.action.time<1.418;
+    if(dizzy)dizzyStars(bg,g,s,this.art,false);
     if(p.hits&&!simple)shadow(bg,s.px(g.shownX),s.floor+.036*u,1.817*u,.256*u,.519*p.instrumentScale,'#612852');
     const toy=companionToy(g);
     if(!simple&&toy&&!toy.held&&toy.size>.02)shadow(bg,s.px(toy.x),s.floor+.062*u,toy.size*u*.744,u*.117,.278/(1+toy.y*.526));
@@ -253,8 +286,9 @@ export class Scene {
       g.fx.paint(bg,singleLayer?'all':'behind');
       if(singleLayer&&!g.treats.length){this.fgDirty=false;return}
     }
-    this.fgDirty=!!(g.gameActive||toy||g.treats.length||g.ball||g.bubbles.length||g.fx.list.length);
+    this.fgDirty=!!(dizzy||g.gameActive||toy||g.treats.length||g.ball||g.bubbles.length||g.fx.list.length);
     if(!this.fgDirty)return;
+    if(dizzy)dizzyStars(c,g,s,this.art,true);
     if(g.gameActive)playView(c,g,s,this.art);
     if(toy&&toy.size>.005){
       const x=s.px(toy.x),y=s.py(toy.y),size=toy.size*u;

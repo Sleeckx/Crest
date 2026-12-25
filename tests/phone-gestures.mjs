@@ -124,5 +124,19 @@ try {
   const up=await tilt(38,0,1.371);
   assert.equal(up.name,'idle');assert.ok(Math.abs(up.pitch)<.13&&Math.abs(up.x-first.x)<.02);
   console.log('Chrome orientation, slide, roll, ticklish raised pad and recovery passed');
+  const pulse=amp=>page.evaluate(amp=>{
+    const shake=x=>window.dispatchEvent(new DeviceMotionEvent('devicemotion',{
+      acceleration:{x,y:0,z:0},rotationRate:{alpha:0,beta:0,gamma:0}
+    }));
+    shake(0);shake(amp);shake(0);
+  },amp);
+  await pulse(3.92);await page.waitForTimeout(133);await pulse(-4.18);
+  const dizzy=await advance(.463);
+  assert.equal(dizzy.name,'dizzy');await shot('stars');
+  const laugh=await advance(.997);
+  assert.ok(laugh.air>.103&&laugh.eyes.every(v=>!v));await shot('giggle');
+  assert.equal((await advance(1.235)).name,'idle');
+  assert.equal(await page.evaluate(()=>__crest.scene.fgDirty),false);
+  console.log('Simulated light shake, star orbit, giggle, hop and cleanup passed');
   assert.deepEqual(errors,[]);
 }finally{await browser.close()}
