@@ -1,4 +1,5 @@
 import {tr} from './lang.js';
+import {Laughter} from './chirp.js';
 import {Jam,playlists} from './jam.js';
 import {Animator,lengths,apparentSize} from './pose.js';
 import {Play,games} from './play.js';
@@ -13,7 +14,7 @@ export class Game {
     this.stage=stage;this.memory=memory;this.sound=sound;this.fx=effects;
     this.events=events;
     this.animator=new Animator();this.clock=0;this.x=0;this.air=0;this.id=0;
-    this.feelings=new Personality();
+    this.feelings=new Personality();this.laughter=new Laughter();
     // Only visible, unoccupied play time contributes to loneliness.
     if(memory.lastSeen>0&&!memory.calm)this.feelings.reunion=.85;
     this.tiltX=this.tiltY=this.vx=this.vy=this.rubs=this.flourish=this.night=0;
@@ -261,12 +262,17 @@ export class Game {
       this.giggle(d,.32);
     }else this.begin('cuddle');
   }
+  laugh(energy,volume=.32){
+    const clip=this.laughter.choose(energy);
+    this.sound.say(clip.name,volume*clip.gain,clip.pitch);
+    return clip;
+  }
   giggle(d,energy){
     d.lastLaugh=this.clock;d.lastRub=d.distance;
-    const variant=d.laughs===0?'giggle':energy>.53&&d.laughs%3===2?'giddy':d.laughs%2?'chuckle':'giggle';
-    d.laughAt=this.clock+(variant==='giddy'?.846:.622)+rand(.04,.21)-.17*energy;
+    const excitement=clamp(energy+.052*min(d.laughs,4));
+    const laugh=d.laugh=this.laugh(excitement,.319+energy*.079);
+    d.laughAt=this.clock+laugh.seconds+rand(.062,.21)+.063*(1-energy);
     d.laughs++;
-    this.sound.say(variant,.332+energy*.071,rand(.938,1.053)+.107*energy);
     this.animator.jiggle(.62+energy*.38);
     this.fx.spawn('heart',this.shownX+d.side*.693,this.air+1.462,1,.524);
   }
@@ -320,7 +326,11 @@ export class Game {
       const held=max(this.clock-d.time,.06),speed=d.distance/held;
       this.feelings.stroke({...d,held,speed});
       const tickled=d.pad||this.rubs>.79&&(d.turns>=2||speed>1.65);
-      this.begin(tickled?'tickle':'proud',{side:d.side,head:d.head,pad:d.pad,extraLaugh:d.turns>=3&&d.distance-d.lastRub>.225&&Math.random()<.53});
+      const strong=d.turns>=3&&speed>1.82;
+      const after=strong&&this.clock-d.lastMove<.4&&Math.random()<.56;
+      const breath=d.pad?max(.336,d.laughAt-this.clock+.119):1.056;
+      this.begin(tickled?'tickle':'proud',{side:d.side,head:d.head,pad:d.pad,
+        after:after?pick(d.laughs>=2?['peep','lilt','chirrup']:['lilt','chirrup']):null,breath});
       this.fx.spawn('heart',this.x,1.58,4);this.buzz();return;
     }
     const twice=this.clock-(this.lastBoop||-5)<.37;
@@ -360,7 +370,8 @@ export class Game {
         }
         if(!d.pad&&this.action.time>=d.cooAt){
           d.cooAt=this.action.time+rand(4.05,7.23);
-          this.sound.say(energy>.59?'giggle':d.head?'love':'brrp',.221,1+.11*energy);
+          if(energy>.59)this.laugh(energy,.221);
+          else this.sound.say(d.head?'love':pick(['brrp','coo','lilt']),.221,1+.11*energy);
           this.animator.jiggle(.434);
         }
       }
@@ -428,7 +439,7 @@ export class Game {
           this.fx.spawn('twinkle',x+toy.x,toy.y,5,.641);
         }
       }
-      if(at(4.91))s.say('giggle',.157,1.083);
+      if(at(4.91))this.laugh(.31,.157);
     }
     if(n==='call'&&at(2.917)&&!a.soft)s.say('missing',.179,.939);
     if(n==='call'&&at(.973))s.say(a.soft?'whimper':'call',a.soft?.179:.254,a.soft?.961:1.021);
@@ -455,12 +466,12 @@ export class Game {
       if(at(1.256))burst('twinkle',1.42,3,.731);
     }
     if(n==='toes'){
-      if(at(.415))s.say('brrp',.263*level,1.224);
+      if(at(.415))s.say(pick(['brrp','lilt']),.263*level,1.127);
       if(at(.433)||at(.741)||at(1.053))s.thump(.226*level);
     }
     if(n==='lick'&&(at(.243)||at(.789)))s.clip('nibble',.21*level,1.434);
     if(n==='kiss'){
-      if(at(.484))s.say('coo',.291*level,1.116);
+      if(at(.484))s.say(pick(['coo','coo','lilt']),.291*level,1.062);
       if(at(.767)){
         s.pop(1.513,.093*level,.116);
         this.fx.spawn('kiss',x,1.077,1);
@@ -473,7 +484,7 @@ export class Game {
       if(at(.713))s.thump(.34*level);
     }
     if(n==='bashful'){
-      if(at(.329))s.say('giggle',.253*level,1.08);
+      if(at(.329))this.laugh(.21,.253*level);
       if(at(.565))burst('heart',1.58,2,.556);
     }
     if(n==='snuggle'){
@@ -491,7 +502,10 @@ export class Game {
       if(at(.683)||at(1.634))burst('heart',1.51,2,.882);
     }
     if(n==='cheer'||n==='jump'||n==='spin'){
-      if(at(.187))s.say(n==='spin'?'spin':n==='cheer'?'found':'giggle',n==='spin'?.306:.385,n==='spin'?1.01:1.116);
+      if(at(.187)){
+        if(n==='jump')this.laugh(.84,.361);
+        else s.say(n==='spin'?'spin':'found',n==='spin'?.306:.385,n==='spin'?1.01:1.116);
+      }
       if(n==='cheer'&&(at(.82)||at(1.461)))s.pop(rand(.81,1.296));
       if(n==='cheer'&&(at(.282)||at(.94)||at(1.626)))burst('paper',1.73,11,.846);
       if(n==='spin'&&at(.33))s.puff(.172,785,.433);
@@ -499,13 +513,22 @@ export class Game {
       if(at(n==='spin'?1.035:n==='cheer'?.584:.69)){s.thump(.675);this.buzz()}
     }
     if(n==='tickle'){
-      if(at(.084)&&!a.pad)s.say('giddy',.361,1.076);
-      if(at(.838)&&a.extraLaugh)s.say('giggle',.292,1.133);
+      if(at(.084)&&!a.pad){
+        const laugh=this.laugh(.732,.361);
+        a.breath=.084+laugh.seconds+.151;
+      }
+      if(a.after&&at(a.breath)){
+        s.say(a.after,a.after==='peep'?.26:.232,rand(.971,1.062));
+        this.animator.jiggle(.68);burst('twinkle',1.607,3,.54);
+      }
       if(at(.519))burst('heart',1.354,2,.79);
     }
-    if(n==='boop'&&at(.132))s.say(a.pad?'ki':a.first?'hello':'giggle',.345,a.first?1.013:1.101);
+    if(n==='boop'&&at(.132)){
+      if(a.pad||a.first)s.say(a.pad?'ki':'hello',.345,a.first?1.013:1.101);
+      else this.laugh(.39,.323);
+    }
     if(n==='wink'&&at(.364))this.fx.spawn('twinkle',x-.554,1.25,4,.455);
-    if(n==='proud'&&at(.451)){s.say('giggle',.296*level,.923);burst('heart',1.701,2,.731)}
+    if(n==='proud'&&at(.451)){this.laugh(.32,.273*level);burst('heart',1.701,2,.731)}
     if(this.performing)this.jam.step(t,t-old);
     if(n==='eat'){
       if(at(.473)||at(.762)||at(1.038)){

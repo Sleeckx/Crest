@@ -2,7 +2,7 @@
 
 [Play Crest in Chrome](https://sleeckx.github.io/Crest/)
 
-Tap Crest to say hello. Rub a belly for a purr, tickle a foot for giggles, or open the paw menu for games and music. The game opens directly on the page.
+Tap Crest to say hello. Rub the belly for a purr or a foot for giggles. Rub faster to build up to a squeal, then pause and watch Crest catch its breath. Open the paw menu for games and music. The game opens directly on the page.
 
 ## Install on your phone
 
@@ -29,9 +29,9 @@ Use Node.js 24 and run `npm ci`, then `npm test`. The unbundled game lives in `s
 - `npm run build` writes the standalone game to `dist/Crest.html`.
 - `npm run pages` also builds the installable version under `build/pages/`.
 - After building, set `CHROME` to a recent Chrome for Testing executable. Run `npm run check:pwa` to test the phone layout, cache, offline play and HTML download. Run `npm run check:install` for a full install and offline restart with an isolated Chrome profile. Both use a temporary local server by default.
-- `npm run check:updates` tests release changes and interrupted updates. `npm run check:sing` tests both playlists, playback controls and interactive vocals offline. `npm run check:portugal` checks translated menus at three phone sizes. `npm run check:performance` measures frame times in a 360 × 760 Chrome test with a 3× CPU slowdown.
+- `npm run check:updates` tests release changes and interrupted updates. `npm run check:sing` tests both playlists, playback controls and interactive vocals offline. `npm run check:tickles` checks repeated foot tickles, laughs and lift sounds in Chrome. `npm run check:portugal` checks translated menus at three phone sizes. `npm run check:performance` measures frame times in a 360 × 760 Chrome test with a 3× CPU slowdown.
 - `npm run publish:files` rebuilds and copies the deployable files to the repository root. Commit the generated files together with the source changes. GitHub Pages serves the root of `main`.
 
-The app identity is scoped to `/Crest/`. The hosted game checks for updates on launch, when reconnecting and periodically while open. Its service worker verifies each release in a separate cache before replacing the previous one. Crest asks you to **Reload** once the new game is ready. Both the install and reload requests wait until you finish playing, singing, dancing or napping. You can tap away or choose **Later** for a longer break. Crest will ask again. Open the paw menu to install or reload at any time in the garden. A verified update is used automatically on the next launch. Downloaded HTML files remain standalone copies.
+The app identity is scoped to `/Crest/`. The hosted game checks for updates on launch, when reconnecting and periodically while open. Its service worker verifies each release in a separate cache before replacing the previous one. Crest asks you to **Reload** once the new game is ready. On launch the update request comes before the hand-and-heart hint. You can play while the new version downloads. Both the install and reload requests wait until you finish playing, singing, dancing or napping. You can tap away or choose **Later** for a longer break. Crest will ask again. Open the paw menu to install or reload at any time in the garden. A verified update is used automatically on the next launch. Downloaded HTML files remain standalone copies.
 
 If an early install keeps opening the old game, [check for an update](https://sleeckx.github.io/Crest/update.html) in the same Chrome profile while online. This keeps local progress and opens the game.

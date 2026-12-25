@@ -30,3 +30,37 @@ export function pronounce(word,variation,rate=1){
     return {name,pitch,pause,gain:(gains[name]||1)*(last?1:.91),wide:shapes[name]};
   });
 }
+
+// Short laughs use different performances. Keep related edits from sounding
+// back to back, even across a pair of separate touches.
+export const laughs={
+  teehee:     {seconds:.422,gain:1,   style:'shy'},
+  giggle:     {seconds:.49, gain:1,   style:'bounce'},
+  titter:     {seconds:.591,gain:1,   style:'shy'},
+  chuckle:    {seconds:.47, gain:.98, style:'bounce'},
+  squeal:     {seconds:.629,gain:.98, style:'kick'},
+  bubblelaugh:{seconds:1.063,gain:.86,style:'kick'},
+  giddy:      {seconds:.76, gain:1,   style:'bounce'},
+  zip:        {seconds:.851,gain:.81, style:'kick'},
+  warble:     {seconds:1.158,gain:.79,style:'kick'}
+};
+const gentle=['giggle','teehee','chuckle','titter','squeal'];
+const playful=['teehee','squeal','giddy','bubblelaugh','titter','giggle'];
+const thrilled=['squeal','zip','giddy','warble','titter','bubblelaugh'];
+
+export class Laughter {
+  recent=[];
+  choose(energy,random=Math.random){
+    const pool=energy<.47?gentle:energy<.77?playful:thrilled;
+    const fresh=pool.filter(x=>!this.recent.includes(x));
+    const previous=laughs[this.recent[0]];
+    const contrast=fresh.filter(x=>laughs[x].style!==previous?.style);
+    const candidates=contrast.length?contrast:fresh;
+    const name=candidates[Math.floor(random()*candidates.length)];
+    this.recent.unshift(name);
+    this.recent.length=Math.min(3,this.recent.length);
+    const clip=laughs[name];
+    const pitch=.938+.108*random()+energy*(clip.style==='kick'?.064:.115);
+    return {name,pitch,style:clip.style,gain:clip.gain,seconds:clip.seconds/pitch};
+  }
+}

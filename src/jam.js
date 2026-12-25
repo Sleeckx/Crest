@@ -109,7 +109,10 @@ export class Jam {
     g.flourish=1;g.animator.jiggle(.68+this.energy*.31);
     if(this.count===1||b-this.lastCheer>7&&this.energy>.51){
       this.lastCheer=b;
-      if(!this.singer)g.sound.say(this.count===1?'giggle':'duet',.307,1.057);
+      if(!this.singer){
+        if(this.count===1)g.laugh(.57,.303);
+        else g.sound.say('duet',.307,1.057);
+      }
       g.fx.spawn('heart',g.shownX,1.91,2,.75);
       if(this.count>1){g.fx.spawn('paper',g.shownX,2.1,10);g.buzz(1)}
     }
@@ -162,7 +165,10 @@ export class Jam {
       this.flair=1;
       if(b-this.lastInput>5&&b-this.lastCheer>16&&!g.events.panel?.()){
         this.lastCheer=b;
-        if(!this.singer)g.sound.say(Math.random()<.5?'trill':'giddy',.186,1.04);
+        if(!this.singer){
+          if(Math.random()<.5)g.sound.say('trill',.186,1.04);
+          else g.laugh(.87,.175);
+        }
         g.fx.spawn('star',g.shownX,2.014,3,.761);
       }
     }

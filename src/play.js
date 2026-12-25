@@ -97,7 +97,8 @@ export class Play {
     const great=big||g.score%5===0;
     if(great||pet&&this.time>this.nextSound){
       this.nextSound=this.time+1.768;
-      g.sound.say(great?(this.mode==='snacks'?'yum':'duet'):pick(['giggle','found','brrp','coo']),great?.302:.281,rand(.997,1.105));
+      if(!great&&Math.random()<.32)g.laugh(.63,.281);
+      else g.sound.say(great?(this.mode==='snacks'?'yum':'duet'):pick(['lilt','found','brrp','coo']),great?.302:.281,rand(.997,1.105));
       if(great)g.sound.sparkle(.846);
     }
     if(great||pet){

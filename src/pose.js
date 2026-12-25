@@ -657,24 +657,32 @@ export class Animator {
       }
       case 'tickling':{
         const d=state.touch,elapsed=t0-(d?.lastLaugh??t0);
-        const laugh=1-ramp(.228,.569,elapsed),rhythm=d?.rhythm||0;
+        const clip=d?.laugh,duration=clip?.seconds||.49;
+        const laugh=1-ramp(duration*.58,duration+.09,elapsed),rhythm=d?.rhythm||0;
+        const emphasis=rise(elapsed,.014,.135,duration*.67,duration+.085);
+        const shy=clip?.style==='shy'?emphasis:0;
+        const big=clip?.style==='kick'?emphasis:0;
         const excited=clamp((d?.speed||0)/4.21);
         const wiggle=.114+.886*max(laugh,excited);
-        const kick=sin(rhythm*.821+.44),jig=sin(rhythm*1.35);
+        const kick=sin(rhythm*.821+.44+big*1.2),jig=sin(rhythm*1.35);
         const side=d?.side||1;
         p.tilt+=.131*side*wiggle+.062*wiggle*kick-.077*lookX;
-        p.turn+=.102*side*wiggle;p.pitch-=.096*wiggle;
+        p.turn+=side*(.102*wiggle+.055*shy);p.pitch-=.096*wiggle+.094*big;
+        p.tilt+=side*(.062*shy-.072*big);
+        p.bodyY+=.031*big;
         p.bend+=.036*kick*wiggle;
         squeeze(p,.027+wiggle*(.042+.043*jig));
         smile(p,.017+.983*ramp(.092,.42,wiggle),.289+wiggle*(.49+.192*jig));
         pair(p,.292+.032*kick,-.261+.05*jig*wiggle,.973);
+        hand(p,side>0?1:0,.237,-.096+.024*jig,1.022,shy);
+        pair(p,.526+.033*kick,-.29+.052*jig,.928,big);
         for(let i=0;i<2;i++){
           const own=side===sides[i],lift=.5+.5*kick*(own?1:-1);
-          p.feet[i][1]+=wiggle*(own?.097+.105*lift:.092*lift);
+          p.feet[i][1]+=wiggle*(own?.097+.105*lift:.092*lift)+big*.092*lift;
           p.feet[i][0]+=sides[i]*wiggle*.06*lift;
           p.feet[i][3]+=sides[i]*wiggle*(.187*kick+.113);
         }
-        p.tongue=.46*wiggle;p.blush+=.47*wiggle;
+        p.tongue=.26*wiggle;p.blush+=.47*wiggle+.113*shy;
         break;
       }
       case 'tickle':case 'cuddle':case 'press':{
@@ -691,6 +699,13 @@ export class Animator {
         smile(p,w,.19+s*(.48+.241*sin(cycle)));
         pair(p,.437+.045*sin(cycle*.7),-.246+.033*jig,.877,w);
         if(name==='cuddle')p.arch=2*ramp(.125,.63,rub)-1;
+        if(name==='tickle'&&a.after){
+          const puff=bell(t,a.breath+.167,.183);
+          p.open=mix(p.open,1,puff);p.glint+=.55*puff;
+          p.mouth=mix(p.mouth,.573,puff);p.wide-=.379*puff;
+          p.tilt+=side*.15*puff;p.bodyY+=.061*puff;
+          pair(p,.226,-.254,.964,puff);
+        }
         p.feet[0][1]+=.072*(1+jig)*s;
         p.feet[1][1]+=.072*(1-jig)*s;
         p.blush+=s*.51;
@@ -952,6 +967,13 @@ export class Animator {
         }
         surprise(p,name==='fall'?.938:bell(t,.242,.158));
         p.mouth+=.146;
+        if(name==='lift'){
+          const thrill=rise(t,.186,.333,.535,.861);
+          p.glint+=.372*thrill;p.blush+=.295*thrill;
+          smile(p,thrill,.956);
+          p.pitch-=.081*thrill;
+          pair(p,1.102,.317+.055*sin(t*24),.476,thrill,1);
+        }
         break;
       }
       case 'land': {
@@ -981,7 +1003,14 @@ export class Animator {
     }
     if(name==='idle'||(name==='hi'&&!a.home&&state.inviting))beckon(p,state);
     const speech=state.sound?.mouth?.();
-    if(Number.isFinite(speech?.level)&&name!=='sing'&&name!=='tickling'&&name!=='tickle'&&name!=='cuddle'&&name!=='press'){
+    if(speech?.laugh&&['tickling','tickle','cuddle','boop','bashful','proud','jump'].includes(name)){
+      // Match the little rests between peals, including a laugh that carries
+      // over from a moving finger into the release animation.
+      p.mouth=mix(p.mouth,.222+.741*speech.level,.86);
+      p.wide+=.062*speech.level;
+      p.bodyY+=.029*speech.level;
+      p.blush+=.063*speech.level;
+    }else if(Number.isFinite(speech?.level)&&!speech.laugh&&name!=='sing'&&name!=='tickling'&&name!=='tickle'&&name!=='cuddle'&&name!=='press'){
       p.mouth=mix(p.mouth,.102+.759*speech.level,.878);
       p.wide=mix(p.wide,speech.wide,.651);
       p.smile=mix(p.smile,.951*speech.wide,.524);

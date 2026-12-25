@@ -13,6 +13,7 @@
     "check:browser": "node tests/browser.mjs",
     "check:updates": "node tests/update.mjs",
     "check:portugal": "node tools/build.mjs --test && node tests/portugal.mjs",
+    "check:tickles": "node tools/build.mjs --test && node tests/tickles.mjs",
     "check:sing": "node tools/build.mjs --test && node tests/sing.mjs",
     "check:performance": "node tools/build.mjs --test && node tests/phone-performance.mjs",
     "check:pwa": "node tests/pwa.mjs",

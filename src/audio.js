@@ -1,9 +1,9 @@
 import {clamp,rand} from './math.js';
-import {phrases,pronounce} from './chirp.js';
+import {phrases,pronounce,laughs} from './chirp.js';
 import {tracks,songs} from './jam.js';
 import {vocalSongs,vowels,pitchAt} from './singing.js';
 const samples=__CLIPS__;
-const laughs=['giggle','chuckle','giddy'];
+const isLaugh=name=>Object.hasOwn(laughs,name);
 
 export class Sound {
   constructor(music=true){
@@ -98,8 +98,8 @@ export class Sound {
   // question cancels any future syllables as well as the sound already playing.
   async say(name,volume=.39,pitch=1,delay=0,preview=false){
     const c=this.ctx;if(!c||this.pause)return;
-    const when=c.currentTime+delay,laugh=laughs.includes(name);
-    if(!preview&&when-this.lastVoice<.242&&(!laugh||laughs.includes(this.wantedVoice)))return;
+    const when=c.currentTime+delay,laugh=isLaugh(name);
+    if(!preview&&name!=='peep'&&when-this.lastVoice<.242&&(!laugh||isLaugh(this.wantedVoice)))return;
     const order=++this.voiceOrder;
     this.lastVoice=when;this.wantedVoice=name;
     const rate=pitch*rand(.979,1.037);
@@ -118,13 +118,13 @@ export class Sound {
       at=note.end+p.pause;
       return note;
     });
-    this.voice={name,notes,start,end:notes.at(-1).end,speaking,preview};
+    this.voice={name,notes,start,end:notes.at(-1).end,speaking,laugh,preview};
     return this.voice;
   }
   // Drive the mouth with a short window of the actual recorded waveforms.
   mouth(){
     const v=this.voice;
-    if(!v||!v.speaking||v.preview||!this.ctx||this.ctx.state!=='running')return;
+    if(!v||(!v.speaking&&!v.laugh)||v.preview||!this.ctx||this.ctx.state!=='running')return;
     const time=this.ctx.currentTime;
     if(time<v.start||time>v.end)return;
     const n=v.notes.find(note=>time>=note.time&&time<=note.end);
@@ -133,7 +133,8 @@ export class Sound {
     const from=Math.max(0,Math.floor(idx-.017*b.sampleRate)),to=Math.min(y.length,idx+.024*b.sampleRate);
     let power=0;
     for(let i=from;i<to;i+=8)power+=y[i]*y[i];
-    return {level:clamp(Math.sqrt(power*8/Math.max(1,to-from))*4.42),wide:n.wide};
+    const drive=v.laugh&&laughs[v.name].gain<.9?6.72:4.42;
+    return {level:clamp(Math.sqrt(power*8/Math.max(1,to-from))*drive),wide:n.wide,laugh:v.laugh};
   }
   cutVoice(fade){
     if(!this.voice)return;

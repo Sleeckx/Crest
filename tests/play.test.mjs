@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {Game} from '../src/game.js';
+import {Laughter,laughs} from '../src/chirp.js';
+import {seeded} from '../src/math.js';
 import {normalize} from '../src/memory.js';
 import {Stage} from '../src/layout.js';
 import {solveRig,footClearance,projectPoint,armRadius,pointOn} from '../src/rig.js';
@@ -184,8 +186,8 @@ for(const side of [-1,1]){
     const x=side*.884;
     g.down(x,.279);g.drag(x+.1,.271);
     assert.equal(g.name,'tickling');
-    assert.ok(events.some(e=>e[0]==='say'&&e[1]==='giggle'));
-    const laughCount=()=>events.filter(e=>e[0]==='say'&&['chuckle','giggle','giddy'].includes(e[1])).length;
+    assert.ok(events.some(e=>e[0]==='say'&&Object.hasOwn(laughs,e[1])));
+    const laughCount=()=>events.filter(e=>e[0]==='say'&&Object.hasOwn(laughs,e[1])).length;
     step(2.4);assert.equal(laughCount(),1);
     for(let i=0;i<21;i++){
       g.drag(x+.16*Math.cos(i*1.65),.23+.151*Math.sin(i));step(.093);
@@ -198,6 +200,37 @@ for(const side of [-1,1]){
     assert.equal(g.memory.cuddles,1);
   });
 }
+test('laughs remember recent touches and keep the squealiest takes for bigger tickles',()=>{
+  const laughter=new Laughter(),random=seeded(323);
+  const used=new Set();
+  for(let turn=0;turn<150;turn++){
+    const energy=turn<50?.22:turn<100?.63:.94;
+    const previous=laughter.recent.slice();
+    const clip=laughter.choose(energy,random);
+    assert.ok(!previous.includes(clip.name));
+    if(energy<.4)assert.ok(clip.seconds<.7);
+    if(energy<.77)assert.ok(!['warble','zip'].includes(clip.name));
+    used.add(clip.name);
+  }
+  assert.deepEqual(used,new Set(Object.keys(laughs)));
+});
+test('separate foot touches vary and a lift still gives the original high peep',()=>{
+  const {g,step,events}=setup(360,780);
+  for(let i=0;i<5;i++){
+    const x=(i%2?1:-1)*.86;
+    g.down(x,.262);g.drag(x+.1,.262);step(.22);
+    assert.ok(g.touch.laugh?.name);
+    g.up(x,.262,true);step(.79);
+  }
+  const sounds=events.filter(e=>e[0]==='say'&&Object.hasOwn(laughs,e[1])).map(e=>e[1]);
+  assert.equal(sounds.length,5);
+  assert.equal(new Set(sounds.slice(-4)).size,4);
+  g.down(0,1.05);g.drag(.04,1.85);step(.422);
+  assert.ok(g.pose.mouth>.84&&g.pose.open<.1);
+  assert.deepEqual(events.filter(e=>e[0]==='say').at(-1),['say','peep',.272,.962]);
+  g.up(.04,1.85);step(1);
+  assert.equal(g.air,0);
+});
 test('tap a foot for a high five, hold it for one giggle, then rub the head for a purr',()=>{
   const {g,step,events}=setup();
   g.down(.818,.219);g.up(.818,.219);
