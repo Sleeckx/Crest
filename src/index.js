@@ -1,0 +1,172 @@
+import {ScreenAwake} from './awake.js';
+import {tr,selectLanguage} from './lang.js';
+import {Game} from './game.js';
+import {Effects,loadToys} from './effects.js';
+import {Stage} from './layout.js';
+import {Sound} from './audio.js';
+import {Senses} from './senses.js';
+import {key as memoryKey,readMemory,saveMemory,syncMemory} from './memory.js';
+import {Scene} from './view.js';
+import {UI} from './ui.js';
+import {min,max,clamp} from './math.js';
+
+const $=q=>document.querySelector(q);
+let reflow=()=>{};
+window.crestInsets=(l,t,r,b)=>{
+  const props=document.documentElement.style;
+  for(const [side,v] of Object.entries({left:l,top:t,right:r,bottom:b}))
+    props.setProperty('--sys-'+side,v/devicePixelRatio+'px');
+  reflow();
+};
+async function init(){
+  const m=readMemory(),stage=new Stage(),audio=new Sound(m.music);
+  selectLanguage(m.lang);
+  $('#bootMsg').textContent=tr('Waking up Crest…');$('#lost').textContent=tr('Restoring the 3D scene…');
+  const awake=new ScreenAwake(m,()=>ui?.refreshAwake());
+  const art=await loadToys(),fx=new Effects(stage,art);
+  let ui;
+  const game=new Game(stage,m,audio,fx,{
+    buzz:strength=>senses.buzz(strength),
+    action:()=>ui?.action(),mode:(mode,score)=>{
+      ui?.mode(mode,score);
+      if(ui&&stage.mode!==mode)fit();
+    },
+    guide:msg=>ui?.playGuide(msg),
+    announce:msg=>ui?.announce(msg),hint:(msg,icon)=>ui?.hint(msg,icon),
+    panel:()=>ui?.open,controlsVisible:()=>!!ui?.showing,railOpen:()=>ui?.showing&&!ui.open,change:()=>ui?.updateMemory(),fed:()=>ui?.fed()
+  });
+  const scene=new Scene(stage,game,art);
+  const senses=new Senses({settings:m,
+    onShake:()=>{if(!ui?.open&&m.motion)game.shake()},
+    onStatus:status=>ui?.refreshSensors(status),
+    onLight:lux=>{if(lux<12)game.dim=.69;else if(lux>30)game.dim=0}
+  });
+  let active=null,last,raf=0,nextSize=0,hiddenAt=0;
+  function fit(){
+    const w=innerWidth,h=innerHeight,portrait=h>w,small=!portrait&&h<610;
+    const top=$(game.gameActive?'#modeBar':'#hud').getBoundingClientRect();
+    const dock=$(game.gameActive?'#gameTip':'#guide').getBoundingClientRect();
+    const baseBottom=h-dock.top;
+    const bottom=game.gameActive?baseBottom+5:ui?.tray?Math.max(h-$('#tray').offsetTop-11,baseBottom):baseBottom;
+    const topInset=game.gameActive?top.bottom+8:small?Math.min(h*.13,top.bottom):portrait?top.bottom:Math.min(top.bottom,h*.123);
+    const old=[stage.w,stage.h,stage.u,stage.floor];
+    stage.fit(w,h,topInset,bottom,game.mode);
+    if(old[0]!==w||old[1]!==h||old[2]!==stage.u||old[3]!==stage.floor||!scene.bg){
+      game.x=stage.safe(game.x);
+      game.air=min(game.air,stage.fly);
+      if(game.action.name==='approach'||game.action.name==='skip'){
+        game.action.treat.target=stage.safe(game.action.treat.target);
+        game.action.init=stage.safe(game.action.init);
+      }
+      for(const treat of game.treats)treat.target=stage.safe(treat.target);
+      if(game.ball){
+        const b=game.ball;
+        b.x=clamp(b.x,b.r-stage.half,stage.half-b.r);
+        b.y=clamp(b.y,.18,stage.ceiling-b.r);
+      }
+      scene.resize();
+      ui?.positionInvite();
+    }
+  }
+  reflow=()=>{cancelAnimationFrame(nextSize);nextSize=requestAnimationFrame(fit)};
+  ui=new UI(game,scene,senses,reflow,awake);
+  const touch=$('#touch');
+  const firstContact=()=>{
+    ui.contact();awake.request();
+    document.removeEventListener('pointerdown',firstContact,true);
+    document.removeEventListener('keydown',firstContact,true);
+  };
+  document.addEventListener('pointerdown',firstContact,{capture:true,passive:true});
+  document.addEventListener('keydown',firstContact,true);
+  window.addEventListener('languagechange',()=>{if(m.lang==='auto')ui.setLanguage('auto')});
+  // Chrome activates mouse on press and touchscreen on release.
+  for(const e of ['pointerdown','pointerup','keydown','click'])window.addEventListener(e,()=>audio.unlock(),{capture:true,passive:true});
+  touch.addEventListener('pointerdown',e=>{
+    if(active!==null||e.button!==0||ui.page)return;
+    e.preventDefault();
+    if(ui.tray){ui.close(false);return}
+    ui.tuck();
+    if(document.activeElement instanceof HTMLElement)document.activeElement.blur();
+    active=e.pointerId;touch.setPointerCapture(active);
+    const {x,y}=stage.point(e.clientX,e.clientY);
+    game.down(x,y);if(game.touch)touch.dataset.drag='1';
+  });
+  touch.addEventListener('pointermove',e=>{
+    const {x,y}=stage.point(e.clientX,e.clientY);
+    if(e.pointerId===active)game.drag(x,y);
+    else if(active===null&&e.pointerType!=='touch'&&!ui.open)game.look(x,y);
+  });
+  function up(e,cancel=false) {
+    if(e.pointerId!==active)return;
+    active=null;delete touch.dataset.drag;
+    const {x,y}=stage.point(e.clientX,e.clientY);
+    game.up(x,y,cancel);
+  }
+  touch.addEventListener('pointerup',e=>up(e));
+  touch.addEventListener('pointercancel',e=>up(e,true));
+  touch.addEventListener('lostpointercapture',e=>up(e,true));
+  touch.addEventListener('contextmenu',e=>e.preventDefault());
+  touch.addEventListener('dragstart',e=>e.preventDefault());
+  window.addEventListener('resize',reflow);
+  await document.fonts.ready;fit();
+  function frame(t){
+    if(document.hidden)return;
+    const dt=last===undefined?1/60:min(.22,max(.0001,(t-last)*.001));
+    last=t;
+    [game.tiltX,game.tiltY]=senses.motion.frame(dt,t);
+    const steps=Math.ceil(dt/(1/54));
+    for(let i=0;i<steps;i++)game.step(dt/steps);
+    ui.prompt();
+    if(!document.body.classList.contains('lost'))scene.draw();
+    raf=requestAnimationFrame(frame);
+  }
+  function refreshSave(){
+    const prev={...m};
+    if(!syncMemory(m))return;
+    if(prev.music!==m.music)audio.setMusic(m.music,game.action.time);
+    if(prev.lang!==m.lang)ui.setLanguage(m.lang,false);
+    else {
+      ui.updateMemory(false);
+      if(ui.page==='settings'){
+        const input=document.querySelector('#language');
+        if(input)input.value=m.lang;
+        ui.refreshSwitches();
+      }
+    }
+    if(!document.hidden){
+      if(prev.awake!==m.awake)awake.request();
+      if(prev.motion!==m.motion||prev.light!==m.light)senses.start();
+    }
+  }
+  window.addEventListener('storage',e=>{if(e.key===memoryKey)refreshSave()});
+  window.addEventListener('pageshow',refreshSave);
+  function lifecycle(){
+    const hidden=document.hidden;
+    cancelAnimationFrame(raf);last=undefined;
+    if(hidden){
+      hiddenAt=Date.now();
+      if(active!==null){game.up(0,0,true);active=null;delete touch.dataset.drag}
+      senses.stop();awake.release();saveMemory(m);
+    }else{
+      refreshSave();
+      if(hiddenAt)game.away(Math.max(0,Date.now()-hiddenAt)/1000);
+      hiddenAt=0;
+      awake.request();senses.start();raf=requestAnimationFrame(frame);
+    }
+    audio.suspend(hidden);
+  }
+  document.addEventListener('visibilitychange',lifecycle);
+  window.addEventListener('pagehide',()=>{awake.release();saveMemory(m)});
+  window.addEventListener('pageshow',()=>awake.request());
+  lifecycle();
+  $('#boot').hidden=true;
+  document.body.dataset.ready='true';
+  if(typeof __TEST__!=='undefined'&&__TEST__)window.__crest={game,scene,stage,ui,senses,audio,fit,awake};
+}
+init().catch(error=>{
+  console.error(error);
+  $('.jumpingDots').hidden=true;
+  $('#bootMsg').textContent=error.message?.includes('WebGL')?
+    'Crest needs WebGL 2. Open in the latest Chrome with graphics acceleration enabled.':
+    'Crest couldn’t start. Reopen this page in the latest Chrome.';
+});

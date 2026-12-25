@@ -1,0 +1,261 @@
+import {clamp,rand} from './math.js';
+import {phrases,pronounce} from './chirp.js';
+import {tracks,songs} from './jam.js';
+const samples=__CLIPS__;
+const laughs=['giggle','chuckle','giddy'];
+
+export class Sound {
+  constructor(music=true){
+    this.music=music;this.mode="day";
+    this.ctx=null;this.pause=false;
+    this.buffers=new Map();this.loops=new Map();this.desired=new Map();
+    this.lastVoice=-10;this.lastPop=-10;this.song='dance';this.sequence=0;
+    this.voiceOrder=0;this.lastEffects=new Map();
+  }
+  unlock() {
+    if(this.pause)return;
+    if(!this.ctx){
+      try{
+        const c=new AudioContext({latencyHint:'interactive'});
+        this.ctx=c;this.master=c.createGain();this.master.gain.value=.78;
+        const comp=c.createDynamicsCompressor();
+        comp.threshold.value=-11;comp.knee.value=9;comp.ratio.value=5;comp.attack.value=.006;comp.release.value=.15;
+        this.master.connect(comp);comp.connect(c.destination);
+        const noise=c.createBuffer(1,c.sampleRate*.5,c.sampleRate);
+        const f=noise.getChannelData(0);for(let i=0;i<f.length;i++)f[i]=Math.random()*2-1;
+        this.noise=noise;
+        // Decode short sounds first. Only the active music track needs PCM in memory.
+        for(const name of Object.keys(samples))if(!tracks.includes(name))this.buffer(name);
+        this.setScene(this.mode,true);
+      }catch{this.ctx=null;return}
+    }
+    if(this.ctx.state!=='running')this.ctx.resume().catch(()=>{});
+  }
+  buffer(name){
+    if(!this.ctx||!samples[name])return;
+    if(!this.buffers.has(name)){
+      const sample=samples[name];
+      const bytes=Uint8Array.fromBase64(sample.slice(sample.indexOf(',')+1));
+      this.buffers.set(name,this.ctx.decodeAudioData(bytes.buffer).catch(()=>null));
+      if(tracks.includes(name)){
+        for(const other of tracks)if(other!==name)this.buffers.delete(other);
+      }
+    }
+    return this.buffers.get(name);
+  }
+  setSong(name){
+    const changed=name!==this.song;
+    this.song=songs.includes(name)?name:'dance';
+    if(changed&&this.mode==='dance')this.setScene('dance',true);
+  }
+  setMusic(music,time=0) {
+    this.music=music;
+    this.setScene(this.mode,true,time);
+  }
+  setScene(mode,force=false,time=0) {
+    if(mode===this.mode&&!force)return;
+    this.mode=mode;
+    const track=mode==='dance'?this.song:mode==='nap'?'moon':'home';
+    const levels={dance:.252,rock:.236,techno:.234,drumset:.263,home:.118,moon:.069};
+    for(const id of tracks)this.loop(id,this.music&&track===id,levels[id],mode==='dance'?time:0);
+    this.loop('purr',mode==='purr',.52);
+  }
+  suspend(value){
+    this.pause=value;
+    if(!this.ctx)return;
+    if(value)this.ctx.suspend().catch(()=>{});
+    else this.ctx.resume().catch(()=>{});
+  }
+  schedule(name,buffer,pitch,volume,time,loop=false){
+    const c=this.ctx,src=c.createBufferSource(),g=c.createGain();
+    src.buffer=buffer;src.playbackRate.value=pitch;g.gain.value=volume;
+    src.connect(g);g.connect(this.master);
+    src.start(time);return {src,g,name,time};
+  }
+  async clip(name,volume=.46,pitch=1,channel='fx',delay=0) {
+    if(channel==='voice')return this.say(name,volume,pitch,delay);
+    const c=this.ctx;if(!c||this.pause)return;
+    const when=c.currentTime+delay;
+    if(when-(this.lastEffects.get(name)??-1)<.038)return;
+    this.lastEffects.set(name,when);
+    const buffer=await this.buffer(name);
+    if(!buffer||this.pause||c.currentTime-when>.45)return;
+    return this.schedule(name,buffer,pitch,volume,Math.max(when,c.currentTime));
+  }
+  // One voice channel, even for calls made from several syllables. Cancelling a
+  // question cancels any future syllables as well as the sound already playing.
+  async say(name,volume=.39,pitch=1,delay=0,preview=false){
+    const c=this.ctx;if(!c||this.pause)return;
+    const when=c.currentTime+delay,laugh=laughs.includes(name);
+    if(!preview&&when-this.lastVoice<.242&&(!laugh||laughs.includes(this.wantedVoice)))return;
+    const order=++this.voiceOrder;
+    this.lastVoice=when;this.wantedVoice=name;
+    const rate=pitch*rand(.979,1.037);
+    const speaking=Object.hasOwn(phrases,name);
+    const parts=speaking?pronounce(name,++this.sequence*2.347,rate)
+      :[{name,pitch:rate,gain:1,pause:0,wide:1}];
+    const buffers=await Promise.all(parts.map(p=>this.buffer(p.name)));
+    if(this.voiceOrder!==order||buffers.some(b=>!b)||this.pause||c.currentTime-when>.525)return;
+    const start=Math.max(c.currentTime+.002,when);
+    let at=start;
+    this.cutVoice(.032);
+    const notes=parts.map((p,i)=>{
+      const buffer=buffers[i],note=this.schedule(p.name,buffer,p.pitch,p.gain*volume,at);
+      note.end=at+buffer.duration/p.pitch;
+      note.wide=p.wide;
+      at=note.end+p.pause;
+      return note;
+    });
+    this.voice={name,notes,start,end:notes.at(-1).end,speaking,preview};
+    return this.voice;
+  }
+  // Drive the mouth with a short window of the actual recorded waveforms.
+  mouth(){
+    const v=this.voice;
+    if(!v||!v.speaking||v.preview||!this.ctx||this.ctx.state!=='running')return;
+    const time=this.ctx.currentTime;
+    if(time<v.start||time>v.end)return;
+    const n=v.notes.find(note=>time>=note.time&&time<=note.end);
+    if(!n)return {level:0,wide:.84};
+    const b=n.src.buffer,y=b.getChannelData(0),idx=(time-n.time)*n.src.playbackRate.value*b.sampleRate;
+    const from=Math.max(0,Math.floor(idx-.017*b.sampleRate)),to=Math.min(y.length,idx+.024*b.sampleRate);
+    let power=0;
+    for(let i=from;i<to;i+=8)power+=y[i]*y[i];
+    return {level:clamp(Math.sqrt(power*8/Math.max(1,to-from))*4.42),wide:n.wide};
+  }
+  cutVoice(fade){
+    if(!this.voice)return;
+    for(const n of this.voice.notes)this.end(n,fade);
+    this.voice=null;
+  }
+  hush(){
+    if(['ask','wonder','home','call','whimper','missing'].includes(this.wantedVoice)){
+      this.voiceOrder++;this.cutVoice(.071);this.lastVoice=-10;this.wantedVoice=null;
+    }
+  }
+  end(record,fade) {
+    const {g,src}=record,t=this.ctx.currentTime;
+    g.gain.cancelScheduledValues(t);g.gain.setTargetAtTime(0,t,fade*.26);
+    try{src.stop(t+fade+.02)}catch{}
+  }
+  async loop(name,wanted,volume,offset=0){
+    const d=[wanted,volume,offset];
+    this.desired.set(name,d);
+    const c=this.ctx;
+    if(!c)return;
+    const prev=this.loops.get(name);
+    if(!wanted){
+      if(prev){this.end(prev,name==='purr'?.054:.232);this.loops.delete(name)}
+      return;
+    }
+    if(prev){prev.g.gain.setTargetAtTime(volume,c.currentTime,.075);return}
+    const requested=c.currentTime;
+    const buffer=await this.buffer(name);
+    if(!buffer||this.desired.get(name)!==d||this.loops.has(name))return;
+    const g=c.createGain(),src=c.createBufferSource();
+    src.buffer=buffer;src.loop=true;src.connect(g);g.connect(this.master);
+    g.gain.value=0;g.gain.setTargetAtTime(volume,c.currentTime,songs.includes(name)?.009:.134);
+    const start=c.currentTime;
+    if(songs.includes(name))offset+=start-requested;
+    src.start(start,offset%buffer.duration);
+    this.loops.set(name,{src,g,start,offset});
+  }
+  pet(energy,head){
+    const purr=this.loops.get('purr');
+    if(!purr||this.pause)return;
+    const now=this.ctx.currentTime;
+    if(now-(purr.changed??-1)<.045)return;
+    purr.changed=now;
+    const pace=(head?.966:1.027)+.19*energy+.026*Math.sin(now*3.1);
+    purr.src.playbackRate.setTargetAtTime(pace,now,.126);
+    purr.g.gain.setTargetAtTime(.42+.187*energy,now,.093);
+  }
+  danceTime(){
+    const dance=this.loops.get(this.song);
+    return dance&&this.ctx.state==='running'?this.ctx.currentTime-dance.start+dance.offset:null;
+  }
+  // Each toy drum is a single pitched membrane hit. Playback order belongs to
+  // the live memory game. These are touch sound effects like pops and thumps.
+  drum(i,level=1){
+    const c=this.ctx;if(!c||this.pause)return;
+    const now=c.currentTime,center=[164,241,358][i];
+    for(const [ratio,decay,gain] of [[1,.211,.167],[1.56,.092,.063],[2.28,.074,.026]]){
+      const tone=c.createOscillator(),amp=c.createGain();
+      tone.frequency.setValueAtTime(center*ratio*1.72,now);
+      tone.frequency.exponentialRampToValueAtTime(center*ratio,now+.041);
+      amp.gain.setValueAtTime(.0001,now);
+      amp.gain.exponentialRampToValueAtTime(gain*level,now+.005);
+      amp.gain.exponentialRampToValueAtTime(.0001,now+decay);
+      tone.connect(amp);amp.connect(this.master);tone.start();tone.stop(now+decay+.012);
+    }
+    this.puff(.11*level,1681+i*172,.071);
+  }
+  // Procedural UI and contact sounds have continuously variable energy and pitch.
+  pop(pitch=1,vol=.09,duration=.092,down=false,delay=0){
+    const c=this.ctx;if(!c||this.pause)return;
+    const start=c.currentTime+delay;
+    if(Math.abs(this.lastPop-start)<.032)return;
+    this.lastPop=start;
+    const osc=c.createOscillator(),g=c.createGain();
+    osc.type='sine';osc.frequency.setValueAtTime((down?540:311)*pitch,start);
+    osc.frequency.exponentialRampToValueAtTime((down?140:766)*pitch,start+duration*.74);
+    g.gain.setValueAtTime(.0001,start);
+    g.gain.exponentialRampToValueAtTime(vol,start+.006);
+    g.gain.exponentialRampToValueAtTime(.0001,start+duration);
+    osc.connect(g);g.connect(this.master);osc.start(start);osc.stop(start+duration+.01);
+  }
+  puff(power=.15,freq=1340,duration=.14,delay=0){
+    const c=this.ctx;if(!c||this.pause)return;
+    const start=c.currentTime+delay,g=c.createGain(),source=c.createBufferSource(),bp=c.createBiquadFilter();
+    bp.type='bandpass';bp.frequency.value=freq;bp.Q.value=.75;
+    source.buffer=this.noise;
+    g.gain.setValueAtTime(.0001,start);g.gain.linearRampToValueAtTime(power,start+.016);
+    g.gain.exponentialRampToValueAtTime(.0001,start+duration);
+    source.connect(bp);bp.connect(g);g.connect(this.master);source.start(start);source.stop(start+duration+.01);
+  }
+  laser(i=2,power=1){
+    const c=this.ctx;if(!c||this.pause)return;
+    const now=c.currentTime;
+    const o=c.createOscillator(),gain=c.createGain();
+    o.type='triangle';
+    const direction=i%2===0;
+    o.frequency.setValueAtTime(direction?1203+i*144:363+i*65,now);
+    o.frequency.exponentialRampToValueAtTime(direction?191+i*21:1604+i*128,now+.186);
+    gain.gain.setValueAtTime(.0001,now);
+    gain.gain.exponentialRampToValueAtTime(.088*power,now+.007);
+    gain.gain.exponentialRampToValueAtTime(.0001,now+.241);
+    const pan=c.createStereoPanner();
+    pan.pan.setValueAtTime((i-2)*.34,now);pan.pan.linearRampToValueAtTime(0,now+.202);
+    o.connect(gain);gain.connect(pan);pan.connect(this.master);
+    o.start(now);o.stop(now+.254);
+  }
+  sparkle(strength=1){
+    const c=this.ctx;if(!c||this.pause||c.currentTime-(this.lastStar??-5)<.259)return;
+    this.lastStar=c.currentTime;
+    // Inharmonic glass resonances, all from one strike.
+    const scale=rand(.923,1.116);
+    for(const [freq,level,decay] of [[1512,.047,.42],[2390,.017,.319],[3641,.011,.207],[4683,.006,.178]]){
+      const o=c.createOscillator(),g=c.createGain(),t=c.currentTime;
+      o.frequency.value=freq*scale;
+      g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(level*strength,t+.004);
+      g.gain.exponentialRampToValueAtTime(.0001,t+decay);o.connect(g);g.connect(this.master);
+      o.start(t);o.stop(t+decay+.012);
+    }
+  }
+  step(power=.5){
+    this.foot=!this.foot;
+    this.clip(this.foot?'patter':'step',(.174+.154*power)*(this.foot?1:.724),rand(1.02,1.244));
+  }
+  ball(power=.58){
+    this.clip(power>.521?'bonk':'bounce',.137+.347*clamp(power),rand(.918,1.1));
+    this.pop(1.071-.425*power,.063+.025*power,.093,true);
+  }
+  bubble(size=.3){
+    this.clip(size>.269?'blip':'plip',.248,clamp(1.61-size*2,.741,1.48)*rand(.91,1.048));
+  }
+  thump(energy=1){
+    if(energy>.27)this.clip('flump',.146*clamp(energy),rand(.976,1.15));
+    this.pop(.72-1*clamp(energy)*.23,.155*clamp(energy,.19,1),.124,true);
+    this.puff(.11*energy,514,.12);
+  }
+}

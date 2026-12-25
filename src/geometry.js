@@ -1,0 +1,157 @@
+import * as T from 'three';
+import {PI,TAU,sin,cos,sqrt,max,min,abs,seeded,mix} from './math.js';
+
+const vec=(x=0,y=0,z=0)=>new T.Vector3(x,y,z);
+let sphere=new T.SphereGeometry(1,30,20);
+let smallSphere=new T.SphereGeometry(1,16,12);
+let lite=false;
+export function meshDetail(simplify) {
+  lite=simplify;
+  if(simplify){
+    sphere=new T.SphereGeometry(1,18,12);smallSphere=new T.SphereGeometry(1,9,7);
+  }
+}
+export function attach(parent,object,x=0,y=0,z=0){
+  parent.add(object);object.position.set(x,y,z);return object;
+}
+export function ball(parent,mat,x,y,z,w,h=w,d=w){
+  const mesh=attach(parent,new T.Mesh(max(w,h,d)<.13?smallSphere:sphere,mat),x,y,z);
+  mesh.scale.set(w,h,d);
+  return mesh;
+}
+function sheet(m,n){
+  const g=new T.BufferGeometry(),length=(m+1)*(n+1),indices=[];
+  g.setAttribute('position',new T.BufferAttribute(new Float32Array(3*length),3));
+  g.setAttribute('normal',new T.BufferAttribute(new Float32Array(3*length),3));
+  g.setAttribute('uv',new T.BufferAttribute(new Float32Array(2*length),2));
+  for(let j=0;j<=n;j++)for(let i=0;i<=m;i++){
+    const k=j*(m+1)+i;
+    g.attributes.uv.setXY(k,i/m,j/n);
+    if(i<m&&j<n)indices.push(k,k+1,k+m+1, k+m+1,k+1,k+m+2);
+  }
+  g.setIndex(indices);return g;
+}
+
+export const radiusAt = y => max(0,1-abs(y)**2.23)**.48*(1-.182*y);
+export const depthAt = (x,y) => .884*sqrt(max(0,radiusAt(y)**2-(x/1.032)**2));
+export function bodyPoint(a,y) {
+  const r=radiusAt(y);
+  return vec(1.032*r*sin(a),y,.884*r*cos(a));
+}
+function bodyNormal(a,y) {
+  const v=(radiusAt(min(1,y+.0001))-radiusAt(max(-1,y-.0001)))/.0002;
+  return vec(sin(a)/1.032,-v,cos(a)/.884).normalize();
+}
+export function pear() {
+  const m=lite?36:78,n=lite?24:56,g=sheet(m,n);
+  for(let j=0;j<=n;j++)for(let i=0;i<=m;i++){
+    const k=j*(m+1)+i,a=(i/m-.5)*TAU,y=sin((j/n-.5)*PI);
+    bodyPoint(a,y).toArray(g.attributes.position.array,k*3);
+    bodyNormal(a,y).toArray(g.attributes.normal.array,k*3);
+  }
+  return g;
+}
+
+// Short tapered fibres follow the surface in object space, even around the outline.
+export function down(strands=26000) {
+  const g=new T.BufferGeometry(),r=seeded(885);
+  const position=new Float32Array(strands*9),normal=new Float32Array(strands*9),uv=new Float32Array(strands*6);
+  for(let k=0;k<strands;k++){
+    const a=TAU*(r()-.5),y=r()*2-1;
+    const N=bodyNormal(a,y),P=bodyPoint(a,y),T=vec(cos(a),0,-sin(a)).normalize();
+    const B=vec().crossVectors(N,T).normalize();
+    const len=.008+r()**3*.017;
+    const side=vec().copy(T).multiplyScalar(.002+r()*.0042).applyAxisAngle(N,r()*PI);
+    const tip=P.clone().addScaledVector(N,len).addScaledVector(T,(r()-.5)*.021).addScaledVector(B,(r()-.75)*.022);
+    P.addScaledVector(N,-.002);
+    P.clone().sub(side).toArray(position,k*9);P.add(side).toArray(position,k*9+3);tip.toArray(position,k*9+6);
+    const f=r();
+    for(let i=0;i<3;i++){
+      N.toArray(normal,k*9+i*3);uv[k*6+i*2]=f;uv[k*6+i*2+1]=i===2?.99:0;
+    }
+  }
+  g.setAttribute('position',new T.BufferAttribute(position,3));
+  g.setAttribute('normal',new T.BufferAttribute(normal,3));
+  g.setAttribute('uv',new T.BufferAttribute(uv,2));
+  return g;
+}
+
+export function plume(){
+  const profile=[
+    [0,0],[.062,.137],[.19,.225],[.34,.216],[.65,.161],[.81,.131],
+    [.908,.101],[.965,.065],[.992,.033],[1,0]
+  ];
+  const path=new T.CatmullRomCurve3(profile.map(([y,r])=>vec(r,y,0)));
+  const points=path.getPoints(lite?15:38).map(p=>new T.Vector2(p.x,p.y));
+  const g=new T.LatheGeometry(points,lite?16:32);
+  // A soft backward curl with a slightly flatter profile front to back.
+  const q=g.attributes.position;
+  for(let i=0;i<q.count;i++)q.setZ(i,q.getZ(i)*.78-.089*q.getY(i)**2);
+  g.computeVertexNormals();
+  return g;
+}
+
+// A curved capsule with hemispherical knuckles, updated in place for each pose.
+export class Limb extends T.Mesh{
+  constructor(parent,material,segments=22,rings=12) {
+    super(sheet(segments,rings+12),material);
+    this.segments=segments;this.rings=rings;
+    this.a=vec();this.b=vec();this.mid=vec();this.curve=vec();
+    this.frustumCulled=false;parent.add(this);
+    this.ref=vec();this.axis=vec();this.tan=vec();this.u=vec();this.v=vec();this.at=vec();this.nr=vec();
+  }
+  bend(x1,y1,z1,x2,y2,z2,dx,dy,dz,radius,tip=radius) {
+    const {a,b,curve,ref,axis,tan,u,v,at,nr,geometry:g,rings:n,segments:m}=this;
+    a.set(x1,y1,z1);b.set(x2,y2,z2);curve.set(dx,dy,dz);
+    axis.subVectors(b,a);
+    ref.set(0,0,1);
+    if(abs(axis.z)>.9*axis.length())ref.set(0,1,0);
+    ref.crossVectors(axis,ref).normalize();
+    this.mid.copy(a).lerp(b,.5).add(curve);
+    const {position,normal}=g.attributes;
+    for(let j=-6;j<=n+6;j++) {
+      const t=max(0,min(1,j/n));
+      at.copy(a).lerp(b,t).addScaledVector(curve,4*t*(1-t));
+      tan.copy(axis).addScaledVector(curve,4-8*t).normalize();
+      u.crossVectors(ref,tan).normalize();
+      v.crossVectors(tan,u);
+      const angle=(j<0?j:j>n?j-n:0)*PI/12;
+      const r=mix(radius,tip,t)*(1-.035*sin(t*PI));
+      for(let i=0;i<=m;i++){
+        const theta=TAU*i/m,k=(j+6)*(m+1)+i;
+        nr.copy(u).multiplyScalar(cos(theta)).addScaledVector(v,sin(theta))
+          .multiplyScalar(cos(angle)).addScaledVector(tan,sin(angle));
+        normal.setXYZ(k,nr.x,nr.y,nr.z);
+        position.setXYZ(k,at.x+nr.x*r,at.y+nr.y*r,at.z+nr.z*r);
+      }
+    }
+    position.needsUpdate=normal.needsUpdate=true;
+    return this;
+  }
+}
+
+// Conform flat details to the same curved front as the body.
+export function facePatch(w,h,y=0) {
+  const m=lite?10:26,n=lite?8:18,g=sheet(m,n);
+  for(let j=0;j<=n;j++) for(let i=0;i<=m;i++){
+    const x=(i/m-.5)*w,yy=(j/n-.5)*h+y;
+    g.attributes.position.setXYZ(j*(m+1)+i,x,yy,depthAt(x,yy)+.021);
+  }
+  g.computeVertexNormals();
+  return g;
+}
+
+export function softenedStar(radius,thickness=.065,inner=.55) {
+  const pts=Array.from({length:10},(_,i)=>{
+    const a=PI*.5+PI*.2*i,r=radius*(i%2?inner:1);return new T.Vector2(r*cos(a),r*sin(a));
+  });
+  const s=new T.Shape();
+  for(let i=0;i<10;i++){
+    const p=pts[i],a=p.clone().lerp(pts[(i+9)%10],i%2?.16:.26),b=p.clone().lerp(pts[(i+1)%10],i%2?.16:.26);
+    if(i===0)s.moveTo(a.x,a.y);else s.lineTo(a.x,a.y);
+    s.quadraticCurveTo(p.x,p.y,b.x,b.y);
+  }
+  s.closePath();
+  const g=new T.ExtrudeGeometry(s,{depth:thickness,bevelSegments:5,bevelSize:radius*.104,bevelThickness:radius*.11,curveSegments:5});
+  g.center();return g;
+}

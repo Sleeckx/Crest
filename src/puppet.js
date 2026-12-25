@@ -1,0 +1,267 @@
+import * as T from 'three';
+import {instruments} from './instruments.js';
+import {solveRig} from './rig.js';
+import {materials} from './materials.js';
+import {meshDetail,attach,ball,pear,plume,down,Limb,depthAt,facePatch,softenedStar} from './geometry.js';
+import {PI,TAU,sin,cos,min,max,clamp,mix} from './math.js';
+
+const sides=[-1,1];
+const group=(parent,...coords)=>attach(parent,new T.Group(),...coords);
+const tmp=new T.Vector3();
+
+function createMouth(parent) {
+  const c=document.createElement('canvas');c.width=320;c.height=272;
+  const ctx=c.getContext('2d');
+  const texture=new T.CanvasTexture(c);
+  texture.colorSpace=T.SRGBColorSpace;
+  texture.generateMipmaps=false;texture.minFilter=T.LinearFilter;
+  const mat=new T.MeshBasicMaterial({map:texture,transparent:true,depthWrite:false,alphaTest:.02});
+  const mouth=attach(parent,new T.Mesh(facePatch(.67,.57,-.056),mat));
+  let prev='';
+  function draw(p) {
+    const howOpen=clamp(p.mouth),sweet=clamp(p.smile),width=clamp(p.wide,.4,1.43);
+    const pout=clamp(p.pout,0,1.32)*(1-clamp(howOpen*2.19));
+    const crying=clamp(p.sad*1.52)*clamp((howOpen-.056)*5.312);
+    const key=[Math.round(howOpen*70),Math.round(sweet*30),Math.round(width*50),Math.round(p.tongue*40),Math.round(pout*24),Math.round(crying*24)].join('/');
+    if(prev===key)return;
+    prev=key;
+    ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,c.width,c.height);ctx.translate(160,94);
+    const w=width*(65+howOpen*17),d=howOpen*94;
+    const curve=sweet*34-pout*60;
+    ctx.translate(0,pout*41+crying*41);
+    ctx.lineJoin='round';ctx.lineCap='round';
+    ctx.save();
+    ctx.beginPath();ctx.moveTo(-w,0);
+    const arc=mix(curve*.8-howOpen*5,-47-d*.22,crying);
+    const chin=mix(curve*.8+d*1.3,-24+d*.86,crying);
+    ctx.bezierCurveTo(-w*.54,arc,w*.54,arc,w,0);
+    ctx.bezierCurveTo(w*(.66+.44*crying),chin,-w*(.66+.44*crying),chin,-w,0);ctx.closePath();
+    ctx.lineWidth=howOpen<.16?25-44*howOpen:17;
+    ctx.strokeStyle='#122139';ctx.stroke();
+    ctx.save();
+    ctx.clip();
+    const inside=ctx.createLinearGradient(0,0,0,d+curve);
+    inside.addColorStop(0,'#1b152c');inside.addColorStop(1,'#722844');
+    ctx.fillStyle=inside;ctx.fillRect(-120,-63,240,230);
+    if(howOpen>.16&&crying<.34) {
+      ctx.fillStyle='#ff8296';
+      ctx.beginPath();ctx.ellipse(4,curve*.56+d*.95,w*.64,d*.43,-.1,0,TAU);ctx.fill();
+      ctx.fillStyle='#ffb3af';ctx.beginPath();ctx.ellipse(-10,curve*.56+d*.68,14,6,-.2,0,TAU);ctx.fill();
+    }
+    ctx.restore();ctx.restore();
+    if(p.tongue>.015) {
+      ctx.fillStyle='#ff8da2';ctx.strokeStyle='#982e55';ctx.lineWidth=5;
+      const t=p.tongue,y=curve*.63+d*.47;
+      ctx.beginPath();ctx.moveTo(-38*t,y);ctx.bezierCurveTo(-36*t,y+98*t,40*t,y+98*t,38*t,y);
+      ctx.stroke();ctx.quadraticCurveTo(0,y-18,-38*t,y);ctx.fill();
+      ctx.beginPath();ctx.moveTo(0,y+3);ctx.lineTo(0,y+22*t);ctx.strokeStyle='#e26080';ctx.stroke();
+    }
+    texture.needsUpdate=true;
+    mouth.visible=true;
+  }
+  return draw;
+}
+
+export {neutral} from './pose.js';
+
+function accessories(body,toy) {
+  const set={plain:group(body)};
+  const bow=set.bow=group(body,-.608,.738,.49);
+  bow.rotation.set(-.34,-.32,.56);
+  for(const s of sides) {
+    const loop=ball(bow,toy('berry','',.4,1),s*.179,0,0,.195,.195,.092);
+    loop.rotation.z=s*.28;
+    const crease=ball(bow,toy('rose','',.4,.4),s*.142,.008,.072,.077,.034,.023);crease.rotation.z=s*.27;
+    const end=ball(bow,toy('berry'),s*.105,-.145,-.028,.076,.148,.037);end.rotation.z=s*.4;
+  }
+  ball(bow,toy('rose','',.4,1),0,0,.066,.102,.107,.079);
+  const clip=set.star=group(body,.641,.676,.48);
+  clip.rotation.set(-.38,.34,-.25);
+  attach(clip,new T.Mesh(softenedStar(.236,.03),toy('lemon','',.5,.9)));
+  attach(clip,new T.Mesh(softenedStar(.111,.022),toy('rose','',.5,.8)),-.27,.065,.028).rotation.z=.62;
+  const flower=set.bloom=group(body,.69,.66,.48);
+  flower.rotation.set(-.4,.48,-.4);
+  for(let i=0;i<6;i++) {
+    const a=TAU*i/6;
+    ball(flower,toy('white'),.154*sin(a),.154*cos(a),0,.1,.132,.068).rotation.z=-a;
+  }
+  ball(flower,toy('lemon','',.4,.7),0,0,.047,.124,.124,.083);
+  const phones=set.phones=group(body);
+  const band=new T.Mesh(new T.TorusGeometry(1.075,.067,14,64,PI),toy('lilac','',.3,1));
+  attach(phones,band,0,.076,-.155);band.scale.y=.98;
+  for(const s of sides){
+    const cup=group(phones,s*1.014,.078,.164);cup.rotation.y=s*.47;
+    ball(cup,toy('night'),0,0,0,.161,.298,.271);
+    ball(cup,toy('lilac','',.2,1.1),s*.11,.018,0,.148,.261,.253);
+    const star=attach(cup,new T.Mesh(softenedStar(.13,.01),toy('vanilla')),s*.232,.018,.02);
+    star.rotation.y=s*PI*.5;
+  }
+  const specs=set.glasses=group(body,0,.145,.93);
+  for (const s of sides) {
+    const ring=attach(specs,new T.Mesh(new T.TorusGeometry(.292,.033,14,55),toy('night','',.18,1.1)),s*.386,0,-.013);
+    ring.rotation.y=.18*s;
+    ball(specs,toy('lemon'),s*.683,.043,-.092,.047,.052,.044);
+    new Limb(specs,toy('night'),10,5).bend(s*.689,.038,-.086,s*.959,.119,-.66,0,.03,0,.027);
+  }
+  new Limb(specs,toy('night'),12,8).bend(-.102,0,.03,.102,0,.03,0,.042,.026,.023);
+  return set;
+}
+
+// The model pivot is in the belly, so hands, face and crown move as a unit.
+// Feet use their own root to allow planted steps and full-body spins.
+export class Puppet {
+  constructor(canvas,{lite=false}={}){
+    this.lite=lite;meshDetail(lite);
+    const context=canvas.getContext('webgl2',{alpha:true,antialias:!lite,premultipliedAlpha:true,powerPreference:'low-power',preserveDrawingBuffer:false});
+    if(!context)throw new Error('WebGL2 unavailable');
+    this.renderer=new T.WebGLRenderer({canvas,context,alpha:true,antialias:!lite});
+    this.scene=new T.Scene();
+    this.camera=new T.OrthographicCamera(-1.92,1.92,3.26,-.58,.1,18);
+    this.camera.position.z=7;
+    this.canvas=canvas;
+    this.materials=materials();
+    const {toy}=this.materials;
+    this.root=group(this.scene);
+    this.body=group(this.root);
+    this.skin=attach(this.body,new T.Mesh(pear(),toy('lagoon','BODY')));
+    this.fleece=attach(this.body,new T.Mesh(down(lite?1850:30500),toy('lagoon','BODY FLAKE')));
+    this.fleece.renderOrder=1;
+    const spike=plume();
+    this.crest=[-1,0,1].map(s=>{
+      const g=group(this.body,s*.358,s?.638:.756,-.092);
+      const m=attach(g,new T.Mesh(spike,toy('vanilla','CREST',.82,.38)));
+      m.scale.set(s?.97:1.04,s?.718:.741,1);
+      return g;
+    });
+    this.arms=[];this.eyes=[];this.foot=[];this.lids=[];this.mitts=[];this.soles=[];
+    this.brows=[];this.tears=[];
+    for(const s of sides) {
+      const ft=group(this.root);
+      ball(ft,toy('fin','LIMB'),0,0,0,.308,.262,.275);
+      const sole=group(ft);this.soles.push(sole);
+      ball(sole,toy('rose','',.57,.57),0,-.034,.246,.143,.111,.047);
+      for(let j=-1;j<=1;j++){
+        ball(sole,toy('rose','',.5,.6),j*.102,.109-.027*Math.abs(j),.24-.006*Math.abs(j),.034,.036,.027);
+      }
+      this.foot.push(ft);
+      const hand=new Limb(this.body,toy('lagoon','LIMB'),lite?13:24,lite?6:15);
+      this.arms.push(hand);
+      const pad=group(this.body);
+      ball(pad,toy('rose'),0,-.022,0,.075,.061,.026);
+      for(let i=-1;i<=1;i++)ball(pad,toy('rose'),i*.052,.052-.015*Math.abs(i),-.002,.02,.021,.015);
+      this.mitts.push(pad);
+      const eye=ball(this.body,toy('ink','EYE'),0,.164,0,.169,.19,.106);
+      eye.rotation.y=s*.225;
+      this.eyes.push(eye);
+      this.lids.push(new Limb(this.body,toy('ink','',.13,0),16,16));
+      const brow=new Limb(this.body,toy('ink','',0,.015),14,9);
+      this.brows.push(brow);
+      const tear=group(this.body);
+      ball(tear,toy('dew','',0,1.06),0,0,0,.052,.061,.041);
+      ball(tear,toy('white','',0,1),-.013,.013,.041,.016,.018,.006);
+      this.tears.push(tear);
+    }
+    this.drawMouth=createMouth(this.body);
+    this.hats=accessories(this.body,toy);
+    this.band=instruments(this.root,toy);
+    this.lastHat='';
+  }
+  resize(unit,dpr) {
+    const size=max(128,min(1120,Math.round(3.84*unit*dpr)));
+    if(this.canvas.width!==size)this.renderer.setSize(size,size,false);
+  }
+  place(x,y,unit) {
+    const s=3.84*unit;
+    this.canvas.style.width=this.canvas.style.height=s+'px';
+    this.canvas.style.transform='translate3d('+(x-1.92*unit)+'px,'+(y-3.26*unit)+'px,0)';
+  }
+  pose(p) {
+    if(!p.arms)solveRig(p);
+    const body=this.body,{global:U}=this.materials;
+    U.blush.value=p.blush;U.dusk.value=p.night;U.air.value=p.air;U.glint.value=p.glint;
+    U.tint.value.set(...p.tint);
+    U.dew.value=p.tear;
+    U.gaze.value.set(p.gazeX*.24,p.gazeY*.25);
+    this.root.rotation.y=p.spin;
+    body.position.set(p.bend,p.bodyY,0);
+    body.scale.set(p.width,p.height,1+(p.width-1)*.52);
+    body.rotation.set(p.pitch,p.turn,p.tilt,'YXZ');
+    body.updateWorldMatrix(true,false);
+    body.getWorldPosition(U.center.value);
+    this.crest.forEach((g,i)=>{
+      const s=i-1;
+      g.rotation.set(.046+p.beat*.11,0,-s*.498+p.plumes[i]);
+    });
+    const joint=(idx,v,r)=>{
+      U.joints.value[idx].set(v.x,v.y,v.z,r);
+    };
+    for(let i=0;i<2;i++){
+      const s=sides[i];
+      const f=p.feet[i],ft=this.foot[i];
+      ft.position.set(...f);ft.rotation.set(f[4],s*.185,f[3],'ZXY');
+      ft.scale.set(1+.037*p.stance,1-p.stance*.141,1-p.stance*.194);
+      // The soft pads roll underneath as the feet take the body's weight.
+      const sole=this.soles[i];
+      sole.visible=p.stance<.644;
+      sole.position.z=-.109*clamp((p.stance-.15)/.48);
+      joint(4+i,ft.getWorldPosition(tmp),.308);
+      const arm=this.arms[i],{a,b:end,c,r0,r1}=p.arms[i];
+      arm.bend(...a,...end,...c,r0,r1);
+      joint(i,body.localToWorld(tmp.copy(arm.b)),.18);
+      joint(2+i,body.localToWorld(tmp.copy(arm.mid)),.164);
+      const pad=this.mitts[i];
+      const padSize=clamp((p.paws[i]-.45)*2.1)*clamp((end[1]+.307)*8.55);
+      pad.position.set(end[0],end[1],end[2]+r1-.006);
+      pad.scale.setScalar(padSize);pad.visible=padSize>.008;pad.rotation.z=-s*.18;
+      const eye=this.eyes[i],lid=this.lids[i];
+      const opening=clamp(p.open*(i===0?1-p.wink:1),0,1.24);
+      const x=s*.388+p.gazeX*.039,y=.184+p.gazeY*.036+p.cheek;
+      const z=depthAt(x,y);
+      eye.visible=opening>(Math.abs(p.arch)>.55?.632:.42);
+      eye.material.uniforms.aperture.value=opening;
+      eye.material.uniforms.curve.value=p.arch;
+      eye.position.set(x,y,z+.016);eye.scale.set(.169,.192*(1+max(0,opening-1)*.52),.104);
+      joint(6+i,eye.getWorldPosition(tmp),opening*.158);
+      const brow=this.brows[i],sad=p.sad;
+      brow.visible=sad>.048;
+      if(brow.visible){
+        const specs=p.hat==='glasses'?.075:0;
+        const inset=(s<0&&p.hat==='bow'||s>0&&['bloom','star'].includes(p.hat))?.081:0;
+        const inner=s*(.24-inset*.489),outer=s*(.503-inset);
+        const gy=.453+.016*p.gazeY+specs;
+        const y1=gy+.089*sad,y2=gy-.039*sad;
+        brow.bend(inner,y1,depthAt(inner,y1)+.023,outer,y2,depthAt(outer,y2)+.021,
+          s*.011,-.022*sad,.016,.028*sad,.021*sad);
+      }
+      const tear=this.tears[i],drip=p.drips?.[i]||0;
+      tear.visible=drip>.01;
+      if(tear.visible){
+        const x1=x+s*(.075+.031*drip),y1=y-.19-.236*drip;
+        const scale=p.tear*clamp((1-drip)*2.1)*(.286+.814*clamp(drip*4));
+        tear.position.set(x1,y1,depthAt(x1,y1)+.043);
+        tear.scale.set(scale,scale*(1+.377*drip),scale);
+      }
+      lid.visible=!eye.visible;
+      if(lid.visible) {
+        const h=p.arch*.082,yy=y-h*.46;
+        lid.bend(x-.113,yy,depthAt(x-.113,yy)+.02,x+.113,yy,depthAt(x+.113,yy)+.02,0,h,.009,.035,.035);
+      }
+    }
+    if(this.lastHat!==p.hat){
+      for(const [name,obj] of Object.entries(this.hats))obj.visible=name===p.hat;
+      this.lastHat=p.hat;
+    }
+    this.band(p);this.drawMouth(p);
+  }
+  draw(p) {
+    this.pose(p);
+    this.renderer.render(this.scene,this.camera);
+  }
+  // Project the paw or mouth into the same local coordinates used by the game.
+  project(where) {
+    if(where==='mouth')this.body.localToWorld(tmp.set(0,-.015,.922));
+    else if(where==='catch')this.body.localToWorld(tmp.copy(this.arms[0].b).lerp(this.arms[1].b,.5));
+    else this.body.localToWorld(tmp.copy(this.arms[where].b));
+    return {x:tmp.x,y:tmp.y};
+  }
+}

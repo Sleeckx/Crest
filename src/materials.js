@@ -1,0 +1,199 @@
+import * as T from 'three';
+import {seeded} from './math.js';
+
+// Colours are specified in display space, including the two bounce lights.
+const palettes = {
+  lagoon: ['#054958','#108992','#32bab6','#82efd7'],
+  fin:    ['#074657','#14848d','#30bbb6','#86ead6'],
+  vanilla:['#de8969','#ffcca0','#fff0b9','#fffde0'],
+  rose:   ['#c44166','#fa7594','#ff9fb2','#ffdfd3'],
+  berry:  ['#951e51','#e6386a','#ff718b','#ffc8c1'],
+  lilac:  ['#643775','#9158bc','#c694fc','#f4e3ff'],
+  lemon:  ['#d76021','#ffab33','#ffdd50','#fff9ad'],
+  white:  ['#b988a6','#ecbed1','#fff1e9','#fffef9'],
+  sky:    ['#254d98','#458ad5','#70d7ff','#ddffff'],
+  dew:    ['#3089c7','#70c6fb','#b4faff','#ffffff'],
+  night:  ['#1a1539','#302858','#504b80','#7873af'],
+  ink:    ['#07152b','#102039','#24314b','#3d5267']
+};
+const rgb = str => new T.Vector3(...[1,3,5].map(i=>parseInt(str.slice(i,i+2),16)/255));
+
+function grainTexture() {
+  const size=256, pixels=new Uint8Array(size*size*4), rand=seeded(9128);
+  for(let i=0;i<pixels.length;i+=4) {
+    pixels[i]=255*rand(); pixels[i+1]=255*rand();pixels[i+2]=255*rand();pixels[i+3]=255;
+  }
+  const t=new T.DataTexture(pixels,size,size);
+  t.wrapS=t.wrapT=T.RepeatWrapping;t.magFilter=T.LinearFilter;
+  t.generateMipmaps=true;t.minFilter=T.LinearMipMapLinearFilter;t.needsUpdate=true;
+  return t;
+}
+
+const vertex = /* glsl */ `
+  varying vec3 vN, vP, vWorld;
+  varying vec2 vUV;
+  void main() {
+    vN=normalize(normalMatrix*normal);
+    vP=position;
+    vWorld=(modelMatrix*vec4(position,1.)).xyz;
+    vUV=uv;
+    gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+  }
+`;
+const lighting = /* glsl */ `
+  uniform float dusk;
+  uniform vec3 tint;
+  vec3 finishColor(vec3 lit,vec3 N) {
+    vec3 n=lit*vec3(.62,.67,.91)+vec3(.06,.018,.09);
+    n+=vec3(.13,.14,.24)*smoothstep(.42,.95,dot(N,vec3(.65,.7,.1)));
+    return mix(lit,n,dusk)+tint*.11;
+  }
+`;
+
+const surface = /* glsl */ `
+  varying vec3 vN, vP, vWorld;
+  varying vec2 vUV;
+  uniform vec3 low,mid,high,shine;
+  uniform vec4 joints[8];
+  uniform vec3 center;
+  uniform sampler2D grain;
+  uniform float blush,air,fuzziness,glaze;
+  ${lighting}
+  float spot(vec2 p,vec2 origin,vec2 size){return length((p-origin)/size);}
+  float shade(int i,float expand) {
+    vec4 c=joints[i];
+    float d=distance(vWorld,c.xyz)-c.w;
+    return 1.-smoothstep(-.081,expand,d);
+  }
+  void main() {
+    vec3 N=normalize(vN);
+    float edge=pow(1.-clamp(N.z,0.,1.),2.3);
+    vec3 L=normalize(vec3(-.55,.78,.62));
+    vec3 R=normalize(vec3(.69,.45,-.58));
+    float nd=dot(N,L);
+    // Flocked, velvety finish with fine fibres fixed to the surface.
+    float flock=texture2D(grain, vUV*vec2(4.,2.)).r-.5;
+    float weave=texture2D(grain,vUV*vec2(1.7,.85)+.43).g-.5;
+    float noise=(flock*.84+weave*.50)*fuzziness;
+    nd+=noise*.14;
+    vec3 color=mix(low,mid,smoothstep(-.86,.19,nd));
+    color=mix(color,high,smoothstep(-.28,.96,nd));
+    color=mix(color,shine,smoothstep(.66,1.08,nd)*.45);
+    float ao=0.;
+    #ifdef BODY
+      float arm=max(max(shade(0,.27),shade(1,.27)),max(shade(2,.31),shade(3,.31)));
+      float foot=max(shade(4,.3),shade(5,.3));
+      float eye=max(shade(6,.18),shade(7,.18));
+      ao=clamp(.81*arm+.67*foot+.31*eye,0.,.86);
+      ao+=.22*smoothstep(.885,1.06,vP.y)*(1.-smoothstep(.12,.52,abs(vP.z)));
+      vec2 p=vec2(abs(vP.x),vP.y);
+      if(vP.z>.20){
+        // Tiny temple speckles, blush and reflected light on each cheek.
+        float spots=min(spot(p,vec2(.842,.355),vec2(.036,.043)),
+                        min(spot(p,vec2(.77,.445),vec2(.042,.051)),spot(p,vec2(.746,.335),vec2(.021,.024))));
+        color=mix(color,shine,(1.-smoothstep(.82,1.,spots))*.35);
+        vec2 cp=p-vec2(.664,-.016);
+        cp.y-=cp.x*.084;
+        float cheek=length(cp/vec2(.177,.117));
+        float hot=exp(-cheek*cheek*.74)*blush;
+        vec3 cheekColor=mix(vec3(.98,.395,.57),vec3(1.,.72,.72),smoothstep(-.16,.16,cp.y+nd*.051));
+        color=mix(color,vec3(.99,.48,.6),hot*.6);
+        color=mix(color,cheekColor,(1.-smoothstep(.69,1.09,cheek+noise*.1))*(.74+.2*blush));
+        float glimmer=length((cp-vec2(-.045,.049))/vec2(.051,.025));
+        color=mix(color,vec3(1.,.92,.88),.51*(1.-smoothstep(0.,1.,glimmer)));
+        float glimmer2=length((cp-vec2(.036,.049))/vec2(.018,.014));
+        color=mix(color,vec3(1.,.94,.92),.54*(1.-smoothstep(.2,1.,glimmer2)));
+      }
+    #endif
+    #ifdef CREST
+      ao+=.39*(1.-smoothstep(.05,.52,vUV.y));
+    #endif
+    #ifdef LIMB
+      ao+=(1.-smoothstep(.68,1.19,distance(vWorld,center)))*.55;
+    #endif
+    float under=1.-smoothstep(-.06,.31,vWorld.y+air);
+    ao+=.63*under;
+    float rim=max(0.,dot(N,R));
+    float rimL=pow(max(0.,dot(N,normalize(vec3(-.8,.47,-.35)))),3.);
+    vec3 bounce=vec3(.24,.09,.126)*smoothstep(.39,1.,-N.y)*(.96-.63*under);
+    color+=bounce;
+    color+=vec3(1.0,.69,.49)*pow(rim,2.1)*.52+vec3(.43,.64,.8)*rimL*.2;
+    color+=edge*mix(vec3(.28,.29,.26),vec3(.85,.66,.5),smoothstep(-.47,.69,N.y))*.57;
+    color=mix(color,color*vec3(.52,.61,.68)+low*.10,clamp(ao,0.,1.));
+    color+=pow(max(0.,dot(N,normalize(L+vec3(0.,0.,1.)))),27.)*glaze*vec3(.25,.23,.21);
+    color+=noise*.09;
+    #ifdef FLAKE
+      color+=vec3(.035,.05,.039)*vUV.y;
+    #endif
+    gl_FragColor=vec4(finishColor(color,N),1.);
+  }
+`;
+
+const eye = /* glsl */ `
+  varying vec3 vN,vP;
+  uniform vec2 gaze;
+  uniform float glint,aperture,curve,dew;
+  ${lighting}
+  float disc(vec2 p,vec2 center,vec2 scale) {
+    float d=length((p-center)/scale);return 1.-smoothstep(.92,1.02,d);
+  }
+  void main(){
+    vec3 n=normalize(vN);
+    vec2 p=vP.xy;
+    // Each lid slides across the sphere. The pupil and glints keep their shape.
+    float extent=sqrt(max(0.,1.-p.x*p.x));
+    float fold=curve*(.21-.88*p.x*p.x)*extent;
+    float top=mix(fold,extent,min(1.,aperture));
+    float bottom=mix(fold,-extent,min(1.,aperture*1.36));
+    if(aperture<.999&&(p.y>top||p.y<bottom)) discard;
+    vec2 a=p-gaze;
+    float rim=length(p);
+    vec3 shade=mix(vec3(.037,.045,.112),vec3(.09,.065,.13),smoothstep(.0,.8,p.y));
+    vec3 iris=mix(vec3(.07,.17,.29),vec3(.21,.62,.65),smoothstep(.1,.84,-p.y));
+    float d=length(a);
+    float crescent=(1.-smoothstep(.74,.93,rim))*smoothstep(.53,.73,d)*smoothstep(-.02,.57,-a.y);
+    shade=mix(shade,iris,crescent);
+    shade+=vec3(.16,.15,.23)*pow(max(0.,dot(n,normalize(vec3(.18,.84,.59)))),6.);
+    shade+=vec3(.06,.1,.13)*pow(1.-max(0.,n.z),3.);
+    vec2 c=vec2(-.31,.37)+gaze*.3;
+    float glow=exp(-13.*dot(p-c,p-c));
+    shade+=glow*vec3(.39,.39,.33);
+    float mask=disc(p,c,vec2(.264,.243)*glint);
+    mask+=disc(p,vec2(.282,.099)+gaze*.36,vec2(.104,.095));
+    shade=mix(shade,vec3(1.,.989,.94),min(1.,mask));
+    shade+=disc(p,vec2(-.19,-.66)+gaze*.35,vec2(.066,.048))*.6;
+    shade=mix(shade,vec3(.045,.048,.118),smoothstep(.915,1.,rim)*.66);
+    if(dew>.01){
+      float pool=p.y+.74-.221*p.x*p.x+.074*dew;
+      shade=mix(shade,vec3(.54,.845,1.),dew*(1.-smoothstep(-.02,.054,pool))*.74);
+      float waterline=(1.-smoothstep(.014,.075,abs(pool)))*(1.-smoothstep(.54,.823,abs(p.x)));
+      shade+=dew*(waterline*vec3(.49,.695,.702)+.78*disc(p,vec2(.473,-.396),vec2(.149,.111)));
+    }
+    float lid=min(top-p.y,p.y-bottom);
+    shade=mix(vec3(.045,.048,.1),shade,min(smoothstep(.22,.77,aperture),smoothstep(0.,.065,lid)));
+    gl_FragColor=vec4(mix(finishColor(shade,n),shade,.68),1.);
+  }
+`;
+
+export function materials() {
+  const global={
+    grain:{value:grainTexture()},joints:{value:Array.from({length:8},()=>new T.Vector4())},
+    center:{value:new T.Vector3()},gaze:{value:new T.Vector2()},glint:{value:1},
+    dusk:{value:0},tint:{value:new T.Vector3()},blush:{value:.67},air:{value:0},dew:{value:0}
+  };
+  const shared=new Map();
+  function toy(name='lagoon',kind='',soft=1,gloss=.18){
+    const key=[name,kind,soft,gloss].join('/');
+    if(kind!=='EYE'&&shared.has(key))return shared.get(key);
+    const [low,mid,high,shine]=palettes[name].map(rgb);
+    const mat=new T.ShaderMaterial({
+      vertexShader:vertex,fragmentShader:kind==='EYE'?eye:surface,
+      defines:Object.fromEntries(kind.split(' ').filter(Boolean).map(k=>[k,1])),
+      uniforms:{...global,aperture:{value:1},curve:{value:1},low:{value:low},mid:{value:mid},high:{value:high},shine:{value:shine},fuzziness:{value:soft},glaze:{value:gloss}},
+      side:kind.includes('FLAKE')?T.DoubleSide:T.FrontSide
+    });
+    shared.set(key,mat);
+    return mat;
+  }
+  return {toy,global};
+}

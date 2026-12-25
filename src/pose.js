@@ -1,0 +1,930 @@
+import {PI,TAU,sin,cos,abs,min,max,clamp,mix,ease,ramp,rise,bell,damp,rand,Spring} from "./math.js";
+import {beatStroke,guitarTarget,localGuitar,kit,beatIntro} from './jam.js';
+import {trip,soloPlay} from './companion.js';
+const sides=[-1,1];
+export function neutral() {
+  return {
+    height:1,width:1,bodyY:.977,turn:0,tilt:0,pitch:0,
+    open:1,arch:1,wink:0,gazeX:0,gazeY:0,glint:1,blush:.62,cheek:0,
+    mouth:.51,smile:1,wide:1,tongue:0,pout:0,sad:0,tear:0,air:0,stance:0,spin:0,
+    plumes:[0,0,0],bend:0,feet:sides.map(s=>[s*.858,.258,.679,-s*.28,0]),
+    hands:sides.map(s=>[s*.285,-.391,.823]),elbows:[0,0],
+    paws:[0,0],night:0,beat:0,tint:[0,0,0],hat:'plain'
+  };
+}
+
+
+// Times are local to each beat, independent of display refresh rate.
+export const lengths = {
+  hi:2.08,wave:2.05,stretch:3.26,cheer:2.3,beg:2.67,peekaboo:2.97,sneeze:2.63,
+  spin:1.55,jump:1.06,boop:1.14,tickle:1.65,press:Infinity,cuddle:Infinity,tickling:Infinity,
+  lift:Infinity,fall:Infinity,land:1.04,approach:Infinity,eat:1.83,
+  dance:Infinity,nap:Infinity,wake:1.48,pat:.84,watch:Infinity,
+  wink:1.31,look:2.36,sway:2.73,proud:1.67,skip:Infinity,
+  sniffle:1.68,lick:1.67,bashful:2.36,kiss:1.85,hiccup:1.45,snuggle:2.89,toes:2.21,
+  fidget:3.34,search:4.71,reach:3.81,wait:4.46,fetch:3.878,invite:8.6,solo:5.774,call:5.239
+};
+
+function arc(t,start,duration) {
+  const x=clamp((t-start)/duration);
+  return x*(1-x)*4;
+}
+function hand(p,i,x,y,z,w=1,pad=0,elbow=0) {
+  const dest=[sides[i]*x,y,z];
+  p.hands[i]=p.hands[i].map((v,k)=>mix(v,dest[k],w));
+  p.paws[i]=mix(p.paws[i],pad,w);
+  p.elbows[i]=mix(p.elbows[i],elbow,w);
+}
+function pair(p,x,y,z,w=1,pad=0,elbow=0) {
+  for(let i=0;i<2;i++)hand(p,i,x,y,z,w,pad,elbow);
+}
+function squeeze(p,amt) {
+  p.height-=amt;p.width+=amt*.65;p.bodyY-=amt*.84;
+}
+function smile(p,w=1,open=.58) {
+  p.open*=1-w;p.arch=1;p.blush+=w*.41;
+  p.mouth=mix(p.mouth,open,w);p.wide+=w*.12;p.cheek+=.015*w;
+}
+function surprise(p,w) {
+  p.smile=mix(p.smile,.07,w);p.mouth=mix(p.mouth,.53,w);
+  p.wide=mix(p.wide,.51,w);p.open=mix(p.open,1.116,w);
+}
+function stand(p,w,phase=0,speed=0) {
+  p.stance=w;
+  p.bodyY+=w*(.219+abs(sin(phase))*.095*speed);
+  p.width-=.047*w;p.height+=.019*w;
+  p.tilt+=sin(phase)*w*.116*speed;
+  p.bend+=sin(phase)*w*.077*speed;
+  for(let i=0;i<2;i++){
+    const s=sides[i],swing=cos(phase)*s*speed,step=max(0,sin(phase)*s)*speed;
+    const dest=[s*(.516+.079*speed)+.108*swing,.224+.162*step,.213+.241*swing,-.102*s+.17*swing,1.22-.311*step];
+    p.feet[i]=p.feet[i].map((v,k)=>mix(v,dest[k],w));
+  }
+}
+
+function victory(p,t,isSpin=false,one=false) {
+  let jump=0,squash=0;
+  const beats=one?[[.18,.524,.574]]:isSpin?[[.246,.788,.551]]:[[.18,.417,.33],[.77,.494,.53],[1.45,.49,.436]];
+  for(const [a,d,h] of beats){
+    jump+=arc(t,a,d)*h;
+    squash+=bell(t,a-.069,.085)*.135+bell(t,a+d+.039,.077)*.175-bell(t,a+.055,.087)*.074;
+  }
+  p.air+=jump;squeeze(p,squash);
+  stand(p,clamp(jump*3.4));
+  const w=ramp(0,.27,jump);
+  pair(p,1.079+.08*w,.46,.39,w,1,.053);
+  p.tilt+=sin(t*11)*.13*w;
+  smile(p,clamp(w*1.76),.93);
+  if(isSpin) {
+    p.spin=TAU*ramp(.19,1.06,t);
+    p.tilt+=.18*bell(t,1.2,.227);
+    p.turn-=.28*bell(t,.124,.1);
+  }
+  p.beat=jump;
+}
+
+function choreography(p,t,flourish){
+  // Four alternating phrases, 120 bpm, one new phrase every eight beats.
+  const beat=t*2, bar=beat%32,k=bar%8;
+  const step=sin(beat*PI),sync=cos(beat*TAU),lift=sin(beat*PI-1.11);
+  const energy=rise(k,0,.4,7.44,8);
+  const move=Math.floor(bar/8);
+  p.beat=.5+.5*sync;
+  stand(p,1,beat*PI+.2,.88);
+  p.tilt+=step*.17;p.bend+=step*.092;
+  squeeze(p,.056*sync);
+  p.turn+=.18*lift;p.pitch+=sync*.053;
+  p.open=1;p.mouth=.59+.18*sin(beat*PI*2-.6);
+  p.gazeX=step*.65;
+  if(move===0 || move===2) {
+    for(let i=0;i<2;i++){
+      const s=sides[i];
+      hand(p,i,1.142+.089*lift*s,.044+.44*lift*s,.42+.14*sin(beat*PI)*s,1,.81+.18*s*lift);
+    }
+    if(move===2) {
+      p.air+=.225*(1-sync)*.5;
+      p.turn+=sin(t*TAU)*.37;
+    }
+  } else if(move===1){
+    const sw=sin(beat*PI*.5);
+    pair(p,.715+.37*abs(sw),-.19+.34*abs(sw),.718,1,.95);
+    p.turn+=.396*sw;
+    p.bend+=.14*sw;
+    smile(p,rise(k,2.1,2.18,2.52,2.6),.82);
+  } else {
+    pair(p,.203+.86*(1-sync)*.5,-.172+.239*(1-sync),.945-.317*(1-sync),1,.098);
+    p.air+=.36*max(0,sin(beat*PI));
+  }
+  const delight=max(bell(k,1.54,.56),bell(k,5.45,.66));
+  smile(p,ramp(.22,.82,delight),.94);
+  if(k>5.85) {
+    const turn=ramp(6.08,7.71,k);
+    p.spin=TAU*turn;
+    p.air+=.37*sin(turn*PI);
+    p.tilt*=energy;
+    p.pitch+=.11*sin(turn*PI);
+  }
+  if(flourish>0) {
+    p.air+=.26*flourish;
+    smile(p,flourish,.98);
+    pair(p,1.15,.49,.43,flourish,1);
+  }
+}
+
+// Instruments and hands share one coordinate system. Targets are expressed
+// relative to the stage so the fretting paw stays put when the body sways.
+function jamPose(p,state,t){
+  const j=state.jam;
+  if(!j){choreography(p,t,0);return}
+  const {song,beat:b,side,energy,joy,echo,flair}=j;
+  const delighted=max(joy,echo,flair*.75),pop=max(state.flourish,echo);
+  const dance=sin(PI*b),bounce=cos(TAU*b);
+  const grin=max(.92*bell(b%8,3.519,.405),bell(b%16,12.41,.481),delighted);
+  if(song==='dance'||song==='techno'){
+    choreography(p,b*.5,.68*pop);
+    if(song==='techno'){
+      const point=rise(b%8,1.446,1.784,4.379,4.892);
+      const left=Math.floor(b/8)%2;
+      hand(p,left,1.103,.506+.215*dance,.54,point,.99,.043);
+      hand(p,1-left,.267,-.261,.915,point);
+      p.turn+=dance*point*.22;p.bend+=point*.087*dance;
+      p.air+=.086*point*(1-bounce);
+    }
+    p.air+=.093*flair*(1-bounce);
+    p.tilt+=pop*side*.101;
+  }else if(song==='rock'){
+    const a=guitarTarget(b,pop),riff=a.solo;
+    const solo=rise(b%16,8.514,10.38,13.156,15.791);
+    stand(p,1,b*PI,.266);
+    p.feet[0][0]-=.111;p.feet[1][0]+=.09;
+    p.air+=(.104*pop+.123*flair)*max(0,1-bounce);
+    p.tilt=.115*dance+.147*riff+.123*solo-.087*pop;
+    p.turn=.103*sin(PI*b*.5);p.bend=.065*dance;
+    p.pitch=.073*bounce-.119*riff+.063*solo;
+    p.gazeY=mix(-.43,.418,riff);p.gazeX=.36+.253*dance;
+    squeeze(p,.044*bounce+.019*energy);
+    p.guitar=a;
+    p.targets=[localGuitar(a,.056+.058*cos(PI*b),.079+.183*sin(TAU*b+.21)-.113*pop),
+       localGuitar(a,1.149+.143*sin(PI*b*.54)-.248*riff,.013)];
+    p.instrumentScale=beatIntro(b);
+    p.mouth=.52+.19*sin(b*PI)+.17*riff;p.blush+=.18;
+  }else{
+    stand(p,.984,b*PI,.196);
+    p.bodyY+=.115;p.turn=.172*dance;p.tilt=.093*dance-.089*side*pop;
+    p.pitch=.062*bounce-.063*flair;
+    squeeze(p,.038*bounce-.063*pop);
+    p.gazeX=.217*dance+(j.aim-2)*.233*pop;p.gazeY=-.438+.631*delighted;
+    p.hits=[];p.targets=[];p.kitPulse=j.pulses;
+    for(const dir of sides){
+      const k=beatStroke(b,dir),accent=max(pop,j.pulses[j.aim]);
+      const own=dir===side&&accent>.08;
+      const slot=own?j.aim:k.cymbal?dir<0?0:4:dir<0?1:3;
+      const drum=kit[slot],up=1-max(k.strike,own?accent:0);
+      const height=slot===2?.614:slot===0||slot===4?drum.y:drum.y+.073;
+      const wx=dir*mix(.626,.793,slot===0||slot===4?1:0);
+      const wy=.922+up*.226+(k.fill?.031:0);
+      const reach=slot===2?.692:.583;
+      const angle=Math.atan2(height-wy,drum.x-wx)+dir*(1.138*up);
+      const px=wx+reach*cos(angle),py=wy+reach*sin(angle);
+      p.hits.push({x:mix(drum.x,px,up),y:mix(height,py,up),slot,hit:1-up});
+      p.targets.push([wx,wy,1.079]);
+    }
+    p.mouth=.478+.177*dance+.18*grin;
+    p.instrumentScale=beatIntro(b);
+  }
+  p.beat=clamp(.5+.5*bounce);
+  if(grin>.013)smile(p,ramp(.054,.714,grin),.951);
+  p.blush+=.338*energy+.199*pop;p.glint+=.177*energy;
+  p.mouth+=.119*energy;p.tongue=.43*delighted;
+  if(song!=='drumset')p.gazeX=mix(p.gazeX,side*.723,pop*.721);
+}
+
+function beckon(p,state) {
+  const local=state.introTime%10.8;
+  const t=state.inviting?local-3.777:state.pawTime;
+  const look=state.inviting?rise(local,1.917,2.369,3.241,3.71):0;
+  if(look>.001){
+    const bop=bell(local,2.599,.151)+bell(local,3.278,.145);
+    p.gazeY-=.212*look;p.open+=.114*look;p.glint+=.237*look;
+    p.tilt+=.147*look+.047*bop;
+    p.mouth=mix(p.mouth,.314+.424*bop,look);
+    p.wide-=look*(.269-.256*bop);p.smile-=.391*look;
+    squeeze(p,.084*bop-.047*look);
+    pair(p,.221,-.29+.066*bop,.979,look);
+  }
+  if(t<0||t>2.76)return;
+  const w=rise(t,.08,.51,1.956,2.461);
+  const eager=bell(t,.694,.152)+bell(t,1.306,.176);
+  p.gazeX=mix(p.gazeX,.94,w);p.gazeY=mix(p.gazeY,-.963,w);
+  p.turn+=.231*w;p.pitch+=.139*w;p.tilt-=.168*w;
+  p.open+=.107*w;p.glint+=.199*w;
+  hand(p,1,1.221+.117*eager,-.232-.145*eager,.794,w,.92,.043);
+  hand(p,0,.26,-.321,.944,w);
+  p.mouth+=.178*w+.092*eager;
+  p.bend+=.075*w;squeeze(p,.034*eager);
+}
+
+const scalarKeys=['stance','height','width','bodyY','turn','tilt','pitch','open','arch','wink','gazeX','gazeY','glint','blush','cheek','mouth','smile','pout','sad','tear','wide','tongue','air','spin','bend','beat'];
+export function blend(a,b,t){
+  if(t>=1)return b;
+  const out={...b};
+  for(const k of scalarKeys)out[k]=mix(a[k],b[k],t);
+  // Whole turns are visually identical. Never rewind through a completed spin.
+  out.spin=a.spin+((b.spin-a.spin+PI+4*TAU)%TAU-PI)*t;
+  for(const k of ['paws','elbows'])out[k]=a[k].map((v,i)=>mix(v,b[k][i],t));
+  for(const k of ['hands','feet'])out[k]=a[k].map((group,i)=>group.map((v,j)=>mix(v,b[k][i][j],t)));
+  return out;
+}
+
+export class Animator {
+  constructor() {
+    this.current=neutral();this.from=this.current;
+    this.previousId=-1;this.blink=-1;this.nextBlink=rand(1.75,3.8);
+    this.xLook=new Spring();this.yLook=new Spring();
+    this.fringe=[new Spring(),new Spring(),new Spring()];
+    this.bored=this.lonely=0;
+  }
+  jiggle(power=1) {
+    this.fringe.forEach((s,i)=>s.v+=power*(i-1.32)*3.76);
+  }
+  frame(state,dt) {
+    const {clock:t0,action:a,tiltX,tiltY,calm}=state;
+    const {name,time:t,side,id}=a;
+    const mood=state.feelings;
+    this.bored=damp(this.bored,mood?.bored||0,4.87,dt);
+    this.lonely=damp(this.lonely,mood?.lonely||0,4.87,dt);
+    const lively=name==='solo'||name==='fetch'||name==='invite';
+    const lonely=this.lonely,bored=lively?this.bored*.127:this.bored,reunion=mood?.reunion||0;
+    const gaze=state.focus;
+    const focusWeight=gaze?.weight||0;
+    const slow=(calm?.4:1)*(1-.26*bored-.31*lonely);
+    const sway=sin(t0*2.08+.54)*slow,breath=sin(t0*3.28-.9)*slow;
+    const p=neutral();
+    const glance=sin(t0*1.21)*.17+sin(t0*.63)*.28+sin(t0*.85)*.31*bored;
+    const lookX=this.xLook.step(mix(glance+.42*tiltX,gaze?.x||0,focusWeight),dt,17,.85);
+    const lookY=this.yLook.step(mix(.13*cos(t0*1.37)-tiltY*.36-.26*bored+.16*lonely,gaze?.y||0,focusWeight),dt,16,.91);
+    p.gazeX=lookX;p.gazeY=lookY;
+    p.glint=1+sin(t0*4.82)*.054+sin(t0*3.3)*.035;
+    p.turn=lookX*.235+tiltX*.1;
+    p.pitch=-lookY*.16+breath*.017;
+    p.tilt=sway*.043-.063*lookX-.15*tiltX;
+    p.bend=-.045*tiltX;
+    p.mouth=.475+.052*sin(t0*2.48+.38);
+    p.hat=state.hat;
+    squeeze(p,-.021*breath);
+    // Feelings change the resting pose, even between little gestures.
+    if(bored>.002) {
+      squeeze(p,.044*bored+.048*lonely);
+      p.tilt+=.115*bored*sin(t0*.63)+.079*lonely;
+      p.mouth=mix(p.mouth,.074+.05*breath,bored);
+      p.wide-=.21*bored+.38*lonely;
+      p.smile-=.37*bored+.56*lonely;
+      p.mouth+=.016*lonely;
+      p.pout=lonely*(1.17+.133*sin(t0*8.179));
+      p.sad=lonely;
+      p.tear=ramp(.21,.917,lonely)*(.924+.076*cos(t0*2.242));
+      p.mouth=mix(p.mouth,.027+.012*sin(t0*9.711),lonely);
+      p.wide+=.278*lonely;
+      p.pitch+=.147*lonely;
+      p.gazeY+=.281*lonely;
+      p.turn*=1-.397*lonely;
+      p.tilt+=.028*lonely*sin(t0*5.264);
+      p.arch=mix(p.arch,-1,lonely);
+      p.wide+=.208*lonely;
+      p.glint+=.36*lonely;
+      p.open+=.163*lonely;
+      p.blush-=.099*bored;
+      pair(p,.231,-.363,.986,lonely*.91);
+      for(let j=0;j<2;j++)p.feet[j][3]-=sides[j]*.268*lonely;
+    }
+    if(reunion>.01){
+      p.glint+=.36*reunion;p.blush+=.47*reunion;
+      p.tilt+=.076*reunion*sin(t0*9.38);
+      p.open+=.08*reunion;
+      p.mouth=mix(p.mouth,.835,reunion);
+    }
+    for(let i=0;i<2;i++){
+      p.hands[i][1]+=.024*cos(t0*3.28+.58+i*.36)*slow;
+      p.feet[i][3]+=.071*sin(t0*2.6+i*1.5)*slow;
+    }
+    if(t0>this.nextBlink) {
+      this.blink=t0;
+      this.nextBlink=t0+(Math.random()<.13?.324:rand(2,5.1));
+    }
+    const blink=rise(t0-this.blink,0,.067,.099,.206);
+    const base=structuredPose(p);
+    switch(name) {
+      case 'fetch': {
+        const {walk,stride,leaving,returning,stand:w,carry}=trip(t);
+        const scan=rise(t,.021,.206,.413,.59);
+        const recoil=bell(t,.244,.118),sit=bell(t,3.588,.134);
+        p.turn=side*(.333*scan+.534*leaving-.237*returning);
+        p.gazeX=side*(scan+.894*leaving-.616*returning);
+        p.gazeY=-.115*scan+.046*leaving+.092*returning;
+        p.tilt=side*(-.053*leaving+.063*returning+.134*scan);
+        p.bend+=side*(.093*leaving-.096*returning);
+        p.pitch+=.081*leaving-.047*returning;
+        p.mouth=.164+.412*walk+.367*carry;
+        p.blush+=.179*walk;
+        stand(p,w,stride,walk);
+        squeeze(p,.129*recoil+.102*sit+.028*walk*cos(2*stride));
+        for(let i=0;i<2;i++){
+          const pump=cos(stride)*sides[i]*side;
+          hand(p,i,.872+.117*pump,-.371+.165*pump,.493+.256*pump,leaving);
+        }
+        pair(p,.33,-.486+.034*sin(stride*2)*walk,.949,carry);
+        p.open+=.069*carry;
+        p.feet[side<0?1:0][3]+=.19*scan*side;
+        break;
+      }
+      case 'invite': {
+        const w=rise(t,.094,.544,7.77,8.52),glance=rise(t,.08,.381,1.143,1.61)+rise(t,3.644,4.1,4.56,5.04);
+        const ask=bell(t,.944,.276)+bell(t,2.734,.298)+bell(t,5.507,.321);
+        const talk=.492*bell(t,.472,.094)+.816*bell(t,.869,.187);
+        p.tilt+=side*(.139*w+.11*ask+.044*sin(t*4.3)*w);
+        p.turn+=side*.098*glance;p.pitch-=.16*glance+.05*w;
+        p.open+=.132*w;p.glint+=.304*w;p.blush+=.2*w;
+        p.gazeY=mix(p.gazeY,.886,glance);p.gazeX=mix(p.gazeX,.283*side,glance);
+        p.mouth=mix(p.mouth,.217+.649*talk+.027*sin(t*4.426),w);
+        p.wide-=.178*w+.319*talk;p.smile-=.612*talk;
+        squeeze(p,.048*w-.081*ask);
+        pair(p,.339,-.528+.065*ask,.927,1-ramp(7.829,8.482,t),0,.013);
+        p.feet.forEach((f,i)=>f[3]+=.141*sides[i]*w*sin(t*4.9));
+        break;
+      }
+      case 'solo':{
+        const o=soloPlay(a),i=side===1?1:0;
+        const ready=rise(t,0,.254,4.883,5.382);
+        const yoyo=sin(t*7.1);
+        p.gazeX=mix(p.gazeX,clamp(o.x*.871,-1,1),ready);
+        p.gazeY=mix(p.gazeY,clamp((o.y-1.11)*.994,-1,1),ready);
+        p.pitch-=.126*p.gazeY*ready;
+        p.tilt+=side*.078*ready*yoyo;
+        p.turn+=.133*p.gazeX*ready;p.blush+=.246*ready;
+        if(o.art==='ball'){
+          const k=o.kick;
+          p.tilt+=side*(.107*ready+.086*k);
+          p.feet[i][1]+=.182*k;p.feet[i][3]+=side*.341*k;
+          p.feet[i][0]+=side*.081*k;
+          p.feet[1-i][3]+=.156*yoyo;
+          hand(p,i,.644,-.223,.861,ready);
+          hand(p,1-i,.312,-.286,.87,ready);
+          p.mouth+=.289*ready*k;
+          squeeze(p,.046*k-.031*ready);
+        }else if(o.art==='bubble'){
+          const k=o.reach;
+          const paw=o.side>0?1:0;
+          p.turn+=.057*k*o.side;p.tilt-=.184*k*o.side;
+          p.mouth=mix(p.mouth,.459,o.blow);p.wide-=.594*o.blow;p.smile-=.931*o.blow;
+          squeeze(p,.042*o.blow-.052*k);
+          hand(p,paw,1.272,.675,.47,k,1);
+          smile(p,bell(t,2.458,.165)+bell(t,4.832,.197),.76);
+        }else{
+          const k=o.catch;
+          p.tilt+=side*(.126*ready-.272*k);
+          hand(p,i,1.003,-.054+.072*k,.806,ready,.98);
+          hand(p,1-i,.296,-.202,.92,ready,.13);
+          p.mouth+=.17*k;
+          squeeze(p,.064*k);
+        }
+        smile(p,rise(t,4.881,5.057,5.224,5.591),.842);
+        break;
+      }
+      case 'call': {
+        const ready=rise(t,.103,.779,3.421,4.878),riseUp=rise(t,.678,1.101,1.517,2.924);
+        const breath=bell(t,.741,.206),voice=a.soft?bell(t,1.486,.174):bell(t,1.39,.347)+.45*bell(t,1.982,.396);
+        const tremble=sin(t*27.299)*voice;
+        p.gazeX=mix(p.gazeX,side*.074,ready);p.gazeY=mix(p.gazeY,.631,ready);
+        p.tilt+=side*(.095*ready+.087*riseUp+.016*tremble);
+        p.turn*=1-.8*ready;
+        p.pitch-=.279*riseUp;
+        p.wide=mix(p.wide,.47,clamp(voice*1.63));
+        p.pout*=1-clamp(voice*1.44);
+        p.smile*=1-ready;
+        p.mouth+=.611*voice+.061*tremble;
+        p.glint+=.141*ready;p.open*=1-.993*bell(t,.734,.127);
+        squeeze(p,.061*breath-.079*riseUp+.043*bell(t,3.391,.441));
+        const reach=rise(t,.806,1.417,2.23,3.547);
+        pair(p,.443,-.211+.036*tremble,1.091,reach,.918);
+        hand(p,side>0?1:0,.571,-.103,1.04,rise(t,3.208,3.62,3.861,4.304));
+        p.open*=1-rise(t,3.48,3.673,3.949,4.207);
+        break;
+      }
+      case 'watch':{
+        const play=state.play;if(!play)break;
+        const {stance,runner,speed,stride,extend,aim,lift,joy,joyTime,applause,bonk,wiggle}=play;
+        const side=play.side,i=side===1?1:0;
+        const hop=clamp(state.air*2);
+        const lean=clamp(runner*.204,-1,1);
+        const pulse=sin(joyTime*14.77);
+        stand(p,stance,stride,speed);
+        p.turn+=.251*lean;
+        p.bend+=.092*lean;
+        p.tilt-=.111*lean;
+        p.pitch+=.045*speed;
+        p.mouth+=.102*speed;
+        for(let j=0;j<2;j++){
+          const pump=cos(stride)*speed*sides[j];
+          hand(p,j,.903+.118*pump,-.353+.139*pump,.612+.162*pump,stance,.28);
+          p.feet[j][1]+=hop*(.078+.079*sides[j]*sin(t*12));
+          p.feet[j][3]+=hop*.262*sides[j];
+        }
+        pair(p,1.079,.229,.59,hop*.83,1);
+        if(applause>.012){
+          const cheer=clamp(applause*1.63);
+          squeeze(p,.087*cheer*pulse);
+          p.tilt+=.122*cheer*sin(joyTime*9.67);
+          if(play.table)p.air+=.245*arc(joyTime,.102,.41);
+          pair(p,1.105,.438+.104*pulse,.576,cheer,.98);
+        }
+        if(extend>0){
+          let up=clamp(lift-.069*stance,-.58,.686);
+          if(aim<.724&&up>.04)up=mix(up,-.24,ramp(.723,.36,aim));
+          const out=max(aim,.185);
+          const behind=1-ramp(.46,1.266,out);
+          hand(p,i,out,up,.46+.621*behind,extend,1,.028);
+          hand(p,1-i,.41,-.242,.936,extend*.526);
+          p.tilt-=side*.112*extend;
+          p.bend+=side*.091*extend;
+          p.turn*=1-.535*extend;
+        }
+        if(state.ball?.held){
+          const side=state.ball.side;
+          const catchWeight=ramp(0,.154,play.time-state.ball.catchTime);
+          p.hands[i]=p.hands[i].map((v,k)=>mix(v,[side*.826,-.17,.865][k],catchWeight));
+          hand(p,1-i,.188,-.178,1.041,catchWeight);
+          p.turn+=side*.149*catchWeight;
+          p.paws[i]*=1-catchWeight;
+        }
+        if(joy>0) {
+          p.glint+=.236*joy;p.blush+=.453*joy;
+          smile(p,rise(joyTime,.027,.154,.401,.573),.918);
+          p.mouth+=.129*joy;
+        }
+        if(wiggle>0){p.tilt+=sin(t*9.251)*wiggle*.161;surprise(p,wiggle*.81)}
+        if(play.mode==='echo'&&bonk>0){
+          const dir=play.strike-1,reach=sin(PI*(1-bonk)**.561);
+          p.striking=reach;
+          p.tilt-=dir*reach*.17;p.bend+=.166*dir*reach;
+          p.pitch+=.106*reach;
+          squeeze(p,.079*reach);
+          hand(p,i,dir===0?.178:1.04,-.706+.056*bonk,dir===0?1.005:.75,reach);
+          if(!dir)hand(p,1-i,.188,-.647,1.02,reach);
+          p.mouth+=.269*reach;
+        }
+        if(play.mode==='cups'&&play.phase==='shuffle'){
+          p.turn+=.19*lookX;p.tilt-=.083*lookX;
+          pair(p,.24,-.253,.951,.782);
+          surprise(p,.68);
+        }
+        if(play.mode==='pairs'){
+          const hint=play.extra.hint,w=hint?.glow||0;
+          if(w>.01){
+            const dir=hint.i%4<2?-1:1;
+            p.tilt-=w*dir*.214;
+            p.pitch+=.14*w;
+            hand(p,dir>0?1:0,1.08,-.52+.099*sin(t*9),.814,w,.817);
+          }
+        }
+        if(play.mode==='snacks'){
+          const t=play.phaseTime;
+          if(play.phase==='show'){
+            const ask=rise(t,0,.276,play.extra.showTime-.26,play.extra.showTime);
+            p.tilt+=.111*ask;p.glint+=.183*ask;
+            pair(p,.21,-.196+.043*sin(t*9),.996,ask,.84);
+          }
+          if(play.phase==='eat'){
+            const chew=abs(sin(t*11.41)),w=rise(t,0,.21,.76,1.007);
+            const nibble=rise(t,.275,.384,.732,.92);
+            pair(p,.282,-.189,.967,w);
+            p.mouth=mix(p.mouth,.22+.848*chew,w);
+            squeeze(p,.092*chew*nibble);
+            p.open*=1-nibble;p.pitch+=.118*nibble;p.blush+=nibble*.182;
+          }else if(play.extra.dragged){
+            pair(p,.351,-.127,.954,.739,.55);p.mouth=.91;
+          }
+        }
+        if(play.mode==='bounce'&&play.phase==='up'){
+          const w=clamp(state.air*.89);
+          const wind=clamp(state.vy*.127,-1,1);
+          p.tilt+=wind*w*.143;
+          p.pitch-=wind*w*.062;
+          p.mouth+=.27*w;
+          squeeze(p,-.054*w*wind);
+          for(let j=0;j<2;j++)p.feet[j][3]+=w*sides[j]*.35*sin(t*8.46);
+        }
+        break;
+      }
+      case 'hi':
+      case 'wave': {
+        const w=rise(t,.086,.416,1.61,1.94);
+        const j=side<0?0:1,ph=sin((t-.358)*TAU*2.446);
+        p.tilt+=side*(.164*w-.086*bell(t,.136,.112));p.turn-=side*.126*w;
+        p.bend-=side*.055*w;
+        hand(p,j,1.2+.148*ph,.408-.076*ph,.388,w,1,-.01);
+        hand(p,1-j,.252,-.316,.926,w);
+        squeeze(p,.09*bell(t,.151,.117)-.032*w+.025*ph*w);
+        p.mouth+=.301*w;p.blush+=.23*w;
+        p.feet[j][1]+=.087*w*(.59+.4*ph);
+        break;
+      }
+      case 'wink':
+        p.wink=rise(t,.21,.286,.68,.754);p.tilt+=.16*bell(t,.528,.34);
+        p.tongue=.58*bell(t,.55,.213);p.mouth+=.12*p.wink;
+        break;
+      case 'look':
+        p.tilt+=side*.222*rise(t,0,.491,1.74,2.26);
+        surprise(p,.83*rise(t,.1,.51,1.13,1.58));p.turn+=side*.139*sin(t*PI);
+        hand(p,side>0?1:0,.454,-.2,.852,rise(t,.38,.82,1.9,2.31));
+        break;
+      case 'sway':{
+        const q=sin(t*5.2)*rise(t,.05,.38,2.159,2.63);
+        p.tilt+=.142*q;
+        p.feet[0][1]+=.13*max(0,q);p.feet[1][1]+=.13*max(0,-q);
+        smile(p,rise(t,.4,.7,1.95,2.33),.17);p.bend+=.058*q;
+        break;
+      }
+      case 'boop':
+      case 'pat':{
+        const w=bell(t,.121,.121),b=bell(t,.416,.25);
+        squeeze(p,.118*w-.041*b);
+        p.tilt+=side*(.089*w-.143*b);
+        p.blush+=.4*b;
+        if(name==='pat'||a.pad) {
+          hand(p,side<0?0:1,1.107,.197,.62,rise(t,0,.181,.39,.79),1);
+          smile(p,rise(t,.11,.17,.354,.424),.82);
+        }else {
+          surprise(p,w);smile(p,ramp(.136,.72,b),.76);
+          pair(p,.418,-.288,.88,b);
+        }
+        break;
+      }
+      case 'tickling':{
+        const d=state.touch,elapsed=t0-(d?.lastLaugh??t0);
+        const laugh=1-ramp(.228,.569,elapsed),rhythm=d?.rhythm||0;
+        const excited=clamp((d?.speed||0)/4.21);
+        const wiggle=.114+.886*max(laugh,excited);
+        const kick=sin(rhythm*.821+.44),jig=sin(rhythm*1.35);
+        const side=d?.side||1;
+        p.tilt+=.131*side*wiggle+.062*wiggle*kick-.077*lookX;
+        p.turn+=.102*side*wiggle;p.pitch-=.096*wiggle;
+        p.bend+=.036*kick*wiggle;
+        squeeze(p,.027+wiggle*(.042+.043*jig));
+        smile(p,.017+.983*ramp(.092,.42,wiggle),.289+wiggle*(.49+.192*jig));
+        pair(p,.292+.032*kick,-.261+.05*jig*wiggle,.973);
+        for(let i=0;i<2;i++){
+          const own=side===sides[i],lift=.5+.5*kick*(own?1:-1);
+          p.feet[i][1]+=wiggle*(own?.097+.105*lift:.092*lift);
+          p.feet[i][0]+=sides[i]*wiggle*.06*lift;
+          p.feet[i][3]+=sides[i]*wiggle*(.187*kick+.113);
+        }
+        p.tongue=.46*wiggle;p.blush+=.47*wiggle;
+        break;
+      }
+      case 'tickle':case 'cuddle':case 'press':{
+        const w=name==='tickle'?rise(t,0,.162,1.19,1.531):1;
+        const rub=name==='cuddle'?clamp((state.touch?.speed||0)/4.7):1;
+        const s=name==='press'?.4:name==='cuddle'?.21+.79*rub:1;
+        const tender=state.touch?.head&&name==='cuddle'?1:0;
+        const playful=state.touch?.pad?1:0;
+        const cycle=state.touch?.rhythm??t*22;
+        const jig=sin(cycle)*s*(1-.66*tender);
+        squeeze(p,.074+.028*jig);
+        p.turn+=.09*lookX;
+        p.tilt+=-.123*lookX+s*.075*sin(cycle*.5);
+        smile(p,w,.19+s*(.48+.241*sin(cycle)));
+        pair(p,.437+.045*sin(cycle*.7),-.246+.033*jig,.877,w);
+        if(name==='cuddle')p.arch=2*ramp(.125,.63,rub)-1;
+        p.feet[0][1]+=.072*(1+jig)*s;
+        p.feet[1][1]+=.072*(1-jig)*s;
+        p.blush+=s*.51;
+        if(tender){
+          p.turn+=.122*lookX;p.tilt-=.14*lookX;p.pitch-=.107;
+          p.mouth=.171+.081*breath;p.arch=-1;
+          pair(p,.194,-.261,.95,.8);
+        }
+        if(playful){
+          const index=state.touch.side>0?1:0;
+          p.feet[index][1]+=.124*(.61+.39*sin(t0*15.1));
+          p.feet[index][3]+=.205*cos(t0*11.83);
+        }
+        break;
+      }
+      case 'proud': {
+        smile(p,rise(t,.11,.29,.88,1.13),.71);
+        p.tilt+=.174*bell(t,.73,.45);
+        p.turn+=sin(t*5.46)*.26;p.tongue=.31*bell(t,1.03,.22);
+        break;
+      }
+      case 'peekaboo':{
+        const cover=rise(t,.132,.57,1.971,2.17);
+        const peek=rise(t,.897,1.068,1.425,1.613);
+        const reveal=rise(t,1.992,2.245,2.45,2.87);
+        p.tilt+=-.11*cover+.261*peek+.096*reveal;p.turn*=.24;
+        squeeze(p,.091*cover+.124*bell(t,1.92,.17)-.044*reveal+.083*bell(t,2.531,.081));
+        p.air+=.273*arc(t,2.04,.47);
+        p.open=1-cover*(1-peek);
+        p.wink=0;
+        p.mouth=.12+peek*.27+reveal*.788;
+        p.blush+=reveal*.55;
+        pair(p,.373,.171,p.hat==="glasses"?1.318:1.101,cover,0,.01);
+        hand(p,0,.654,-.148,.901,peek);
+        pair(p,1.161,.33,.567,reveal,1);
+        break;
+      }
+      case 'sniffle':{
+        // Two minute almost-sneezes, a held breath, then a soft recoil.
+        const nose=bell(t,.269,.093)+.74*bell(t,.517,.076);
+        const inhale=rise(t,.381,.746,.821,.986),pop=bell(t,.973,.077);
+        const settle=bell(t,1.224,.134);
+        p.tilt+=side*(.051*nose+.129*inhale-.151*pop+.085*settle);
+        p.pitch+=-.198*inhale+.277*pop-.101*settle;
+        squeeze(p,.038*nose-.088*inhale+.18*pop-.035*settle);
+        p.gazeY-=.51*nose;
+        p.open*=1-ramp(.126,1.03,nose);
+        surprise(p,.93*rise(t,.173,.474,.882,1.027));
+        smile(p,rise(t,.797,.918,1.144,1.269),.761);
+        p.air+=.099*arc(t,1.007,.281);
+        pair(p,.248,-.205,.976,rise(t,.024,.319,.839,1.018));
+        pair(p,1.026,-.058,.624,rise(t,.841,1.027,1.114,1.479),.78);
+        p.blush+=.317*settle;
+        break;
+      }
+      case 'bashful':{
+        const hide=rise(t,.074,.56,1.529,2.104),rock=sin((t-.124)*5.834);
+        p.tilt+=side*(.131*hide+.067*rock*hide);
+        p.pitch+=.087*hide;p.turn+=.137*side*hide;
+        squeeze(p,.08*hide+.026*hide*rock);
+        p.gazeX-=side*hide*.81;p.gazeY-=.19*hide;
+        p.blush+=.73*hide;
+        smile(p,rise(t,.427,.58,1.209,1.416),.27);
+        p.open+=.09*bell(t,1.64,.26);
+        p.mouth-=.147*hide;p.wide-=.18*hide;
+        pair(p,.406,-.194+.019*rock,1.017,hide);
+        p.feet[side<0?1:0][3]+=.22*hide*rock;
+        break;
+      }
+      case 'kiss':{
+        const inhale=rise(t,.049,.427,.637,.806),send=rise(t,.591,.847,.995,1.547);
+        squeeze(p,.108*inhale-.065*send+.042*bell(t,1.104,.097));
+        p.tilt+=side*(.116*inhale-.129*send);
+        p.pitch-=.153*send;p.blush+=.45*send;
+        surprise(p,inhale);
+        smile(p,rise(t,.323,.445,.936,1.226),.785);
+        p.mouth=mix(p.mouth,.25,inhale);
+        p.wide=mix(p.wide,.463,inhale);
+        pair(p,.177,-.138,1.025,inhale);
+        pair(p,.936,.072,.77,send,1);
+        break;
+      }
+      case 'hiccup':{
+        const inbreath=bell(t,.256,.139),hic=bell(t,.448,.081),hop=arc(t,.346,.349);
+        squeeze(p,.089*inbreath-.113*hic+.097*bell(t,.735,.077));
+        p.air+=.156*hop;
+        surprise(p,rise(t,.209,.414,.633,.801));
+        p.tilt+=side*(.115*inbreath-.132*hop+.148*bell(t,1.039,.166));
+        p.pitch-=.137*hic;
+        pair(p,.751,-.086,.81,hop);
+        hand(p,side>0?1:0,.173,-.108,1.035,rise(t,.648,.862,1.078,1.328));
+        smile(p,rise(t,.848,.919,1.075,1.273),.376);
+        p.blush+=.445*bell(t,.958,.252);
+        break;
+      }
+      case 'lick':{
+        const lick=rise(t,.076,.288,.493,.639)+.77*rise(t,.681,.795,.931,1.084);
+        const w=rise(t,.029,.25,1.113,1.479);
+        p.tongue=lick;p.glint+=.172*w;
+        p.mouth=mix(p.mouth,.271+.247*lick,w);
+        p.wide-=.12*w;p.blush+=.245*w;
+        p.tilt+=side*(.21*lick-.061*w);p.pitch-=.078*lick;
+        smile(p,rise(t,.481,.675,1.045,1.221),.46);
+        hand(p,side<0?0:1,.476,-.276,.924,w);
+        squeeze(p,.041*lick);
+        break;
+      }
+      case 'snuggle':case 'wait':{
+        const wait=name==='wait',len=lengths[name];
+        const w=rise(t,.054,.777,len-.856,len-.14),nuzzle=sin(t*6.367)*w;
+        p.tilt+=side*w*((wait?.232:.28)+.033*nuzzle);p.turn+=side*.091*w;
+        squeeze(p,.081*w+.016*nuzzle);
+        pair(p,.25,-.268,.969,w);
+        hand(p,side>0?1:0,.464,-.087+.021*nuzzle,.921,w);
+        if(wait) {
+          p.gazeY+=.86*rise(t,.783,1.255,2.367,3.271);p.gazeX*=1-w;
+          p.glint+=.093*w;p.open*=1-rise(t,2.606,2.834,3.309,3.608);
+        }else{
+          p.arch=-1;smile(p,rise(t,.216,.447,1.968,2.457),.108+.046*nuzzle);
+          p.pitch-=.05*w;
+        }
+        p.feet[side>0?0:1][3]+=.148*nuzzle;
+        break;
+      }
+      case 'toes':case 'fidget':{
+        const slow=name==='fidget',w=rise(t,.045,.413,lengths[name]-.568,lengths[name]-.13);
+        const rhythm=sin(t*(slow?5.39:10.472))*side;
+        for(let i=0;i<2;i++){
+          const r=rhythm*sides[i];
+          p.feet[i][1]+=w*max(0,r)*(slow?.083:.176);
+          p.feet[i][3]+=w*(r*.225+sides[i]*.139);
+          p.feet[i][4]-=w*max(0,r)*.152;
+        }
+        p.gazeX=mix(p.gazeX,rhythm*.677,w);
+        p.gazeY=mix(p.gazeY,-.922,w);p.pitch+=.125*w;
+        p.tilt+=w*rhythm*.113;
+        pair(p,.316,-.301,.921,w);
+        if(!slow)smile(p,rise(t,.542,.731,1.282,1.488),.819);
+        break;
+      }
+      case 'search':{
+        const left=rise(t,.139,.719,1.639,2.263),right=rise(t,1.881,2.499,3.699,4.312);
+        const q=side*(left-right);
+        p.gazeX=mix(p.gazeX,q,.906);
+        p.gazeY+=.36*right;p.turn+=q*.412;p.tilt-=q*.174;
+        p.pitch-=.069*right;
+        p.open*=1-rise(t,1.707,1.79,1.871,1.996);
+        p.glint+=.109*right;
+        hand(p,side<0?1:0,.394,-.242,.922,left);
+        hand(p,side<0?0:1,.394,-.224,.933,right);
+        break;
+      }
+      case 'reach':{
+        const w=rise(t,.199,.991,2.311,3.486);
+        p.tilt+=side*(.188*w+.039*sin(t*4.235)*w);
+        p.pitch-=.115*w;p.glint+=.16*w;
+        p.gazeX*=1-w;p.gazeY+=.549*w;
+        p.open+=.081*w;
+        p.wide=mix(p.wide,.517,w);
+        hand(p,side>0?1:0,.749,-.139+.037*cos(t*5.264),1.132,w,1);
+        hand(p,side>0?0:1,.22,-.354,.955,w);
+        squeeze(p,-.075*w+.039*bell(t,3.082,.355));
+        break;
+      }
+      case 'sneeze':{
+        const wind=rise(t,.234,.726,1.164,1.327);
+        const tickle=bell(t,.342,.223)+bell(t,.899,.177);
+        const burst=bell(t,1.445,.1),recover=bell(t,1.709,.145);
+        p.pitch+=-.27*wind+.372*burst-.1*recover;
+        p.tilt+=.14*wind+.027*tickle*sin(t*39)-.11*burst;
+        squeeze(p,-.132*wind+.253*burst-.082*recover);
+        p.air+=.13*arc(t,1.44,.35);
+        pair(p,.389,-.27,.85,wind);
+        pair(p,1.176,-.068,.469,rise(t,1.289,1.415,1.608,1.907));
+        surprise(p,max(wind,burst));
+        p.open*=1-max(.54*tickle,rise(t,1.139,1.264,1.671,1.922));
+        p.mouth+=.35*burst;
+        smile(p,bell(t,2.168,.18),.35);
+        break;
+      }
+      case 'stretch': {
+        const w=rise(t,.331,1.137,2.164,2.931);
+        const sidebend=sin((t-.79)*PI*1.23);
+        p.tilt+=sidebend*.211*w;
+        stand(p,w);squeeze(p,.133*bell(t,.24,.14)-.137*w+.075*bell(t,2.97,.115));
+        p.pitch-=.089*w;
+        // Sweep the paws out before reaching up, clear of the cheeks and bow.
+        const reach=rise(t,.208,.74,2.42,3.027);
+        pair(p,1.353,.594*w-.259*(1-w),.414,reach,1,.028);
+        p.turn*=1-.76*reach;
+        p.tilt*=1-.183*w;
+        p.arch=-1;p.open*=1-rise(t,.079,.35,2.35,2.8);
+        p.smile-=.79*w;p.wide-=.331*w;p.mouth+=.321*w;
+        break;
+      }
+      case 'beg':{
+        const w=rise(t,.052,.404,2.13,2.502),hop=abs(sin((t-.224)*6.8));
+        p.tilt+=.122*sin(t*5.24)*w;
+        p.pitch-=.11*w;p.open+=.157*w;p.glint+=.33*w;
+        stand(p,.771*w);squeeze(p,(.047-.117*hop)*w);
+        p.mouth+=w*(.193*hop-.159);
+        p.wide-=.179*w;
+        pair(p,.224,-.22+.106*hop,.977,w,.95,.014);
+        p.feet.forEach((f,i)=>f[3]+=.171*sides[i]*w*hop);
+        break;
+      }
+      case 'cheer':case 'spin':case 'jump':
+        victory(p,t,name==='spin',name==='jump');
+        break;
+      case 'dance':
+        jamPose(p,state,t);
+        break;
+      case 'approach':case 'skip':{
+        const w=ramp(0,.242,t);
+        stand(p,w,state.stride,state.speed);
+        p.turn+=state.facing*.28*state.speed;
+        p.pitch+=state.speed*.09;
+        for(let i=0;i<2;i++){
+          const pump=cos(state.stride)*sides[i]*state.speed;
+          hand(p,i,.849+.089*pump,-.45+.112*pump,.527+.274*pump,w);
+        }
+        if(name==='approach'){
+          const ready=ramp(.36,.79,a.progress);
+          pair(p,.274,-.182,.941,ready,.88);
+          p.mouth+=.212*ready;
+          squeeze(p,.074*ready);
+          p.turn*=1-.8*ready;
+        }
+        break;
+      }
+      case 'eat':{
+        const lift=rise(t,.152,.492,.9,1.343);
+        stand(p,1-ramp(.104,.389,t));
+        const munch=rise(t,.409,.532,1.074,1.25);
+        const chew=sin((t-.462)*TAU*3.42)*munch;
+        squeeze(p,.133*bell(t,.092,.116)+.04*chew);
+        pair(p,.263-.071*lift,-.199+.121*lift-.024*chew,.967+.068*lift,1-ramp(1.001,1.496,t));
+        p.mouth=clamp(.507+.246*lift-.443*chew);
+        p.pitch+=.142*(1-lift)-.127*lift+.06*chew;
+        p.wide+=.085*munch;
+        p.open=1-rise(t,.34,.503,1.131,1.357);
+        p.tilt+=.068*chew+.118*bell(t,1.442,.184);
+        p.blush+=.428*munch;
+        p.tongue=.647*bell(t,1.387,.121);
+        p.glint+=.17*bell(t,1.52,.265);
+        break;
+      }
+      case 'lift':case 'fall':{
+        const v=clamp(state.vx/5,-1,1);
+        p.tilt+=v*.29+sin(t0*4.72)*.092;p.turn*=.5;
+        p.bodyY+=.103;p.height+=.06;p.width-=.048;
+        for(let i=0;i<2;i++){
+          const kick=sin(t0*11.37)*sides[i];
+          p.feet[i]=[sides[i]*(.603+.077*kick)-.178*v,.199+kick*.097,.38+.126*kick,-sides[i]*.152,-.321*kick];
+          hand(p,i,1.111,.012+.192*kick,.408,1,1);
+        }
+        surprise(p,name==='fall'?.938:bell(t,.242,.158));
+        p.mouth+=.146;
+        break;
+      }
+      case 'land': {
+        squeeze(p,(.14+.09*(a.power||0))*bell(t,.069,.086)-.049*bell(t,.236,.093));
+        p.air+=.092*arc(t,.144,.319);
+        smile(p,rise(t,0,.046,.446,.72),.744);
+        pair(p,.752,-.327,.687,1-ramp(.095,.46,t));
+        break;
+      }
+      case 'nap':case 'wake':{
+        const sleeping=name==='nap';
+        const rest=sleeping?ramp(.069,1.39,t):1-ramp(.1,1.194,t);
+        const dream=sin(t0*2.62);
+        const yawn=sleeping?bell(t,.445,.255):bell(t,.57,.272);
+        squeeze(p,.156*rest+.029*dream*rest-.119*yawn);
+        p.turn=mix(p.turn,-.12,rest);
+        p.tilt=mix(p.tilt,.146+.023*dream,rest);
+        p.pitch=mix(p.pitch,-.034,rest)-.086*yawn;
+        p.arch=-1;
+        p.open=sleeping?1-ramp(.104,.556,t):ramp(.496,1.145,t);
+        p.mouth=mix(.07+.076*dream,.921,yawn);
+        p.wide-=.327*yawn;p.smile-=.842*yawn;
+        pair(p,.254,-.439,.81,rest);
+        if(!sleeping)pair(p,1.088,.496,.358,yawn,1);
+        break;
+      }
+    }
+    if(name==='idle'||name==='hi')beckon(p,state);
+    const speech=state.sound?.mouth?.();
+    if(Number.isFinite(speech?.level)&&name!=='tickling'&&name!=='tickle'&&name!=='cuddle'&&name!=='press'){
+      p.mouth=mix(p.mouth,.102+.759*speech.level,.878);
+      p.wide=mix(p.wide,speech.wide,.651);
+      p.smile=mix(p.smile,.951*speech.wide,.524);
+      p.bodyY+=.028*speech.level;
+    }
+    p.open*=1-blink;
+    // Sample a bit of the outgoing pose to keep interrupts continuous.
+    const transition=name==='land'?.042:name==='eat'?.09:name==='fall'?.076:name==='cuddle'||name==='tickling'?.086:name==='nap'?.34:.156;
+    if(this.previousId!==id){this.previousId=id;this.from=this.current}
+    const duration=lengths[name]??Infinity;
+    let q=Number.isFinite(duration)?blend(base,p,1-ramp(duration-.19,duration,t)):p;
+    q=blend(this.from,q,ramp(0,transition,t));
+    const air=q.air;
+    if(calm) {
+      q=blend(base,q,.79);q.spin=0;q.air=air*.31;q.tilt*=.53;q.turn*=.68;q.bend*=.5;
+      q.open=p.open;q.wink=p.wink;q.arch=p.arch;q.hands=p.hands;
+    }
+    if(state.impact) {
+      const elapsed=t0-state.impact.time;
+      if(elapsed<.52){
+        const k=state.impact.power*(calm?.4:1);
+        squeeze(q,(.121*bell(elapsed,.078,.068)-.037*bell(elapsed,.226,.103))*k);
+        q.air+=.042*arc(elapsed,.133,.252)*k;
+      }
+    }
+    const follow=(q.tilt-this.current.tilt)*-3.68+(q.height-this.current.height)*.67;
+    for(let i=0;i<3;i++){
+      const target=follow+(i-1)*((q.height-1)*.43-.167*lonely)+.03*sin(t0*3.245+i*.518)*slow-tiltX*.087;
+      q.plumes[i]=clamp(this.fringe[i].step(target,dt,15+i*2,.375)-(i-1)*.201*lonely,-.478,.478);
+    }
+    const localAir=q.air;q.air+=state.air;
+    q.drips=lonely>.4&&q.hat!=='glasses'?sides.map((s,i)=>{
+      const elapsed=(t0+i*5.829+1.423)%(i?15.663:16.732);
+      if(elapsed>2.448)return 0;
+      return .026*ramp(0,.66,elapsed)+.974*ramp(.57,2.447,elapsed);
+    }):null;
+    q.night=state.night;
+    q.tint=state.tint;
+    this.current={...q,air:localAir};return q;
+  }
+}
+
+function structuredPose(p){
+  return {...p,hands:p.hands.map(v=>v.slice()),feet:p.feet.map(v=>v.slice()),paws:p.paws.slice(),elbows:p.elbows.slice()};
+}

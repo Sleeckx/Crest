@@ -1,0 +1,152 @@
+import {PI,abs,sin,cos,hypot,clamp,damp} from './math.js';
+
+export function screenGravity(x,y,z,angle=0) {
+  const rad=angle*PI/180;
+  return [x*cos(rad)+y*sin(rad),y*cos(rad)-x*sin(rad),z];
+}
+export function anglesToGravity(beta,gamma,angle=0) {
+  const b=beta*PI/180,g=gamma*PI/180;
+  return screenGravity(-sin(g)*cos(b),sin(b),cos(g)*cos(b),angle);
+}
+
+// Work in gravity vectors instead of raw angles: no jump at the ±180° seam.
+export class MotionFilter {
+  constructor(onShake=()=>{}){
+    this.onShake=onShake;this.neutral=null;this.last=null;
+    this.x=this.y=this.tx=this.ty=this.twist=0;
+    this.lastShake=-5000;this.peak=-5000;this.lastSample=-5000;
+  }
+  calibrate(){
+    this.neutral=this.last?.slice()||null;
+    this.tx=this.ty=this.x=this.y=this.twist=0;
+    this.armed=true;this.peak=-5000;
+  }
+  clear(){
+    this.last=this.neutral=null;this.calibrate();this.lastSample=-5000;
+  }
+  reading(time,g,force,spin){
+    if(g&&g.every(v=>Number.isFinite(v))&&hypot(...g)>.47){
+      const size=hypot(...g);
+      this.last=g.map(v=>v/size);this.lastSample=time;
+      if(!this.neutral)this.calibrate();
+      const [x,y,z]=this.last,[u,v,w]=this.neutral;
+      const horiz=(u-x)*2.34,vert=(y*w-z*v)*1.99;
+      this.tx=clamp(horiz,-1,1);
+      this.ty=clamp(vert,-1,1);
+    }
+    if(Number.isFinite(spin))this.twist=clamp(spin*.0024,-.46,.46);
+    if(force<3.12)this.armed=true;
+    if(this.armed&&force>6.35&&time-this.lastShake>1800){
+      this.armed=false;
+      const gap=time-this.peak;
+      if(gap>74&&gap<532){
+        this.onShake();this.peak=-5000;this.lastShake=time;
+      }else if(gap>=532)this.peak=time;
+    }
+  }
+  frame(dt,time) {
+    const alive=time-this.lastSample<5000;
+    this.x=damp(this.x,alive?clamp(this.tx+this.twist,-1,1):0,8.6,dt);
+    this.y=damp(this.y,alive?this.ty:0,7.8,dt);
+    this.twist=damp(this.twist,0,9,dt);
+    return [this.x,this.y];
+  }
+}
+
+export class Senses {
+  constructor({settings,onShake,onStatus,onLight}){
+    this.settings=settings;
+    this.motion=new MotionFilter(onShake);
+    this.onStatus=onStatus;this.light=onLight;
+    this.native=window.CrestDevice;
+    this.nativeInfo={};
+    try{this.nativeInfo=JSON.parse(this.native?.capabilities()||'{}')}catch{}
+    this.listener=null;this.status='off';this.lastBuzz=-400;this.session=0;
+    this.hasMotion=this.native?!!this.nativeInfo.motion:!!(window.DeviceOrientationEvent||window.DeviceMotionEvent);
+    this.hasHaptics=this.native?!!this.nativeInfo.haptics:!!navigator.vibrate;
+    this.needsAsk=!!(!this.native&&(typeof window.DeviceMotionEvent?.requestPermission==='function'||typeof window.DeviceOrientationEvent?.requestPermission==='function'));
+    window.CrestReadings=(x,y,z,accel,rotation,light)=>{
+      if(document.hidden)return;
+      if(this.settings.motion&&this.nativeInfo.motion)this.accept([x,y,z],accel,rotation);
+      if(this.settings.light&&light>=0)this.light(light);
+    };
+    this.onRotate=()=>this.motion.clear();
+    screen.orientation?.addEventListener?.('change',this.onRotate);
+    window.addEventListener('orientationchange',this.onRotate);
+  }
+  setStatus(status){
+    if(status!==this.status){this.status=status;this.onStatus?.(status)}
+  }
+  accept(g,force,spin) {
+    this.motion.reading(performance.now(),g,force,spin);
+    if(this.motion.last)this.setStatus('active');
+  }
+  async start(ask=false){
+    this.stop();
+    const enabled=this.settings.motion,session=this.session;
+    this.native?.sensors(!!(enabled&&this.hasMotion),!!this.settings.light);
+    if(!enabled)return;
+    if(!this.hasMotion){this.setStatus('unavailable');return}
+    if(this.native){this.setStatus('starting');return}
+    if(this.needsAsk) {
+      if(!ask){
+        // Check a previous grant without opening a permission prompt at launch.
+        const permissions=await Promise.all(['accelerometer','gyroscope'].map(async name=>{
+          try{return (await navigator.permissions.query({name})).state}catch{return 'prompt'}
+        }));
+        if(session!==this.session)return;
+        if(!permissions.every(p=>p==='granted')){
+          this.setStatus(permissions.includes('denied')?'denied':'ask');return;
+        }
+      }else {
+        this.setStatus('requesting');
+        const kind=window.DeviceMotionEvent?.requestPermission?window.DeviceMotionEvent:window.DeviceOrientationEvent;
+        let response;
+        try{response=await kind.requestPermission()}catch{}
+        if(session!==this.session)return;
+        if(response!=='granted'){this.setStatus('denied');return}
+      }
+      if(!this.settings.motion||document.hidden)return;
+    }
+    this.setStatus('starting');
+    let lastOrientation=-1e5;
+    const screenAngle=()=>screen.orientation?.angle??window.orientation??0;
+    const tilt=e=>{
+      if(!Number.isFinite(e.beta)||!Number.isFinite(e.gamma))return;
+      lastOrientation=performance.now();
+      this.accept(anglesToGravity(e.beta,e.gamma,screenAngle()));
+    };
+    const shake=e=>{
+      const a=e.acceleration,g=e.accelerationIncludingGravity;
+      const acc=[a?.x,a?.y,a?.z];
+      const grav=[g?.x,g?.y,g?.z];
+      const hasGravity=grav.every(Number.isFinite);
+      const force=acc.every(Number.isFinite)?hypot(...acc):hasGravity?abs(hypot(...grav)-9.81):0;
+      const measured=hasGravity&&performance.now()-lastOrientation>740?screenGravity(...grav,screenAngle()):null;
+      this.accept(measured,force,e.rotationRate?.gamma||0);
+    };
+    window.addEventListener('deviceorientation',tilt,{passive:true});
+    window.addEventListener('devicemotion',shake,{passive:true});
+    const timer=setTimeout(()=>{if(!this.motion.last)this.setStatus('unavailable')},2600);
+    this.listener=()=>{
+      window.removeEventListener('deviceorientation',tilt);
+      window.removeEventListener('devicemotion',shake);
+      clearTimeout(timer);
+    };
+  }
+  stop(){
+    ++this.session;
+    this.listener?.();this.listener=null;
+    this.motion.clear();this.native?.sensors(false,false);
+    this.setStatus('off');
+  }
+  buzz(strength=1) {
+    const now=performance.now();
+    if(!this.settings.haptics||!this.hasHaptics||now-this.lastBuzz<100||document.hidden)return;
+    this.lastBuzz=now;
+    try{
+      if(this.native)this.native.tap(strength);
+      else navigator.vibrate(strength>1?18:strength===1?10:6);
+    }catch{}
+  }
+}

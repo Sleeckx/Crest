@@ -1,0 +1,27 @@
+{
+  "name": "crest-pocket-pet",
+  "private": true,
+  "version": "1.5.0",
+  "type": "module",
+  "description": "Crest, a little teal companion for touchscreens, Android and the web",
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "pages": "npm run build && node tools/pages.mjs",
+    "start": "node tools/serve.mjs",
+    "dev": "node tools/build.mjs --watch",
+    "test": "node --test --test-isolation=none tests/*.test.mjs",
+    "check:browser": "node tests/browser.mjs",
+    "check:pwa": "node tests/pwa.mjs",
+    "check:install": "node tests/installed.mjs",
+    "publish:files": "npm run pages && node tools/publish-files.mjs"
+  },
+  "dependencies": {
+    "three": "0.181.2",
+    "@fontsource-variable/fredoka": "^5.2.6"
+  },
+  "devDependencies": {
+    "esbuild": "^0.27.2",
+    "playwright": "^1.57.0",
+    "sharp": "^0.34.5"
+  }
+}

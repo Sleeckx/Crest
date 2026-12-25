@@ -1,0 +1,112 @@
+import {sin,cos,sqrt,mix,clamp,max,abs,ramp,min} from './math.js';
+
+// Local belly space to the feet's coordinate system (both share the spin pivot).
+export function bellyPoint(p,x,y,z) {
+  const cz=cos(p.tilt),sz=sin(p.tilt),cx=cos(p.pitch),sx=sin(p.pitch),cy=cos(p.turn),sy=sin(p.turn);
+  const a=x*p.width*cz-y*p.height*sz,b=x*p.width*sz+y*p.height*cz,c=z*(1+(p.width-1)*.52);
+  const front=sx*b+cx*c;
+  return [a*cy+front*sy+p.bend,b*cx-c*sx+p.bodyY,front*cy-a*sy];
+}
+function raise(p,v,d) {
+  v[0]+=d*cos(p.pitch)*sin(p.tilt)/p.width;
+  v[1]+=d*cos(p.pitch)*cos(p.tilt)/p.height;
+  v[2]-=d*sin(p.pitch)/(1+(p.width-1)*.52);
+}
+
+export const pointOn=(arm,t)=>arm.a.map((v,k)=>mix(v,arm.b[k],t)+arm.c[k]*4*t*(1-t));
+export function forearm(p,i) {
+  const s=i===0?-1:1, b=p.hands[i].slice();
+  const reach=ramp(.71,1.255,abs(b[0]));
+  const a=[s*(.793+.081*reach),-.249+.142*reach,.386-.028*reach];
+  // Paws travel outside the line of headwear on overhead reaches.
+  const clearance=p.hat==='phones'?1.457:p.hat==='plain'?1.21:1.346;
+  const raised=ramp(.015,.429,b[1])*ramp(.718,1.032,abs(b[0]));
+  b[0]=s*mix(abs(b[0]),max(clearance,abs(b[0])),raised);
+  if(p.hat==='glasses'&&b[2]>.838&&abs(b[0])<.77)
+    b[2]+=.142*ramp(-.397,-.081,b[1])*(1-ramp(1.11,1.284,b[2]));
+  const lift=max(0,(b[1]-a[1])*.436),cover=clamp((b[2]-.51)/.51);
+  const c=[s*(.096+p.elbows[i]+.014*reach),-.021-lift*.248,.067*cover];
+  return {a,b,c,r0:.148,r1:.172+p.paws[i]*.026};
+}
+export function armRadius(p,arm,t){
+  const reach=4*t*(1-t);
+  return mix(arm.r0,arm.r1,t)*(1-.029*reach)*max(p.height,p.width,1);
+}
+
+// Solve a conservative swept capsule against each round foot. The check is applied
+// after blending so crossing between two individually safe poses is also safe.
+export function footClearance(p,arm,i,samples=16) {
+  const f=p.feet[i];let lift=0;
+  for(let k=0;k<=samples;k++){
+    const t=k/samples,[x,y,z]=bellyPoint(p,...pointOn(arm,t));
+    const dx=x-f[0],dz=z-f[2],r=armRadius(p,arm,t)+.327;
+    const required=r*r-dx*dx-dz*dz;
+    if(required>0)lift=max(lift,f[1]+sqrt(required)-y);
+  }
+  return lift;
+}
+export function solveRig(p) {
+  if(p.arms)return p;
+  p.feet=p.feet.map(f=>f.slice());
+  p.arms=[];
+  if(p.targets){
+    // Invert the belly transform and keep the pick or stick at the paw tip.
+    for(const [i,[x,y,z]] of p.targets.entries()){
+      const u=x-p.bend,v=y-p.bodyY;
+      const ax=u*cos(p.turn)-z*sin(p.turn),az=u*sin(p.turn)+z*cos(p.turn);
+      const ay=v*cos(p.pitch)+az*sin(p.pitch),depth=az*cos(p.pitch)-v*sin(p.pitch);
+      const target=[(ax*cos(p.tilt)+ay*sin(p.tilt))/p.width,
+        (ay*cos(p.tilt)-ax*sin(p.tilt))/p.height,depth/(1+(p.width-1)*.52)];
+      p.hands[i]=p.hands[i].map((k,j)=>mix(k,target[j],p.instrumentScale));
+    }
+  }
+  for(let i=0;i<2;i++){
+    const arm=forearm(p,i),foot=p.feet[i];
+    if(p.guitar)arm.c[2]+=.463*p.instrumentScale;
+    if(p.hits)arm.c[2]+=.183*p.instrumentScale;
+    if(p.striking){
+      arm.b[2]=mix(arm.b[2],1.22,p.striking);
+      arm.c[2]+=.371*p.striking;
+    }
+    let needed=footClearance(p,arm,i);
+    if(needed>.056) {
+      // Let a kicked foot roll out a little before nudging the arm.
+      const k=clamp((needed-.056)/.245);
+      foot[0]+=(i===0?-1:1)*.117*k;
+      foot[2]+=.127*k;
+      foot[1]-=max(0,foot[1]-.271)*.58*k;
+      needed=footClearance(p,arm,i);
+    }
+    const padding=clamp(needed*.47,0,.009);
+    const shift=needed+padding;
+    if(shift>0){
+      // When the elbow needs room, bend at the wrist. Translating the whole
+      // forearm would lift the paw over the eye on the low side of a lean.
+      const desired=arm.b[1],inner=1-ramp(.64,.89,abs(arm.b[0]));
+      raise(p,arm.a,shift);raise(p,arm.b,shift);
+      if(inner>0&&desired<.06&&arm.b[1]>-.23){
+        const height=arm.b[1];
+        arm.b[1]=mix(height,max(desired,-.221),inner);
+        arm.c[1]+=(height-arm.b[1])*.467;
+        const remain=footClearance(p,arm,i,20);
+        if(remain>0){
+          const low=arm.b[1];
+          let a=low,b=height;
+          for(let j=0;j<5;j++){
+            arm.b[1]=(a+b)*.5;
+            if(footClearance(p,arm,i,20)>.0001)a=arm.b[1];
+            else b=arm.b[1];
+          }
+          arm.b[1]=b;
+        }
+      }
+    }
+    p.arms.push(arm);
+  }
+  return p;
+}
+
+export function projectPoint(p,x,y,z) {
+  const [a,b,c]=bellyPoint(p,x,y,z);
+  return {x:a*cos(p.spin)+c*sin(p.spin),y:b,z:c*cos(p.spin)-a*sin(p.spin)};
+}

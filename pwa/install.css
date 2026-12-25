@@ -1,0 +1,41 @@
+#getCrest,.homeAsk,.homeChoice{display:flex;align-items:center}
+#getCrest{
+  gap:11px;padding:10px 14px 10px 10px;
+  background:linear-gradient(112deg,#fbdde4,#ffefe3);
+  border-radius:21px;border:1px solid #fff;box-shadow:0 3px #f7c7cf;margin:3px 0 10px;
+}
+#getCrest img,.homeAsk img{width:45px;height:45px;border-radius:33%;box-shadow:0 2px 3px #ad265839;flex:none}
+#getCrest:disabled{cursor:default}
+#getCrest .arrow{color:#15646b;width:22px}
+#offlineStatus[data-state=ready]{color:#13645d}
+#offlineStatus[data-state=ready]::before{content:'✓ ';font-weight:600}
+#installGuide,#homeHow{padding:10px 12px;color:#764352;font-size:15px;line-height:1.28;font-weight:450}
+#installGuide{padding:4px 10px 9px}
+#takeHome{
+  position:absolute;translate:-50% 0;
+  background:linear-gradient(165deg,#fffefb,#fff3e7);
+  width:min(calc(100vw - 32px),299px);
+  display:grid;gap:10px;padding:13px;
+  border:2px solid #fff;border-radius:28px;
+  box-shadow:inset 0 -3px 0 #fbe0d9,0 4px 1px #e58b9b69,0 8px 19px #9935521c;
+  text-align:left;color:#155563;font-size:clamp(17px,4.9vw,20px);line-height:1.12;
+  transform-origin:50% 110%;animation:thought .44s var(--spring) both;
+}
+#takeHome::before,#takeHome::after{
+  position:absolute;content:"";left:44%;bottom:-15px;background:#fffcf2;width:11px;height:11px;
+  border:1px solid #fff;border-radius:50%;box-shadow:0 2px 1px #e58b9b57;
+}
+#takeHome::after{left:49%;bottom:-26px;width:6px;height:6px}
+.homeAsk{gap:12px;padding:0 4px}
+.homeChoice{gap:10px;justify-content:center}
+.homeChoice button{min-height:44px;font-size:17px;font-weight:600;border-radius:22px;padding:6px 12px;flex:1}
+.homeYes{background:linear-gradient(#1b8c88,#11767b);box-shadow:0 3px 0 #0f565d;color:white}
+.homeLater{background:#ffe5e8;color:#8a4058}
+.homeChoice button:active{scale:.95;box-shadow:none}
+body.calm #takeHome{animation:none}
+#homeHow{display:block;text-align:center;padding:0 4px 3px}
+@media (max-height:620px){
+  #takeHome{gap:6px;padding:8px 10px 10px;font-size:16px}
+  .homeAsk img{width:36px;height:36px}
+  .homeChoice button{font-size:16px}
+}

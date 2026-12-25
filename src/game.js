@@ -1,0 +1,599 @@
+import {tr} from './lang.js';
+import {Jam} from './jam.js';
+import {Animator,lengths} from './pose.js';
+import {Play,games} from './play.js';
+import {Personality} from './personality.js';
+import {tripOffset,soloPlay,selectedToy} from './companion.js';
+import {solveRig,projectPoint,pointOn} from './rig.js';
+import {PI,TAU,sin,cos,min,max,hypot,clamp,mix,ease,ramp,rand,pick,abs,damp} from './math.js';
+import {tricks,treats,bond,milestones} from './memory.js';
+
+export class Game {
+  constructor(stage,memory,sound,effects,events={}) {
+    this.stage=stage;this.memory=memory;this.sound=sound;this.fx=effects;
+    this.events=events;
+    this.animator=new Animator();this.clock=0;this.x=0;this.air=0;this.id=0;
+    this.feelings=new Personality();
+    if(memory.lastSeen>0)this.feelings.away((Date.now()-memory.lastSeen)/1000);
+    this.tiltX=this.tiltY=this.vx=this.vy=this.rubs=this.flourish=this.night=0;
+    this.dim=0;this.tint=[0,0,0];this.stride=0;this.speed=0;this.facing=1;
+    this.inviting=false;this.introTime=0;this.pawTime=-1;this.showPaw=false;this.firstTap=true;this.jam=null;
+    this.treats=[];this.mode='home';this.bubbles=[];this.ball=null;this.score=0;
+    this.nextEmote=6;this.idleSince=0;this.touch=null;this.pointer=null;
+    this.nextAsk=rand(14,22);this.lastGame=null;this.returnX=0;
+    this.pose=this.animator.current;
+    this.begin(memory.calm||this.feelings.bored>.2?'idle':'hi',{side:-1,auto:true});
+  }
+  get hat(){return this.memory.hat}
+  get calm(){return this.memory.calm}
+  get name(){return this.action.name}
+  get asleep(){return this.name==='nap'}
+  get dancing(){return this.name==='dance'}
+  get busy(){return this.mode!=='home'||['approach','eat','lift','fall','press','cuddle','tickling'].includes(this.name)}
+  get gameActive(){return this.mode!=='home'}
+  get shownX(){return this.x+(this.name==='fetch'?tripOffset(this.action,this.stage):this.returnX)}
+  buzz(n=1){this.events.buzz?.(n)}
+  announce(msg){this.events.announce?.(msg)}
+  hint(msg,icon){this.events.hint?.(msg,icon)}
+  save(){this.events.change?.()}
+  attend() {
+    if(['fetch','invite','solo','call'].includes(this.name)){
+      this.sound.hush?.();this.begin('idle');
+    }
+    const welcome=this.feelings.attend();
+    if(welcome>.16) {
+      this.fx.spawn('heart',this.x,1.58,1+Math.round(welcome*2),.73);
+      this.sound.say(welcome>.66?'back':'hello',.334,1.03);
+      this.animator.jiggle(.72);this.buzz();
+    }
+    if(this.name==='idle'&&this.action.pending)this.action.pending=null;
+  }
+  away(seconds) {
+    if(this.asleep||this.dancing||this.gameActive)return;
+    this.feelings.away(seconds);
+    if(this.feelings.bored>.1&&!this.busy)this.begin('idle');
+  }
+  askToPlay(){
+    const wish=this.feelings.wish(games,this.memory,this.lastGame);
+    this.nextAsk=this.clock+rand(57,111);
+    const side=abs(this.x)>.195?Math.sign(this.x):pick([-1,1]);
+    this.begin(this.calm?'invite':'fetch',{wish,auto:true,from:this.x,side});
+  }
+  award(pts,change) {
+    const m=this.memory;
+    const before=bond(m).level,previous=milestones.map(k=>k[2](m));
+    m.stars+=pts;change?.(m);
+    const unlocked=milestones.find((k,i)=>!previous[i]&&k[2](m));
+    if(unlocked||bond(m).level!==before){
+      this.hint(unlocked?tr(unlocked[1]):tr('Friendship level {0}',bond(m).level),unlocked?.[0]||'heart');
+      this.sound.sparkle(.785);this.fx.spawn('paper',this.x,1.96,15);this.buzz(2);
+    }
+    this.save();
+  }
+  begin(name,params={}) {
+    const prev=this.action?.name;
+    if(prev==='fetch'){
+      const current=this.shownX;
+      this.x=this.stage.safe(current,1.56);
+      this.returnX=current-this.x;
+    }
+    const a=this.action={id:++this.id,name,time:0,side:this.x>.12?-1:1,progress:0,...params};
+    if(name==='dance'){
+      this.jam=new Jam(this,params.song);this.flourish=0;
+      this.sound.setSong(this.jam.song);
+    }else if(this.jam)this.jam=null;
+    this.sound.setScene(name==='nap'?'nap':name==='dance'?'dance':name==='cuddle'?'purr':'day');
+    if(name==='idle'){
+      this.nextEmote=this.clock+rand(3.71,7.44)+this.feelings.lonely*4.5;
+      this.idleSince=this.clock;
+    }
+    this.animator.jiggle(['idle','cuddle','tickling','nap','watch','press'].includes(name)?.04:.48);
+    if(prev!==name)this.events.action?.(name);
+    return a;
+  }
+  act(name,params={}){
+    if(!(name in lengths)&&name!=='idle')return;
+    this.attend();
+    if(this.gameActive)this.endGame();
+    if(this.asleep&&name==='nap')name='wake';
+    if(this.dancing&&name==='dance'&&(!params.song||this.jam.song===params.song))name='proud';
+    this.release();
+    this.dropQueue();
+    if(name==='dance')this.flourish=0;
+    this.begin(name,params);
+    this.feelings.notice(name);
+    if(tricks.includes(name)){
+      const novel=!this.memory.tricks.includes(name);
+      this.award(novel?2:1,m=>{if(novel)m.tricks.push(name)});
+    }
+    if(!['idle','wake'].includes(name))this.buzz();
+  }
+  release(){
+    this.touch=null;this.rubs=0;
+    if(this.air<=0)this.vx=this.vy=0;
+  }
+  dropQueue(){this.treats.length=0}
+  // A tapped treat follows a ballistic arc. The last part follows the approaching paws.
+  drop(x=0,y=3,kind=this.memory.snack){
+    this.attend();
+    if(this.gameActive)this.endGame();
+    if(this.asleep){this.act('nap');return}
+    if(this.touch||this.treats.length>=4)return;
+    const stage=this.stage,target=stage.safe(x);
+    const treat={kind:treats.includes(kind)?kind:'sweet',target,startX:clamp(x,.215-stage.half,stage.half-.215),
+      startY:clamp(y,1.43,stage.ceiling-.11),spin:rand(-.32,.32),time:0,waiting:!!this.treats.length};
+    this.treats.push(treat);
+    this.sound.pop(rand(.84,1.07));this.buzz(0);
+    this.fx.spawn('ring',x,y,1,.6);
+    if(this.treats.length===1)this.chase();
+  }
+  chase() {
+    const treat=this.treats[0];
+    const distance=abs(treat.target-this.x),duration=.764+distance*.296;
+    this.begin('approach',{treat,init:this.x,duration});
+    this.facing=Math.sign(treat.target-this.x)||1;
+    if(treat.waiting){
+      const x=treat.position?.x??treat.startX,y=treat.position?.y??treat.startY;
+      Object.assign(treat,{startX:x,startY:y,waiting:false});
+    }
+    this.sound.say('ki',.215,1.061);
+  }
+  candyPosition(i=0){
+    const t=this.treats[i];if(!t)return null;
+    const {name,time,duration}=this.action;
+    if(i>0){
+      const f=clamp(t.time/.864),x=mix(t.startX,t.target,f);
+      const rest=.158+min(.19,i*.06);
+      const y=mix(t.startY,rest,f*f)+.47*sin(PI*f)+max(0,sin((t.time-.864)*12))*.117;
+      return t.position={x,y,angle:t.spin+f*.79,size:.473,attach:0};
+    }
+    if(name==='approach'){
+      const v=clamp(time/duration),x=mix(t.startX,t.target,ramp(.14,.949,v));
+      const y=mix(t.startY,.994,v*v)+.77*sin(v*PI);
+      return {x,y,angle:t.spin+(1-v)*1.411,size:.525,attach:ramp(.813,1,v)};
+    }
+    if(name==='eat'&&time<1.09){
+      const bite=1-.31*ramp(.478,.576,time)-.29*ramp(.752,.846,time)-.4*ramp(.979,1.089,time);
+      return {x:this.x,y:1,size:.534*bite,angle:t.spin+.154*sin(time*17),attach:1,mouth:ramp(.22,.534,time)};
+    }
+    return null;
+  }
+  look(x,y,pointer=true){
+    this.pointer={x,y,until:this.clock+(pointer?2.54:.64)};
+  }
+  // Match each actual pad in the rendered pose, including kicks and turns.
+  foot(x,y){
+    const p=solveRig(this.pose),px=x-this.shownX,py=y-p.air;
+    let closest=.369,side=0;
+    for(let i=0;i<2;i++){
+      const [a,b,z]=p.feet[i],cx=a*cos(p.spin)+z*sin(p.spin);
+      const distance=hypot(cx-px,(b-py)*1.1);
+      if(distance<closest){closest=distance;side=i?1:-1}
+    }
+    return side;
+  }
+  hit(x,y) {
+    const px=x-this.shownX,py=y-this.pose.air;
+    const body=(px/1.065)**2+((py-this.pose.bodyY)/1.045)**2<1;
+    const crown=py>1.632&&py<2.538&&abs(px)<.77;
+    const foot=py<.582&&py>-.095&&abs(px)<1.17;
+    if(body||crown||foot||this.foot(x,y))return true;
+    const p=solveRig(this.pose);
+    for(let i=0;i<2;i++){
+      for(let j=0;j<=4;j++){
+        const q=projectPoint(p,...pointOn(p.arms[i],j/4));
+        if(hypot(q.x-px,q.y-py)<.269)return true;
+      }
+    }
+    for(let s=-1;s<=1;s++){
+      const angle=-s*.498+p.plumes[s+1],height=s?.718:.741;
+      for(const q of [.32,.64,.91]) {
+        const c=projectPoint(p,s*.358-sin(angle)*height*q,(s?.638:.756)+cos(angle)*height*q,-.148);
+        if(hypot(c.x-px,c.y-py)<.192)return true;
+      }
+    }
+    return false;
+  }
+  down(x,y) {
+    if(['invite','solo','fetch'].includes(this.name)){
+      const game=selectedToy(this,x,y);
+      if(game){
+        this.startGame(game);this.sound.say('found',.271,1.034);
+        return;
+      }
+    }
+    this.attend();
+    this.look(x,y,false);
+    if(this.gameActive){this.toyDown(x,y);return}
+    if(this.asleep){this.act('nap');return}
+    if(this.dancing){this.jam.input(x,y);return}
+    if(!this.hit(x,y)){this.drop(x,y);return}
+    if(this.treats.length){
+      this.fx.spawn('heart',x,y,2,.61);this.animator.jiggle(.8);this.sound.pop(1.48);return;
+    }
+    const foot=this.foot(x,y);
+    const pad=!!foot||(y-this.pose.air<.478&&abs(x-this.shownX)>.435);
+    const head=y-this.pose.air>1.47;
+    this.touch={x,y,px:x,py:y,first:this.firstTap,dx:x-this.x,time:this.clock,side:foot||(x>this.shownX?1:-1),pad,head,
+      laughAt:0,lastLaugh:-5,laughs:0,lastRub:0,
+      turns:0,lastDir:0,turnX:x,speed:0,stroke:0,rhythm:0,cooAt:rand(1.75,3.8),
+      groundStart:this.air<=0&&this.name!=='fall',distance:0,lastFx:this.clock,lastMove:this.clock,vy:0};
+    this.firstTap=false;this.rubs=0;this.buzz(0);
+    this.begin('press',{side:this.touch.side});
+    this.fx.spawn('twinkle',x,y,4,.55);
+    this.sound.pop(pad?1.38:.92,.082,.097,false);
+  }
+  rub(d){
+    if(d.pad){
+      this.begin('tickling',{side:d.side});
+      this.giggle(d,.32);
+    }else this.begin('cuddle');
+  }
+  giggle(d,energy){
+    d.lastLaugh=this.clock;d.lastRub=d.distance;
+    const variant=d.laughs===0?'giggle':energy>.53&&d.laughs%3===2?'giddy':d.laughs%2?'chuckle':'giggle';
+    d.laughAt=this.clock+(variant==='giddy'?.846:.622)+rand(.04,.21)-.17*energy;
+    d.laughs++;
+    this.sound.say(variant,.332+energy*.071,rand(.938,1.053)+.107*energy);
+    this.animator.jiggle(.62+energy*.38);
+    this.fx.spawn('heart',this.shownX+d.side*.693,this.air+1.462,1,.524);
+  }
+  drag(x,y) {
+    this.look(x,y,!this.touch);
+    if(this.gameActive){this.toyDrag(x,y);return}
+    if(this.dancing){this.jam.input(x,y,true);return}
+    const d=this.touch;if(!d)return;
+    const movement=hypot(d.px-x,d.py-y);
+    d.distance+=min(.37,movement);
+    if(abs(x-d.turnX)>.128){
+      const dir=Math.sign(x-d.turnX);
+      if(d.lastDir&&d.lastDir!==dir)d.turns++;
+      d.turnX=x;d.lastDir=dir;
+    }
+    const dt=max(1/90,this.clock-d.lastMove);
+    if(movement>.014) {
+      d.vy=clamp((y-d.py)/dt,-7,7);
+      d.lastMove=this.clock;
+    }
+    d.px=x;d.py=y;
+    const pad=this.foot(x,y);
+    if(pad&&this.name!=='lift'&&movement>.004){
+      d.side=pad;d.pad=true;d.head=false;
+      if(this.name==='cuddle')this.rub(d);
+    }
+    if(d.groundStart&&this.name!=='lift'&&y-d.y>(d.pad?.687:.424)&&y-d.y>abs(x-d.x)*.58&&d.distance<2.48){
+      d.wasAir=this.air;this.vy=0;
+      this.begin('lift');this.sound.say('peep',.272,.962);this.buzz();
+    }else if(this.name==='press'&&d.distance>(d.pad?.066:.192))this.rub(d);
+    if(this.name==='cuddle'||this.name==='tickling'){
+      this.rubs+=movement;
+      d.stroke+=min(.385,movement);
+      if(this.clock-d.lastFx>.112&&movement>.012){
+        d.lastFx=this.clock;this.fx.spawn('heart',x,y+.06,1,.58);this.buzz(0);
+      }
+    }
+  }
+  up(x,y,cancel=false) {
+    if(this.gameActive){this.toyUp(x,y,cancel);return}
+    const d=this.touch;if(!d)return;
+    this.touch=null;
+    if(this.name==='lift'){
+      this.vy=this.clock-d.lastMove<.126&&!cancel?clamp(d.vy*.5,-3.2,3.8):0;
+      this.vx*=.64;this.begin('fall');return;
+    }
+    if(cancel){this.begin('idle');return}
+    if(this.name==='cuddle'||this.name==='tickling'){
+      this.award(3,m=>m.cuddles++);
+      const held=max(this.clock-d.time,.06),speed=d.distance/held;
+      this.feelings.stroke({...d,held,speed});
+      const tickled=d.pad||this.rubs>.79&&(d.turns>=2||speed>1.65);
+      this.begin(tickled?'tickle':'proud',{side:d.side,head:d.head,pad:d.pad,extraLaugh:d.turns>=3&&d.distance-d.lastRub>.225&&Math.random()<.53});
+      this.fx.spawn('heart',this.x,1.58,4);this.buzz();return;
+    }
+    const twice=this.clock-(this.lastBoop||-5)<.37;
+    this.lastBoop=this.clock;
+    this.feelings.notice(d.pad?'foot':d.head?'head':'boop');
+    this.begin(twice?'jump':'boop',{side:d.side,pad:d.pad,head:d.head,first:d.first});
+    this.award(1);this.fx.spawn(d.pad?'star':'heart',x,y,2,.734);
+  }
+  shake(){
+    this.attend();
+    if(this.asleep){this.act('nap');return}
+    if(this.gameActive){this.play.shake();return}
+    if(this.touch||this.treats.length)return;
+    if(this.dancing){this.down(this.x,2);return}
+    this.act('spin');this.fx.spawn('paper',this.x,1.6,18);
+  }
+  handlePhysical(dt) {
+    const d=this.touch,s=this.stage;
+    if(d){
+      if(this.name==='press'&&this.clock-d.time>.282)this.rub(d);
+      if(this.name==='lift'){
+        const last=this.x;
+        this.x=damp(this.x,s.safe(d.px-d.dx,1.55),19,dt);
+        this.vx=damp(this.vx,(this.x-last)/dt,11,dt);
+        this.air=damp(this.air,clamp(d.py-d.y+d.wasAir,.135,s.fly),19,dt);
+        return;
+      }else if(this.name==='cuddle'||this.name==='tickling'){
+        d.speed=damp(d.speed,0,6.1,dt)+d.stroke*6.1;
+        d.stroke=0;
+        const energy=clamp(d.speed/4.7);
+        d.rhythm+=(5.6+energy*16.5)*dt;
+        if(d.pad){
+          if(this.clock>=d.laughAt&&this.clock-d.lastMove<.166&&d.distance-d.lastRub>.084)this.giggle(d,energy);
+        }else this.sound.pet(energy,d.head);
+        if(this.clock-d.lastFx>.647){
+          this.fx.spawn('heart',d.px,d.py,1,.476);d.lastFx=this.clock;
+        }
+        if(!d.pad&&this.action.time>=d.cooAt){
+          d.cooAt=this.action.time+rand(4.05,7.23);
+          this.sound.say(energy>.59?'giggle':d.head?'love':'brrp',.221,1+.11*energy);
+          this.animator.jiggle(.434);
+        }
+      }
+    }
+    // Holding Crest up is the only gesture that can suspend gravity. A pat,
+    // a cuddle, a snack or a new trick may change the animation mid-flight.
+    if(this.air>0||this.name==='fall'){
+      this.vy-=14.6*dt;
+      if(this.name==='fall')this.x=s.safe(this.x+this.vx*dt,1.55);
+      this.vx*=Math.exp(-2.2*dt);this.air+=dt*this.vy;
+      if(this.air>s.fly){this.air=s.fly;this.vy=min(this.vy,0)}
+      if(this.air<=0){
+        const power=clamp(-this.vy/5.75);
+        this.feelings.notice('land',power);
+        this.air=this.vy=this.vx=0;
+        if(this.name==='fall')this.begin('land',{power});
+        else {
+          this.animator.jiggle(.8*power);
+          this.impact={time:this.clock,power};
+        }
+        this.fx.spawn('cloud',this.x,.038,8);this.sound.thump(power);this.buzz(2);
+      }
+    }
+  }
+  cues(a,old) {
+    const {name:n,time:t}=a,at=v=>old<v&&t>=v,s=this.sound,m=this.memory,x=this.x;
+    const burst=(type,y,count,z)=>this.fx.spawn(type,x,y,count,z);
+    if(n==='hi'||n==='wave'){
+      if(at(.31)&&n==='wave')s.say('hello',.43);
+      if(at(.574))this.fx.spawn('heart',x+a.side*.92,1.78,2,.661);
+      if(at(1.22))this.fx.spawn('twinkle',x+a.side*1.04,1.54,4,.65);
+    }
+    if(n==='peekaboo') {
+      if(at(.283))s.puff(.11,1123,.26);
+      if(at(1.027))s.pop(1.23);
+      if(at(2.066)){s.say('trill',.48,1.03);burst('star',1.64,6,1.16);this.buzz(2)}
+      if(at(2.526))s.thump(.38);
+    }
+    if(n==='fetch'){
+      if(at(.251))s.puff(.038,1520,.143);
+      for(const q of [.523,.748,.964,1.192,2.24,2.539,2.789,3.051,3.318])
+        if(at(q))s.step(q<1.46?.27:.538);
+      if(at(1.734))s.clip('scuff',.269,1.24);
+      if(at(1.932)){s.pop(1.213,.072,.126);this.fx.spawn('twinkle',a.side*(this.stage.half-.167),.91,4,.578)}
+      if(at(3.564)){s.thump(.273);burst('cloud',.065,4,.64)}
+    }
+    if(n==='invite'&&at(.351)){
+      s.say(pick(['ask','wonder']),.295,rand(.958,1.024));
+      this.fx.spawn('twinkle',x+.701*a.side,2.417,3,.456);
+    }
+    if(n==='solo'){
+      const toy=soloPlay(a);
+      if(toy.art==='ball'||toy.art==='star'){
+        const taps=toy.art==='ball'?[.496,1.566,2.636,3.706,4.776]:[.475,1.888,3.301,4.714];
+        for(const q of taps)if(at(q)){
+          if(toy.art==='ball')s.ball(.422);else s.sparkle(.625);
+          this.fx.spawn('twinkle',x+toy.x,toy.y,3,.32);
+        }
+      }else {
+        if(at(.514)||at(2.919))s.puff(.073,964,.316);
+        if(at(2.286)||at(4.691)){
+          s.bubble(rand(.215,.32));
+          this.fx.spawn('ring',x+toy.x,toy.y,1,.787);
+          this.fx.spawn('twinkle',x+toy.x,toy.y,5,.641);
+        }
+      }
+      if(at(4.91))s.say('giggle',.157,1.083);
+    }
+    if(n==='call'&&at(2.917)&&!a.soft)s.say('missing',.179,.939);
+    if(n==='call'&&at(.973))s.say(a.soft?'whimper':'call',a.soft?.179:.254,a.soft?.961:1.021);
+    if(n==='sneeze'){
+      if(at(.295)||at(.81))s.puff(.068,3120,.16);
+      if(at(1.297))s.say('achoo',.48);
+      if(at(1.404)){
+        s.puff(.27,2310,.26);burst('cloud',1.007,9);this.buzz(2);
+        this.animator.jiggle(1.44);
+      }
+      if(at(1.899))burst('twinkle',1.37,7,1);
+    }
+    if(n==='stretch'&&at(.639))s.say('yawn',.24,.94);
+    // Let brief, playful sounds accompany the gesture. Idle movements stay
+    // mostly silent, including when the pet is waiting for attention.
+    const level=a.quiet?.39:1;
+    if(n==='sniffle'){
+      if(at(.208)||at(.432))s.puff(.047*level,2012,.109);
+      if(at(.831))s.say('achoo',.34*level,1.173);
+      if(at(.968)){
+        s.puff(.21*level,2753,.202);burst('cloud',1.004,6,.758);
+        this.animator.jiggle(.952);if(!a.quiet)this.buzz();
+      }
+      if(at(1.256))burst('twinkle',1.42,3,.731);
+    }
+    if(n==='toes'){
+      if(at(.415))s.say('brrp',.263*level,1.224);
+      if(at(.433)||at(.741)||at(1.053))s.thump(.226*level);
+    }
+    if(n==='lick'&&(at(.243)||at(.789)))s.clip('nibble',.21*level,1.434);
+    if(n==='kiss'){
+      if(at(.484))s.say('coo',.291*level,1.116);
+      if(at(.767)){
+        s.pop(1.513,.093*level,.116);
+        this.fx.spawn('kiss',x,1.077,1);
+        burst('twinkle',1.25,4,.69);
+      }
+    }
+    if(n==='hiccup'){
+      if(at(.307))s.say('peep',.269*level,.841);
+      if(at(.438)){this.animator.jiggle(.918);burst('twinkle',1.79,4,.7)}
+      if(at(.713))s.thump(.34*level);
+    }
+    if(n==='bashful'){
+      if(at(.329))s.say('giggle',.253*level,1.08);
+      if(at(.565))burst('heart',1.58,2,.556);
+    }
+    if(n==='snuggle'){
+      if(at(.602))s.say('love',.261*level,.99);
+      if(at(1.185))this.fx.spawn('heart',x+.532*a.side,1.663,1,.42);
+    }
+    if(n==='nap'){
+      if(at(.18))s.say('sleep',.19,.883);
+      if(t>1.279&&Math.floor((t-.147)*.856)!==Math.floor((old-.147)*.856))
+        this.fx.spawn('z',x+.788,1.333);
+    }
+    if(n==='wake'&&at(.355)){s.say('hello',.34,.957);burst('twinkle',1.57,6,1)}
+    if(n==='beg'){
+      if(at(.364))s.say('more',.275,1.045);
+      if(at(.683)||at(1.634))burst('heart',1.51,2,.882);
+    }
+    if(n==='cheer'||n==='jump'||n==='spin'){
+      if(at(.187))s.say(n==='spin'?'spin':n==='cheer'?'found':'giggle',n==='spin'?.306:.385,n==='spin'?1.01:1.116);
+      if(n==='cheer'&&(at(.82)||at(1.461)))s.pop(rand(.81,1.296));
+      if(n==='cheer'&&(at(.282)||at(.94)||at(1.626)))burst('paper',1.73,11,.846);
+      if(n==='spin'&&at(.33))s.puff(.172,785,.433);
+      if(n==='jump'&&at(.251))burst('twinkle',1.48,6,.952);
+      if(at(n==='spin'?1.035:n==='cheer'?.584:.69)){s.thump(.675);this.buzz()}
+    }
+    if(n==='tickle'){
+      if(at(.084)&&!a.pad)s.say('giddy',.361,1.076);
+      if(at(.838)&&a.extraLaugh)s.say('giggle',.292,1.133);
+      if(at(.519))burst('heart',1.354,2,.79);
+    }
+    if(n==='boop'&&at(.132))s.say(a.pad?'ki':a.first?'hello':'giggle',.345,a.first?1.013:1.101);
+    if(n==='wink'&&at(.364))this.fx.spawn('twinkle',x-.554,1.25,4,.455);
+    if(n==='proud'&&at(.451)){s.say('giggle',.296*level,.923);burst('heart',1.701,2,.731)}
+    if(n==='dance')this.jam.step(t,t-old);
+    if(n==='eat'){
+      if(at(.473)||at(.762)||at(1.038)){
+        s.clip(a.treat.kind==='berry'?'nibble':t<.62?'bite':'crunch',.59,rand(.918,1.16));
+        burst('crumb',.945,6,.56);this.buzz(0);
+      }
+      if(at(1.043)&&!a.counted){
+        a.counted=true;
+        this.feelings.notice('food');
+        this.award(3,m=>m.candies++);
+        this.events.fed?.(a.treat.kind);
+        this.announce(tr('Yum! {0} treats eaten.',m.candies));
+      }
+      if(at(1.34)){s.say('yum',.302,1.07);burst('heart',1.661,3,.847)}
+    }
+  }
+  step(dt) {
+    if(!dt)return;
+    this.clock+=dt;
+    if(this.inviting)this.introTime+=dt;
+    if(this.showPaw){
+      if(this.name==='idle'&&!this.touch&&this.air===0&&!this.events.panel?.()){
+        this.pawTime=this.pawTime<0?0:this.pawTime+dt;
+        if(this.pawTime>2.76){this.pawTime=-1;this.showPaw=false}
+      }else this.pawTime=-1;
+    }
+    this.returnX=damp(this.returnX,0,9.3,dt);
+    if(abs(this.returnX)<.0001)this.returnX=0;
+    const panel=!!this.events.panel?.();
+    this.feelings.step(dt,panel||this.busy||this.dancing||this.asleep);
+    const a=this.action,old=a.time;
+    const mt=a.name==='dance'?this.sound.danceTime():null;
+    a.time=mt===null?old+dt:max(old,mt);
+    for(const food of this.treats)food.time+=dt;
+    this.fx.calm=this.calm;
+    this.flourish=max(0,this.flourish-dt*2.7);
+    this.night=damp(this.night,this.asleep||this.mode==='flies'?1:this.dim,2.4,dt);
+    this.tint=this.dancing&&!this.calm?[.5+.5*cos(this.clock*4),.214,.75+.25*sin(this.clock*5)]:[0,0,0];
+    const idleFor=this.clock-this.idleSince;
+    this.cues(a,old);
+    this.handlePhysical(dt);
+    this.focus={weight:0};
+    if(this.pointer?.until>this.clock&&!this.asleep){
+      this.focus={x:clamp((this.pointer.x-this.x)*.814,-1,1),y:clamp((this.pointer.y-this.air-1.09)*.653,-1,1),weight:1};
+    }
+    if(this.gameActive)this.stepToys(dt);
+    if(a.name==='approach'||a.name==='skip'){
+      const v=a.progress=clamp(a.time/a.duration);
+      const nextX=mix(a.init,a.treat.target,ramp(.104,.936,v)),dist=abs(nextX-this.x);
+      this.x=nextX;this.speed=clamp(dist/dt*.461);
+      const last=this.stride;this.stride+=dist*5.76;
+      if(Math.floor(last/PI)!==Math.floor(this.stride/PI))this.sound.step(.427);
+      if(a.name==='approach'){
+        const food=this.candyPosition();
+        this.focus={x:clamp(food.x-this.x,-1,1),y:clamp(food.y-1.352,-.56,.923),weight:1};
+      }
+      if(v>=1){
+        if(a.name==='approach'){
+          this.begin('eat',{treat:a.treat});
+          this.sound.pop(.731,.111,.145,true);this.fx.spawn('twinkle',this.x,1.008,5,.532);
+        }else this.begin('idle');
+      }
+    }else if(a.name==='fetch'&&a.time>=lengths.fetch){
+      this.begin('invite',{auto:true,wish:a.wish,side:a.side});
+    }else if(a.time>=lengths[a.name]&&a===this.action){
+      if(a.name==='eat')this.treats.shift();
+      if(this.treats.length)this.chase();
+      else if(this.gameActive)this.begin('watch');
+      else {
+        const pending=!this.calm&&!a.auto&&!panel?this.feelings.pick(this.clock):null;
+        this.begin('idle',{pending,gap:rand(.054,.263),side:a.side});
+      }
+    }else if(a.name==='idle'&&a.pending&&a.time>=a.gap){
+      const follow=a.pending;a.pending=null;
+      if(!panel&&!this.calm)this.begin(follow,{auto:true,side:a.side});
+    }else if(a.name==='idle'&&!panel&&!this.touch&&this.air===0&&idleFor>.345&&!this.events.controlsVisible?.()&&
+        this.feelings.alone>12&&this.feelings.alone<93&&this.clock>=this.nextAsk){
+      this.askToPlay();
+    }else if(a.name==='idle'&&!panel&&!this.touch&&this.air===0&&idleFor>.496&&!this.events.controlsVisible?.()&&
+       (this.feelings.alone>=this.feelings.playtime&&this.feelings.alone<96||
+        this.feelings.alone>=this.feelings.callTime&&this.feelings.calls<2)){
+      const act=this.feelings.occupation();
+      const side=abs(this.x)>.199?-Math.sign(this.x):pick([-1,1]);
+      if(act)this.begin(act,{side,auto:true,soft:this.feelings.calls>1,prop:this.feelings.lastSolo});
+    }else if(a.name==='idle'&&this.clock>this.nextEmote&&!this.calm&&!panel){
+      if(abs(this.x)>.253&&idleFor>3.32&&!this.events.railOpen?.()){
+        this.facing=-Math.sign(this.x);
+        this.begin('skip',{duration:.406+.351*abs(this.x),init:this.x,treat:{target:0}});
+      }else this.begin(this.feelings.pick(this.clock,true)||'look',{side:pick([-1,1]),auto:true,quiet:true});
+    }
+    this.x=this.stage.safe(this.x);
+    if(this.dancing)this.x=damp(this.x,0,21,dt);
+    // Leave room for both hands during a big gesture begun at the stage edge.
+    if(this.events.railOpen?.()&&this.stage.h>this.stage.w&&this.name==='idle'&&!this.touch){
+      this.x=damp(this.x,-min(this.stage.limit,.462),9,dt);
+    }
+    if(['stretch','wave','cheer','jump','dance','peekaboo','spin','sneeze','wake','pat','sniffle','solo'].includes(this.name)||this.name==='boop'&&this.action.pad){
+      this.x=damp(this.x,this.stage.safe(this.x,1.84),16,dt);
+    }
+    this.fx.step(dt);
+    this.pose=this.animator.frame(this,dt);
+  }
+
+
+  startGame(mode){
+    if(!games.includes(mode))return;
+    this.attend();this.dropQueue();this.release();
+    this.returnX=0;
+    this.lastGame=mode;this.mode=mode;this.score=0;this.bubbles=[];this.ball=null;
+    this.begin('watch');
+    this.play=new Play(this,mode);this.buzz();
+  }
+  endGame(){
+    this.attend();this.feelings.notice('cheer');
+    this.mode='home';this.bubbles=[];this.ball=this.play=null;
+    this.nextAsk=this.clock+rand(47,97);
+    this.begin('idle');this.events.mode?.(this.mode,0);
+  }
+  repeatEcho(){if(this.mode==='echo')this.play.startEcho(true)}
+  toyDown(x,y){this.play.down(x,y)}
+  toyDrag(x,y){this.play.drag(x,y)}
+  toyUp(x,y,cancel){this.play.up(x,y,cancel)}
+  tossTo(x,y){this.play?.toss(x,y)}
+  stepToys(dt){this.play.tick(dt)}
+}

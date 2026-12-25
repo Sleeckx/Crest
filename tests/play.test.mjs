@@ -1,0 +1,220 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {Game} from '../src/game.js';
+import {normalize} from '../src/memory.js';
+import {Stage} from '../src/layout.js';
+import {solveRig,footClearance,projectPoint,armRadius} from '../src/rig.js';
+
+function setup(width=390,height=746,hz=60){
+  const events=[];
+  const log=(kind,...args)=>events.push([kind,...args]);
+  const audio=new Proxy({danceTime:()=>null},{get:(target,key)=>target[key]||((...args)=>log(key,...args))});
+  const effects={step(){},spawn:(...args)=>log('spawn',...args)};
+  const stage=new Stage(width,height,110,239);
+  const g=new Game(stage,normalize({hat:'bow'}),audio,effects,{buzz:s=>log('buzz',s)});
+  const step=(seconds)=>{
+    for(let i=0;i<Math.round(seconds*hz);i++)g.step(1/hz);
+  };
+  step(2.4);
+  return {g,step,events};
+}
+
+function toss({g,step}){
+  g.down(g.x,1.14);
+  g.drag(g.x+.18,2.38);
+  step(.32);
+  assert.equal(g.name,'lift');assert.ok(g.air>.2);
+  g.drag(g.x,2.85);
+  g.up(g.x,2.85);
+  assert.equal(g.name,'fall');assert.ok(g.air>.2);
+}
+for(const hz of [54,60,90,120]){
+  test('petting during a toss keeps gravity at '+hz+' Hz',()=>{
+    const fixture=setup(390,746,hz);
+    const {g,step,events}=fixture;
+    toss(fixture);step(.037);
+    const height=g.air;
+    g.down(g.x,1.14+g.air);
+    g.drag(g.x+.36,1.83+g.air);
+    assert.equal(g.name,'cuddle','an upward rub in flight must not relift');
+    step(.157);
+    assert.ok(g.air<height);
+    assert.equal(g.name,'cuddle');
+    g.drag(g.x-.3,1.49+g.air);
+    step(.76);
+    assert.equal(g.air,0);
+    assert.equal(g.vy,0);assert.equal(g.vx,0);
+    assert.equal(g.name,'cuddle','remain cuddly on the ground until released');
+    assert.ok(g.touch);
+    assert.ok(events.some(e=>e[0]==='setScene'&&e[1]==='purr'));
+    assert.equal(events.filter(e=>e[0]==='thump').length,1);
+    g.up(g.x,1.05);step(2);
+    assert.equal(g.memory.cuddles,1);assert.ok(g.name==='idle'||g.action.auto);assert.equal(g.air,0);
+  });
+}
+test('tap, long press, cancellation and snack never strand the pet off the ground',()=>{
+  for(const kind of ['tap','hold','cancel','feed','dance','bubble','shake','lift-cancel']){
+    const fixture=setup();const {g,step}=fixture;
+    toss(fixture);step(.04);
+    switch(kind){
+      case 'tap':case 'hold':case 'cancel':
+        g.down(g.x,g.air+1.01);
+        if(kind!=='hold')g.up(g.x,g.air+1.01,kind==='cancel');
+        break;
+      case 'feed':g.drop(.37,2.66);break;
+      case 'dance':g.act('dance');break;
+      case 'bubble':g.startGame('bubbles');break;
+      case 'shake':g.shake();break;
+      case 'lift-cancel':g.down(g.x,g.air+1.01);g.drag(g.x+.35,g.air+1.04);g.up(g.x,g.air+1.01,true);break;
+    }
+    assert.ok(g.air>.1,kind+' should not teleport to the ground');
+    step(1.2);
+    assert.equal(g.air,0,kind);assert.equal(g.vy,0,kind);
+  }
+});
+test('Stretch at either edge keeps paws clear of bow and feet planted',()=>{
+  for(const dir of [-1,1]) {
+    const {g}=setup();g.x=g.stage.limit*dir;g.act('stretch');
+    for(let i=0;i<196;i++){
+      g.tiltX=Math.sin(i/15);g.tiltY=dir;
+      g.step(1/60);
+      const p=solveRig(g.pose);
+      for(const [k,arm] of p.arms.entries()){
+        assert.ok(footClearance(p,arm,k,64)<.003,'arm through foot');
+        const ledge=projectPoint(p,...arm.b);
+        assert.ok(Math.abs(g.x+ledge.x)+armRadius(p,arm,1)<g.stage.half-.02,'paw outside screen');
+        if(i>66&&i<127){
+          assert.ok(Math.abs(arm.b[0])>1.3);
+          assert.ok(p.stance>.98);
+          assert.ok(p.feet[k][4]>1.15);
+        }
+      }
+    }
+  }
+});
+
+test('four queued treats produce four complete bites and no stranded snack',()=>{
+  const {g,step,events}=setup();
+  for(const [i,treat] of ['sweet','donut','cookie','berry','donut'].entries())g.drop(i%2?-1:1,2.4,treat);
+  assert.equal(g.treats.length,4);step(15);
+  assert.equal(g.memory.candies,4);
+  assert.equal(g.treats.length,0);
+  assert.equal(events.filter(e=>e[0]==='clip'&&e[2]===.59).length,12);
+  assert.equal(g.memory.stars,12);
+});
+test('a new touch or a menu interrupts a follow-up cleanly',()=>{
+  const {g,step}=setup();
+  g.feelings.random=()=>.004;
+  g.down(g.x,1.08);g.up(g.x,1.08);
+  step(1.151);assert.ok(g.action.pending);
+  g.act('stretch');step(.31);assert.equal(g.name,'stretch');
+  g.events.panel=()=>true;step(5);assert.equal(g.name,'idle');
+  assert.equal(!!g.action.pending,false);
+  g.events.panel=()=>false;
+  g.begin('kiss',{auto:true});step(.241);
+  g.down(g.x,1.09);assert.equal(g.name,'press');
+  step(.32);assert.equal(g.name,'cuddle');g.up(g.x,1.08);
+});
+test('all animated head tips and the raised paw respond to touch',()=>{
+  const {g,step}=setup();
+  g.act('stretch');step(1.32);
+  const p=solveRig(g.pose);
+  for(const side of [-1,0,1]){
+    const h=side?.718:.741,ang=-side*.498+p.plumes[side+1];
+    const q=projectPoint(p,side*.358-Math.sin(ang)*h,(side?.638:.756)+Math.cos(ang)*h,-.155);
+    assert.ok(g.hit(g.x+q.x,q.y+p.air));
+  }
+  for(const arm of p.arms){
+    const hand=projectPoint(p,...arm.b);
+    assert.ok(g.hit(g.x+hand.x,hand.y+p.air));
+  }
+});
+test('time away and gestures never reset friendship or deduct points',()=>{
+  const {g,step}=setup();
+  g.memory.stars=98;g.memory.candies=12;g.away(3600);
+  step(3);assert.equal(g.feelings.lonely,1);
+  assert.equal(g.memory.stars,98);assert.equal(g.memory.candies,12);
+  g.down(g.x,1.18);g.up(g.x,1.18);
+  assert.equal(g.feelings.lonely,0);
+  assert.ok(g.feelings.reunion>.9);
+  assert.equal(g.memory.stars,99);
+});
+test('a ball volley, bubble pops, and leaving play do not steal the next gesture',()=>{
+  const {g,step}=setup();
+  g.startGame('ball');g.tossTo(g.x,1.06);
+  step(1.2);assert.ok(g.score>0);assert.equal(g.memory.volley,g.score);
+  g.endGame();assert.equal(g.ball,null);
+  g.startGame('bubbles');
+  for(let i=0;i<10;i++){
+    const b=g.bubbles[0];g.down(b.x,b.y);step(.091);
+  }
+  assert.equal(g.play.shared,10);assert.ok(g.score>=10);assert.equal(g.memory.bubbles,g.score);
+  g.endGame();g.act('nap');step(2);assert.ok(g.asleep);
+  g.down(0,1.18);step(.19);assert.equal(g.name,'wake');
+  g.act('dance');step(6.52);assert.equal(g.memory.dances,1);
+  g.act('dance');assert.equal(g.dancing,false);
+});
+for(const side of [-1,1]){
+  test('a moving foot tickle laughs immediately without running a purr and rests between rubs '+side,()=>{
+    const {g,step,events}=setup(360,780);
+    const x=side*.884;
+    g.down(x,.279);g.drag(x+.1,.271);
+    assert.equal(g.name,'tickling');
+    assert.ok(events.some(e=>e[0]==='say'&&e[1]==='giggle'));
+    const laughCount=()=>events.filter(e=>e[0]==='say'&&['chuckle','giggle','giddy'].includes(e[1])).length;
+    step(2.4);assert.equal(laughCount(),1);
+    for(let i=0;i<21;i++){
+      g.drag(x+.16*Math.cos(i*1.65),.23+.151*Math.sin(i));step(.093);
+      const p=solveRig(g.pose);
+      p.arms.forEach((a,i)=>assert.ok(footClearance(p,a,i,42)<.004));
+    }
+    assert.ok(laughCount()>2&&laughCount()<8);
+    g.up(x,.27);assert.equal(g.name,'tickle');step(1.71);
+    assert.equal(events.filter(e=>e[0]==='pet'||e[0]==='setScene'&&e[1]==='purr').length,0);
+    assert.equal(g.memory.cuddles,1);
+  });
+}
+test('tap a foot for a high five, hold it for one giggle, then rub the head for a purr',()=>{
+  const {g,step,events}=setup();
+  g.down(.818,.219);g.up(.818,.219);
+  assert.equal(g.name,'boop');assert.equal(g.action.pad,true);step(1.3);
+  g.down(-.863,.23);step(.4);
+  assert.equal(g.name,'tickling');g.up(-.863,.23,true);
+  assert.equal(g.name,'idle');step(.2);
+  g.down(0,1.763);step(.43);assert.equal(g.name,'cuddle');
+  assert.ok(events.some(e=>e[0]==='pet'&&e[2]===true));
+  g.drag(-.853,.231);step(.15);assert.equal(g.name,'tickling');
+  assert.equal(events.filter(e=>e[0]==='setScene').at(-1)[1],'day');
+});
+test('tickling an airborne foot leaves the fall uninterrupted',()=>{
+  const f=setup(412,919);const {g,step}=f;toss(f);step(.023);
+  const x=g.x+.86,y=g.pose.air+.27;
+  g.down(x,y);g.drag(x-.11,y+.014);step(.17);
+  assert.equal(g.name,'tickling');step(1);assert.equal(g.air,0);
+  assert.equal(g.vy,0);g.up(x,y);
+});
+for(const song of ['techno','rock','drumset','dance']){
+  test('perform solo, play back a rhythm, then let a fresh gesture interrupt '+song,()=>{
+    const {g,step}=setup(360,740);
+    g.act('dance',{song});
+    step(5);assert.ok(g.jam.section>=1);assert.equal(g.jam.output,0);
+    for(const x of [-1,.6,-.77]){
+      g.down(x,.631);step(.216);g.up(x,.631);
+    }
+    assert.ok(g.jam.energy>.563);step(2.11);assert.equal(g.jam.output,3);
+    if(song==='rock')assert.ok(g.pose.guitar);
+    if(song==='drumset')assert.equal(g.pose.hits.length,2);
+    step(2);
+    for(let i=0;i<780;i++){
+      g.tiltX=Math.sin(i/41);g.tiltY=.85*Math.cos(i/73);
+      g.step(1/60);
+      const p=solveRig(g.pose);
+      for(const [j,arm] of p.arms.entries()){
+        const q=projectPoint(p,...arm.b);
+        assert.ok(Number.isFinite(q.x)&&Number.isFinite(q.y));
+        assert.ok(footClearance(p,arm,j,32)<.007,song);
+      }
+    }
+    g.act('dance');assert.equal(g.jam,null);assert.equal(g.name,'proud');
+  });
+}

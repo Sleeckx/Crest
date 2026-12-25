@@ -1,0 +1,245 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {Game} from '../src/game.js';
+import {Stage} from '../src/layout.js';
+import {games} from '../src/play.js';
+import {normalize} from '../src/memory.js';
+import {footClearance,projectPoint,solveRig} from '../src/rig.js';
+import {seeded} from '../src/math.js';
+import {companionToy} from '../src/companion.js';
+
+const phones=[[320,568],[360,740],[390,746],[412,919],[430,916]];
+function create(mode,w=390,h=746,hz=60){
+  const events=[];
+  const s=new Stage(w,h,97,54);
+  const a=new Proxy({danceTime:()=>null},{get:(target,k)=>target[k]||((...args)=>events.push([k,...args]))});
+  const g=new Game(s,normalize({hat:'bow'}),a,{step(){},spawn(){}},{
+    mode:mode=>{if(mode!==s.mode)s.fit(w,h,mode==='home'?97:67,mode==='home'?54:mode==='echo'?58:45,mode)}
+  });
+  const frame=()=>g.step(1/hz);
+  const step=n=>{for(let i=0;i<Math.round(n*hz);i++)frame()};
+  function until(fn,max=10){
+    for(let i=0;i<hz*max&&!fn();i++)frame();
+    assert.ok(fn(),mode+' in '+g.play?.phase+' at '+g.clock);
+  }
+  const tap=(x,y)=>{g.down(x,y);g.up(x,y)};
+  const slot=i=>tap((i-1)*s.spread,s.tableY);
+  if(mode)g.startGame(mode);
+  return {g,s,p:g.play,extra:g.play?.extra,until,frame,step,events,tap,slot};
+}
+
+test('Crest gets up, chases, jumps, hugs the ball, returns it and waits',()=>{
+  for(const [w,h] of phones){
+    const {g,s,p,step,frame,tap}=create('ball',w,h);
+    let far=0,left=0,right=0,maxStand=0;
+    for(let i=0;i<390;i++){
+      frame();far=Math.max(far,g.air);left=Math.min(left,g.x);right=Math.max(right,g.x);
+      maxStand=Math.max(maxStand,p.stance);
+    }
+    assert.ok(left<-.61&&right>.61);assert.ok(far>.39);assert.ok(maxStand>.8);
+    assert.ok(g.ball.held);assert.equal(g.score,2);assert.equal(p.owned,2);
+    step(8);assert.equal(g.score,2);assert.equal(g.air,0);
+    tap(-s.half+.11,s.ceiling-.51);step(6.7);assert.equal(g.score,4);
+    g.down(g.ball.x,g.ball.y);g.drag(1,2.38);g.up(1,2.38,true);step(4);assert.ok(g.score>4);
+  }
+});
+test('bubbles are shared and autonomous scoring pauses when the player is away',()=>{
+  for(const [w,h] of phones){
+    const {g,p,until,step,tap}=create('bubbles',w,h);
+    until(()=>p.owned===4,24);step(9.185);assert.equal(g.score,4);
+    let b=g.bubbles[0];tap(b.x,b.y);assert.equal(p.shared,1);
+    until(()=>p.owned>4,12);assert.ok(g.score>=6);assert.ok(g.bubbles.length<=12);
+  }
+});
+test('a high firefly can be reached on either extreme edge of each phone',()=>{
+  for(const [w,h] of phones)for(const d of [-1,1]){
+    const {g,s,p,until,tap}=create('flies',w,h);
+    g.x=-d*(s.half-1.6);
+    const x=d*(s.half-.39),y=Math.min(4.29,s.ceiling-1.42);
+    p.bugs=[{x,y,base:y,age:1,phase:0}];tap(x,y);
+    until(()=>p.owned>0,1.8);
+    assert.equal(g.memory.flies,1);assert.ok(g.air>0);
+    g.endGame();until(()=>g.air===0,2);assert.equal(g.name,'idle');
+  }
+});
+test('cup identity survives ten full shuffles, mistakes and replays',()=>{
+  const {p,until,g,slot}=create('cups');
+  for(let i=0;i<11;i++){
+    until(()=>p.phase==='peek');
+    let winner=p.star;
+    for(const [a,b] of p.moves)winner=a===winner?b:b===winner?a:winner;
+    until(()=>p.phase==='guess');
+    assert.equal(p.winner,winner);assert.equal(p.cups().find(c=>c.id===p.star).i,winner);
+    slot(i===0?(winner+1)%3:winner);assert.equal(g.score,i);
+    slot(winner);assert.equal(g.score,i);
+  }
+  assert.equal(g.memory.cups,10);
+});
+test('drums listen, demonstrate, repeat a miss and grow the pattern',()=>{
+  const {g,p,slot,until,events}=create('echo');
+  until(()=>p.phase==='guess');const target=p.pattern.slice();
+  assert.deepEqual(events.filter(e=>e[0]==='drum').map(e=>e[1]),target);
+  slot((target[0]+1)%3);assert.equal(p.phase,'retry');assert.equal(g.score,0);
+  until(()=>p.phase==='guess');assert.deepEqual(p.pattern,target);
+  g.repeatEcho();until(()=>p.phase==='guess');assert.deepEqual(p.pattern,target);
+  for(let i=0;i<6;i++) {
+    for(const k of p.pattern)slot(k);
+    assert.equal(p.phase,'cheer');assert.equal(g.score,i+1);
+    until(()=>p.phase==='guess');
+  }
+  assert.equal(g.memory.echo,6);
+});
+test('trampoline supports sustained volleys, missing, and restarting',()=>{
+  for(const [w,h] of phones){
+    const {g,s,p,extra,frame,step,tap}=create('bounce',w,h);
+    g.down(0,0);
+    for(let i=0;i<1200;i++){
+      g.drag(g.x,0);frame();
+      assert.ok(g.air<=s.fly+.015);
+    }
+    assert.ok(g.memory.bounce>=8,g.memory.bounce+' at '+w);assert.equal(p.phase==='rest',false);
+    g.up(g.x,0);const orig=g.score;for(let i=0;i<216&&p.phase!=='rest';i++){extra.target=-Math.sign(g.x)*1.8;frame()}
+    assert.equal(p.phase,'rest');assert.equal(g.air,0);step(2);
+    tap(0,0);step(.95);assert.ok(g.air>0&&g.score>=orig);
+  }
+});
+test('Cravings accepts a drag or tap, pauses for a hint and counts bites once',()=>{
+  const {p,g,until,extra,slot,step}=create('snacks');
+  until(()=>p.phase==='guess');const want=extra.goal;
+  slot((extra.food.indexOf(want)+1)%3);assert.equal(p.phase,'retry');assert.equal(g.score,0);
+  until(()=>p.phase==='guess');assert.equal(extra.goal,want);
+  const n=extra.food.indexOf(want);const a=extra.plate(n);
+  g.down(a.x,a.y);g.drag(0,1.1);g.up(0,1.1,true);assert.equal(p.phase,'guess');
+  g.down(a.x,a.y);g.drag(0,1.12);g.up(0,1.12);
+  step(.95);assert.equal(g.memory.candies,1);assert.equal(g.memory.snacks,1);
+  for(let k=0;k<11;k++){
+    until(()=>p.phase==='guess');slot(extra.food.indexOf(extra.goal));
+    assert.equal(p.phase,'eat');step(.89);
+    assert.equal(g.memory.candies,k+2);assert.equal(g.score,k+2);
+  }
+  assert.equal(extra.order.length,3);
+});
+test('cards flip, give a hint about a seen card, and collect each pair once',()=>{
+  for(const [w,h] of phones){
+    const {s,p,g,extra,until,tap,step}=create('pairs',w,h);
+    const select=c=>{const{ x,y,size }=extra.pos(c.i);
+      assert.ok(s.py(y)+size*s.u*.55<s.h-s.bottom);
+      tap(x,y)};
+    const first=extra.cards[0],other=extra.cards.find(c=>c.id!==first.id);
+    select(first);select(first);assert.equal(extra.chosen.length,1);select(other);
+    until(()=>p.phase==='guess');step(.37);assert.equal(g.score,0);
+    select(extra.cards.find(c=>c.id===first.id&&c!==first));step(2.89);
+    assert.equal(extra.hint,first);select(first);until(()=>g.score===1);
+    for(const id of extra.deck.filter(id=>id!==first.id)){
+      for(const c of extra.cards.filter(c=>c.id===id))select(c);
+      step(.66);
+    }
+    assert.ok(extra.cards.every(c=>c.found));assert.equal(p.phase,'clear');assert.equal(g.score,4);
+    until(()=>p.phase==='guess');assert.ok(extra.cards.every(c=>!c.found));
+  }
+});
+test('requests use the idle window, respect an open panel, and vary their games',()=>{
+  const {g,step,until}=create();
+  g.events.panel=()=>true;step(43);assert.equal(g.name,'idle');
+  g.events.panel=()=>false;
+  g.feelings.random=seeded(10);
+  const wishes=[];
+  for(let i=0;i<30;i++){
+    g.nextAsk=0;g.feelings.away(19);g.begin('idle');until(()=>g.name==='invite',5);
+    const wish=g.action.wish;
+    assert.ok(games.includes(wish));assert.ok(!wishes.slice(-2).includes(wish));wishes.push(wish);
+    if(i===2){g.down(g.x,1.14);assert.equal(g.name,'press');g.up(g.x,1.14)}
+    else {g.startGame(wish);assert.equal(g.mode,wish);g.endGame();assert.ok(g.nextAsk>g.clock+40)}
+  }
+  assert.equal(new Set(wishes).size,games.length);
+  step(190);assert.equal(g.feelings.lonely,1);
+});
+test('all games handle touch cancellation, arm and foot clearance, and mid-flight exit',()=>{
+  for(const mode of games){
+    const {g,s,frame,step}=create(mode,320,568,54);
+    const r=seeded(521);
+    for(let i=0;i<627;i++){
+      if(i%34===0){
+        const x=(r()*2-1)*s.half,y=r()*s.ceiling;
+        g.down(x,y);g.drag(x-.54,y+.42);g.up(x,y,true);
+      }
+      g.tiltX=Math.sin(i/49);g.tiltY=.844*Math.cos(i/73);
+      frame();const p=solveRig(g.pose);
+      for(const [j,arm] of p.arms.entries()){
+        const q=projectPoint(p,...arm.b);
+        assert.ok(Number.isFinite(q.x)&&Number.isFinite(q.y),mode);
+        assert.ok(footClearance(p,arm,j)<.006,mode+' '+i);
+      }
+    }
+    g.endGame();step(1.41);assert.equal(g.air,0);assert.equal(g.gameActive,false);
+  }
+});
+
+test('a five-minute idle visit has solo play, two quiet calls at most and no rewards or penalties',()=>{
+  const {g,frame,events,step}=create();
+  const history=[];
+  for(let i=0;i<60*300;i++){
+    frame();
+    if(history.at(-1)?.name!==g.name)history.push({name:g.name,at:g.clock,prop:g.action.prop});
+    assert.ok(Number.isFinite(g.shownX));
+  }
+  const solos=history.filter(a=>a.name==='solo');
+  assert.ok(solos.length>=2);
+  for(let i=1;i<solos.length;i++)assert.notEqual(solos[i].prop,solos[i-1].prop);
+  const ask=history.find(a=>a.name==='fetch'),invite=history.find(a=>a.name==='invite');
+  assert.ok(ask.at>12&&invite.at-ask.at>3.7);
+  const calls=history.filter(a=>a.name==='call');
+  assert.ok(calls.length>0&&calls.length<=2);
+  assert.ok(calls[0].at>106&&calls[0].at<132);
+  if(calls.length>1)assert.ok(calls[1].at-calls[0].at>=44);
+  assert.ok(!history.some(a=>a.at>107&&['solo','fetch','invite','proud','wink'].includes(a.name)));
+  assert.ok(events.some(e=>e[0]==='say'&&e[1]==='call'));
+  assert.ok(events.some(e=>e[0]==='say'&&['ask','wonder'].includes(e[1])));
+  assert.ok(g.pose.sad>.99&&g.pose.tear>.72);
+  assert.equal(g.memory.stars,0);assert.equal(g.memory.candies,0);
+  g.down(g.x,1.121);step(.58);
+  assert.ok(g.feelings.reunion>.53);assert.equal(g.feelings.calls,0);assert.ok(g.pose.sad<.1);
+  assert.equal(g.name,'cuddle');g.up(g.x,1.124);assert.equal(g.memory.cuddles,1);
+});
+
+test('the toy always matches the request. Holding it never hides the smile',()=>{
+  for(const wish of games){
+    for(const dir of [-1,1]){
+      const {g,s,frame,tap}=create(null,360,760);
+      g.x=dir*.254;
+      g.begin('fetch',{from:g.x,side:dir,wish,auto:true});
+      let out=false;
+      for(let i=0;i<402;i++){
+        frame();
+        if(Math.abs(g.shownX)>s.half+1.14)out=true;
+        if(i>170){
+          const o=companionToy(g);
+          assert.equal(o.game,wish);assert.ok(o.size>.55);
+          const mouth=projectPoint(g.pose,0,-.17,.927);
+          assert.ok(o.y-g.pose.air+.427*o.size<mouth.y);
+          if(g.name==='invite'){
+            assert.ok(Math.abs(g.shownX)<.01);
+            assert.ok(s.py(o.y-.5*o.size)<s.floor+1);
+          }
+        }
+      }
+      assert.ok(out);const o=companionToy(g);tap(o.x,o.y);
+      assert.equal(g.mode,wish);
+    }
+  }
+});
+
+test('fetching and independent play are interruptible without trapping the pet at an edge',()=>{
+  for(const time of [.4,.934,1.72,2.38,2.917,3.8,4.76]){
+    const {g,s,step}=create();
+    g.askToPlay();step(time);const old=g.shownX;
+    g.attend();assert.ok(Math.abs(g.shownX-old)<.00001);
+    step(1.47);assert.ok(Math.abs(g.shownX)<s.limit);
+    assert.equal(g.air,0);assert.equal(g.name,'idle');
+  }
+  for(const prop of ['ball','star','bubbles']){
+    const {g,step,tap}=create();g.begin('solo',{prop,side:1});step(1.524);
+    const toy=companionToy(g);
+    tap(toy.x,toy.y);assert.equal(g.mode,toy.game);
+  }
+});

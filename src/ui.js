@@ -1,0 +1,504 @@
+import {phrases} from './chirp.js';
+import {songs,labels} from './jam.js';
+import {lang,tr,selectLanguage,guideEntries} from './lang.js';
+import {toyData} from './effects.js';
+import {tricks,treats,wardrobe,bond,milestones,saveMemory,tidyName} from './memory.js';
+import {clamp} from './math.js';
+import {games,gameArt} from './play.js';
+
+const $=s=>document.querySelector(s);
+const glyphs={
+  globe:'<circle cx="12" cy="12" r="9.5"/><path d="M2.5 12h19M12 2.5c-5.8 4-5.8 15 0 19 5.8-4 5.8-15 0-19Z"/>',
+  speak:'<path d="M2 9h4l5-4v14l-5-4H2ZM15 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/>',
+  awake:'<rect x="5" y="2" width="14" height="20" rx="3"/><path d="M10 19h4m-2-8V6m-2 2 2-2 2 2"/>',
+  camera:'<path d="M8.2 5.3 9.6 3.4h4.8l1.4 1.9h2.7a3 3 0 0 1 3 3V18a3 3 0 0 1-3 3h-13a3 3 0 0 1-3-3V8.3a3 3 0 0 1 3-3Z"/><circle cx="12" cy="13" r="4.25"/><circle cx="18" cy="9" r=".37"/>',
+  settings:'<path d="M9.6 3.25q.3-1.42 1.61-1.42h1.58q1.35 0 1.6 1.42l.2.9q.14.59 1.67 1.47.55.32 1.2.08l1-.35q1-.43 1.77.76l.95 1.64q.67 1.14-.34 2.03l-.67.6q-.57.51-.57 1.62t.57 1.62l.67.6q1.01.89.34 2.03l-.95 1.64q-.77 1.2-1.77.76l-1-.35q-.65-.24-1.2.08-1.53.88-1.67 1.47l-.2.9q-.25 1.42-1.6 1.42h-1.58q-1.31 0-1.61-1.42l-.2-.9q-.13-.59-1.66-1.47-.55-.32-1.2-.08l-1 .35q-1 .43-1.77-.76l-.95-1.64q-.67-1.14.34-2.03l.67-.6q.56-.51.56-1.62t-.56-1.62l-.67-.6q-1.01-.89-.34-2.03l.95-1.64q.77-1.2 1.77-.76l1 .35q.65.24 1.2-.08 1.53-.88 1.66-1.47Z"/><circle cx="12" cy="12" r="3.47"/>',
+  close:'<path d="m6 6 12 12M18 6 6 18"/>',
+  check:'<path d="m4 12 5 5L20 6"/>',
+  tilt:'<rect x="6" y="2" width="12" height="20" rx="3" transform="rotate(18 12 12)"/><path d="m1.8 7 3-3M20 20l2-3M10 18l1 .3"/>',
+  buzz:'<rect x="6.8" y="3" width="10.4" height="18" rx="2.7"/><path d="m3.3 6-.96 2 1.03 2-.98 2 1.01 2-1 2 .87 1.93M20.7 6l.96 2-1.03 2 .98 2-1.01 2 1 2-.87 1.93"/>',
+  moon:'<path d="M21 13A9 9 0 1 1 11 3a7.46 7.46 0 0 0 10 10ZM17 3v5m-2.5-2.5h5"/>',
+  help:'<circle cx="12" cy="12" r="9.5"/><path d="M9.3 9a2.8 2.8 0 1 1 4.5 2.53c-1.23.95-1.8 1.23-1.8 2.16M12 17.4v.05"/>',
+  music:'<path d="M9 17V6l12-2v11M9 9l12-2"/><ellipse cx="6" cy="17.5" rx="3" ry="2.5"/><ellipse cx="18" cy="15.5" rx="3" ry="2.5"/>',
+  motion:'<path d="M3 9h12a3.5 3.5 0 1 0-3.1-5M2 13h16a3 3 0 1 1-2.9 3.8M4 17h4a2.5 2.5 0 1 1-2.5 2.6"/>',
+  arrow:'<path d="m9 5 7 7-7 7"/>',
+  download:'<path d="M12 3v11m-5-4 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/>',
+  tap:'<path d="M6.7 10.1a5.6 5.6 0 1 1 10.41-1.85M10.2 14V7a1.61 1.61 0 0 1 3.22 0v5.1-1.16a1.57 1.57 0 0 1 3.14-.02v1.87-1.17a1.49 1.49 0 0 1 2.98 0v1.9-.81a1.45 1.45 0 0 1 2.9.14v3.38c0 3.4-2.1 5.95-5.67 5.95h-2.56c-2.48 0-3.75-.61-5.12-2.18l-3.82-4.81a1.59 1.59 0 0 1 2.31-2.15l2.62 2.27Z" transform="translate(-1 -.4)" />',
+  sun:'<circle cx="12" cy="12" r="4.57"/><path d="M12 2v1.85M2 12h1.85M12 22v-1.85M22 12h-1.85M4.93 4.9l1.32 1.3m13 13-1.32-1.3M4.93 19.1l1.32-1.3m13-13-1.32 1.3"/>',
+  heart:'<path d="M12 21S2 15 2 8.3A5.4 5.4 0 0 1 12 5.75a5.4 5.4 0 0 1 10 2.55C22 15 12 21 12 21Z"/>'
+};
+const icon=name=>glyphs[name]?'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="'+(name==='tap'?'1.7':'2.1')+'" stroke-linecap="round" stroke-linejoin="round">'+glyphs[name]+'</svg>':'';
+const img=key=>'<img alt="" draggable="false" src="'+toyData[key]+'">';
+const words={
+  sweet:'Candy',berry:'Berry',donut:'Donut',cookie:'Cookie',feed:'Feed',play:'Play',tricks:'Tricks',
+  nap:'Nap',outfit:'Dress up',dance:'Dance',plain:'None',bow:'Bow',bloom:'Daisy',phones:'Beats',glasses:'Specs',star:'Stars',
+  wave:'Wave',cheer:'Cheer',beg:'Beg',peekaboo:'Peekaboo',sneeze:'Sneeze',stretch:'Stretch',
+  jump:'Jump',spin:'Spin',bubbles:'Bubbles',ball:'Catch',flies:'Fireflies',echo:'Echo',cups:'Cups',
+  bounce:'Bounce',pairs:'Pairs',snacks:'Cravings'
+};
+const pictures={feed:'sweet',play:'ball',outfit:'dress',...gameArt};
+const asks={ball:'Play catch?',bubbles:'Pop bubbles?',flies:'Find fireflies?',echo:'Play the drums?',
+  cups:'Find the star?',bounce:'Bounce with me?',pairs:'Play pairs?',snacks:'Guess my snack?'};
+const trayTitles={dance:'Pick a song',feed:'Pick a treat',play:'Play together',tricks:'Pick a trick',outfit:'Dress up'};
+const trayOptions={dance:songs,feed:treats,play:games,tricks:[...tricks,'jump','spin'],outfit:wardrobe};
+const controls=['feed','play','tricks','dance','outfit','nap'];
+const modes={
+  ball:['Tap to toss or flick the ball','ball'],
+  bubbles:['Pop together · Tap the sky for more','bubbles'],
+  flies:['Guide Crest to a firefly with your finger','firefly'],
+  echo:['Watch the drums, then copy','drum'],
+  cups:['Keep an eye on the star','cup'],
+  bounce:['Slide the trampoline to catch me','star'],
+  pairs:['Find two of a kind','cards'],
+  snacks:['Guess the treat I’m craving','berry'],
+  nap:['Tap to wake up','moon'],
+  dance:['Tap to add a little bounce','music'],
+  lift:['Let go for a bouncy landing','heart'],
+  cuddle:['Such a good belly rub!','heart'],
+  tickling:['That tickles!','heart'],
+  home:['Tap the sky to drop a treat','tap']
+};
+const settings=[
+  ['music','Music','Soft background music and dance tunes','music'],
+  ['motion','Tilt & shake','Tilt to lean or roll the ball. Shake gently for a spin.','tilt'],
+  ['haptics','Haptics','Tiny taps when you play together','buzz'],
+  ['awake','Keep screen awake','Screen stays on while playing','awake'],
+  ['light','Room light','Soften the sky in a dark room','sun'],
+  ['calm','Reduced motion','Gentler movement and fewer sparkles','motion']
+];
+
+function tile(id,pic,other=false,selected=false){
+  return '<button class="tile'+(other?' choice':'')+'" '+(other?'data-choice':'data-do')+'="'+id+'"'+(selected?' aria-pressed="true"':'')+'>'+img(pic)+'<span>'+tr(words[id])+'</span></button>';
+}
+
+export class UI {
+  constructor(game,scene,senses,resize,awake){
+    this.awake=awake;
+    this.game=game;this.scene=scene;this.senses=senses;this.resize=resize;
+    this.m=game.memory;this.audio=game.sound;
+    this.tray='';this.page='';this.photo=null;
+    this.showing=false;this.hideTimer=0;game.inviting=true;game.showPaw=true;
+    this.welcome=$('#welcome');this.trail=$('#pawTrail');
+    this.dock=$('#dock');this.curtain=$('#curtain');this.dialog=$('#dialog');
+    this.content=$('#content');this.trayEl=$('#tray');this.tip=$('#toast');
+    for(const o of document.querySelectorAll('[data-icon]'))o.innerHTML=icon(o.dataset.icon);
+    for(const i of document.querySelectorAll('[data-art]'))i.src=toyData[i.dataset.art];
+    this.install=window.crestInstall?.connect(this,tr,icon);
+    if(!this.install)document.querySelector('link[rel=icon]').href=toyData.crest;
+    this.saved=true;
+    this.setLanguage(this.m.lang);this.controls(false);
+    document.addEventListener('click',e=>this.click(e));
+    document.addEventListener('keydown',e=>this.key(e));
+    this.curtain.addEventListener('pointerdown',e=>{if(e.target===this.curtain)this.close()});
+    window.crestBack=()=>this.back();
+    window.crestPhotoResult=success=>{
+      const e=$('#saveStatus');if(e)e.textContent=tr(success?'Saved to your pictures.':'Photo wasn’t saved.');
+      const btn=$('[data-do="savePhoto"]');if(btn)btn.disabled=false;
+    };
+  }
+  contact(){
+    this.game.inviting=false;
+    this.install?.greet();
+    this.welcome.hidden=true;
+    if(this.game.pawTime>=0)this.game.pawTime=-1;
+  }
+  prompt(){
+    this.install?.step();
+    const g=this.game;
+    if(!g.inviting&&!g.showPaw&&this.welcome.hidden&&this.trail.hidden)return;
+    const t=g.introTime%10.8;
+    const tap=g.inviting&&(g.name==='hi'||g.name==='idle')&&t>1.174&&t<3.86&&!this.showing&&!this.open;
+    if(this.welcome.hidden===tap)this.welcome.hidden=!tap;
+    if(tap){
+      this.welcome.style.left=g.stage.px(g.shownX)+'px';
+      this.welcome.style.top=g.stage.py(2.612+g.pose.air)-30+'px';
+    }
+    const a=g.inviting?t-3.777:g.pawTime;
+    const point=(g.showPaw||g.inviting)&&a>.253&&a<2.64&&g.name==='idle'&&!this.showing&&!this.open;
+    if(this.trail.hidden===point){
+      this.trail.hidden=!point;
+      $('#fab').classList.toggle('beckon',point);
+    }
+  }
+  setLanguage(value,persist=true){
+    this.m.lang=value;selectLanguage(value);
+    document.title=tr('Crest · Pocket Pet');
+    $('#world').setAttribute('aria-label',tr("Crest's candy garden"));
+    $('#touch').setAttribute('aria-label',tr('Tap to play. Rub to pet, drag up to lift.'));
+    $('#dock').setAttribute('aria-label',tr('Activities'));
+    $('#tray .dismiss').setAttribute('aria-label',tr('Back to activities'));
+    $('#dialog .dismiss').setAttribute('aria-label',tr('Close dialog'));
+    $('#finishText').textContent=tr('Finish');$('[data-do="repeat"]').textContent=tr('Again');
+    $('#lost').textContent=tr('Restoring the 3D scene…');
+    for(const b of document.querySelectorAll('[data-do="photo"],[data-do="settings"]')){
+      b.title=tr(b.dataset.do==='photo'?'Take a photo':'Settings');b.setAttribute('aria-label',b.title);
+    }
+    this.dock.innerHTML=controls.map(n=>tile(n,pictures[n]||n)).join('');
+    for(const b of this.dock.children){
+      b.title=tr(words[b.dataset.do]);b.setAttribute('aria-label',b.title);
+      if(trayOptions[b.dataset.do])b.setAttribute('aria-haspopup','dialog');
+    }
+    $('#fab').setAttribute('aria-label',tr(this.showing?'Hide controls':'Show controls'));
+    this.updateMemory(persist);this.action();
+    if(this.page==='settings')this.settings();
+    if(this.page==='help')this.help();
+    if(this.page==='phrases')this.phrases();
+    if(this.tray)this.openTray(this.tray);
+    this.resize();
+  }
+  get open(){return this.page||this.tray}
+  scheduleHide(delay=5550){
+    clearTimeout(this.hideTimer);
+    if(!this.showing||this.game.gameActive||this.open)return;
+    this.hideTimer=setTimeout(()=>{
+      if(this.open||this.game.gameActive||document.hidden)return;
+      if(document.activeElement?.matches?.('#dock button:focus-visible,#hud button:focus-visible'))return;
+      this.controls(false);
+    },delay);
+  }
+  controls(show){
+    if(show&&['fetch','invite','solo','call'].includes(this.game.name))this.game.attend();
+    this.showing=show;
+    if(show){this.game.showPaw=false;this.game.pawTime=-1;this.game.inviting=false}this.prompt();
+    document.body.classList.toggle('immersed',!show);
+    $('#hud').inert=!show||!!this.page;
+    $('#dockWrap').inert=!show||!!this.page;
+    const fab=$('#fab');
+    fab.setAttribute('aria-expanded',String(show));
+    fab.setAttribute('aria-label',tr(show?'Hide controls':'Show controls'));
+    this.scheduleHide();
+  }
+  tuck(){
+    if(this.game.gameActive||this.open)return;
+    this.controls(false);
+  }
+  back(){
+    if(this.open){this.close();return true}
+    if(this.game.gameActive){this.game.endGame();return true}
+    if(this.game.asleep||this.game.dancing){this.game.act(this.game.name);return true}
+    if(this.showing){this.tuck();return true}
+    return false;
+  }
+  announce(t){$('#status').textContent=t}
+  updateMemory(persist=true) {
+    if(persist)this.saved=saveMemory(this.m);
+    $('#name').textContent=this.m.name;
+    const scale=clamp(5.5/Array.from(this.m.name).length,.42,1);
+    $('#profile').style.setProperty('--name-scale',scale);
+    $('#name').style.fontSize=scale+'em';
+    $('#profile').setAttribute('aria-label',this.m.name+' · '+this.m.candies+' '+tr('treats eaten')+' · '+tr('Friendship level {0}',bond(this.m).level)+'. '+tr('Open profile'));
+    $('#level').textContent=tr('Lv.')+' '+bond(this.m).level;
+    $('#candies').textContent=this.m.candies.toLocaleString(lang);
+    $('#candyCard').title=tr('Treats eaten');
+    document.body.classList.toggle('calm',this.m.calm);
+  }
+  setGuide(msg,glyph){
+    $('#guideText').textContent=tr(msg);$('#guideIcon').innerHTML=icon(glyph);
+  }
+  positionInvite(){
+    const bubble=$('#invitation');
+    if(bubble.hidden)return;
+    const g=this.game,s=g.stage;
+    const y=s.py(2.675)-bubble.offsetHeight-20;
+    bubble.style.left=clamp(s.px(g.x),bubble.offsetWidth*.5+14,s.w-.5*bubble.offsetWidth-14)+'px';
+    bubble.style.top=Math.max(16,y)+'px';
+  }
+  action(){
+    const g=this.game;
+    const wish=g.name==='invite'&&g.action.wish;
+    const invitation=$('#invitation');
+    invitation.hidden=!wish;
+    if(wish) {
+      invitation.dataset.game=wish;
+      invitation.innerHTML=img(pictures[wish]||wish)+'<span>'+tr(asks[wish])+'</span>';
+      invitation.setAttribute('aria-label',tr(asks[wish])+' '+tr(words[wish]));
+      this.announce(tr('{0} asks to play {1}.',this.m.name,tr(words[wish])));
+      this.positionInvite();
+    }
+    document.body.classList.toggle('sleeping',g.asleep);
+    for(const id of ['dance','nap']){
+      const btn=this.dock.querySelector('[data-do="'+id+'"]'),active=g.name===id;
+      btn.setAttribute('aria-pressed',String(active));btn.querySelector('span').textContent=tr(active?(id==='nap'?'Wake':'Stop'):words[id]);
+      btn.title=btn.querySelector('span').textContent;btn.setAttribute('aria-label',btn.title);
+    }
+    document.body.classList.toggle('performing',g.dancing);
+    const key=g.gameActive?g.mode:g.asleep?'nap':g.dancing?'dance':g.name;
+    const help=modes[key]||(g.feelings.lonely>.3?['Hold for a cuddle','heart']:
+      g.feelings.bored>.4?['Tap a paw for a high five','tap']:
+        this.m.intro?['Rub to pet or drag up to lift','tap']:modes.home);
+    this.setGuide(...help);
+    $('meta[name=theme-color]').content=g.asleep?'#232758':'#ffb4c9';
+  }
+  mode(mode,score){
+    const active=mode!=='home',changed=document.body.dataset.mode!==mode;
+    document.body.dataset.mode=mode;
+    document.body.classList.toggle('playing',active);$('#modeBar').hidden=!active;
+    $('#gameTip').hidden=!active;
+    $('#playScore').textContent=score;
+    if(changed){
+      if(!active)this.controls(true);
+      $('#gameName').textContent=active?tr(words[mode]):'';
+      $('#gameTip button').hidden=mode!=='echo';
+      this.playGuide(active?modes[mode][0]:'');
+      this.tip.hidden=true;
+    }else if(active&&!this.m.calm){
+      $('.playScore').animate([{transform:'scale(1)'},{transform:'scale(1.19) rotate(-5deg)'},{transform:'scale(1)'}],{duration:280});
+    }
+    this.action();this.announce(active?tr(words[mode])+', '+score:tr('Back in the garden'));
+  }
+  playGuide(msg){
+    if($('#playHint').textContent!==tr(msg))$('#playHint').textContent=tr(msg);
+  }
+  fed(){
+    if(!this.m.intro){this.m.intro=true;this.updateMemory()}
+    if(!this.m.calm)$('#candyCard').animate([{transform:'scale(1)'},{transform:'scale(1.24) rotate(-5deg)'},{transform:'scale(1)'}],{duration:388});
+  }
+  hint(text,key='star'){
+    clearTimeout(this.timer);
+    this.tip.replaceChildren();
+    if(toyData[key]){
+      const im=new Image();im.src=toyData[key];im.alt='';this.tip.append(im);
+    }
+    this.tip.append(document.createTextNode(text));this.tip.hidden=false;
+    this.timer=setTimeout(()=>{this.tip.hidden=true},2050);
+  }
+  navigate(page,title) {
+    this.page=page;
+    this.curtain.hidden=false;this.dialog.dataset.page=page;
+    $('#dialogTitle').textContent=tr(title);this.dialog.scrollTop=0;
+    for(const n of ['#hud','#dockWrap','#touch','#modeBar','#gameTip','#fab'])$(n).inert=true;
+    if(document.documentElement.matches(':focus-within'))this.dialog.querySelector('.dismiss').focus({preventScroll:true});
+  }
+  close(refocus=true) {
+    const trigger=this.trigger;
+    this.page=this.tray='';this.trigger=null;
+    this.curtain.hidden=this.trayEl.hidden=true;
+    this.photo=null;this.content.replaceChildren();$('#choices').replaceChildren();
+    $('#dockWrap').classList.remove('hidden');
+    for(const n of ['#hud','#dockWrap','#touch','#modeBar','#gameTip','#fab'])$(n).inert=false;
+    document.body.classList.remove('selecting');
+    this.controls(this.showing);
+    if(refocus&&trigger?.isConnected)trigger.focus({preventScroll:true});
+    this.resize();
+  }
+  openTray(key){
+    this.tray=key;this.trayEl.dataset.tray=key;this.trayEl.hidden=false;
+    $('#trayLabel').textContent=tr(trayTitles[key]);
+    $('#dockWrap').classList.add('hidden');
+    document.body.classList.add('selecting');
+    const choices=$('#choices');
+    choices.innerHTML=trayOptions[key].map(id=>{
+      if(key==='dance')return '<button class="tile choice song" data-choice="'+id+'">'+songIcon(id)+'<span>'+tr(labels[id])+'</span></button>';
+      const art=key==='tricks'?'pose-'+id:key==='outfit'?'wear-'+id:pictures[id]||id;
+      return tile(id,art,true,key==='outfit'&&this.m.hat===id);
+    }).join('');
+    this.resize();
+    if(this.trigger?.matches(':focus-visible'))choices.querySelector('button').focus({preventScroll:true});
+  }
+  choose(id){
+    const mode=this.tray;
+    if(mode==='outfit'){
+      this.audio.sparkle(.96);this.game.feelings.notice('dress');
+      this.m.hat=id;this.updateMemory();
+      this.game.fx.spawn('twinkle',this.game.x,1.966,9);
+      this.game.begin('proud');this.game.buzz();
+      for(const b of $('#choices').children)b.setAttribute('aria-pressed',String(b.dataset.choice===id));
+      return;
+    }
+    this.close(false);
+    if(mode!=='play')this.tuck();
+    if(mode==='dance')this.game.act('dance',{song:id});
+    if(mode==='tricks')this.game.act(id);
+    if(mode==='feed'){
+      this.m.snack=id;this.updateMemory();
+      const direction=this.game.x>0?-1:1;
+      this.game.drop(direction*this.game.stage.limit*.72,2.638,id);
+    }
+    if(mode==='play')this.game.startGame(id);
+  }
+  async changeSetting(key){
+    if(key==='motion'&&['ask','denied'].includes(this.senses.status))this.m.motion=true;
+    else this.m[key]=!this.m[key];
+    if(key==='awake')this.awake.request();
+    if(key==='music')this.audio.setMusic(this.m.music,this.game.action.time);
+    if(key==='calm'&&this.m.calm)this.m.motion=false;
+    if(['motion','light','calm'].includes(key)){
+      if(!this.m.light)this.game.dim=0;
+      const request=this.senses.start(key==='motion');
+      this.updateMemory();this.refreshSwitches();
+      await request;
+    }
+    this.updateMemory();this.refreshSwitches();
+    if(key==='haptics'&&this.m.haptics)this.game.buzz(2);
+  }
+  refreshSwitches(){
+    if(this.page!=='settings')return;
+    for(const b of this.content.querySelectorAll('[data-option]')){
+      const key=b.dataset.option;
+      b.setAttribute('aria-checked',String(this.m[key]&&!b.disabled));
+    }
+    this.refreshSensors(this.senses.status);this.refreshAwake();
+  }
+  refreshSensors(status){
+    const row=$('#calibration');if(!row)return;
+    const option=this.content.querySelector('[data-option="motion"]');
+    option.setAttribute('aria-checked',String(this.m.motion&&!option.disabled&&['active','starting','unavailable'].includes(status)));
+    option.setAttribute('aria-busy',String(status==='requesting'));
+    const text={ask:'Allow motion to play by tilting.',active:'Hold your phone comfortably, then tap Recenter.',
+      requesting:'Waiting for Chrome to allow motion…',
+      starting:'Listening for motion…',denied:'Motion is blocked. Check Chrome’s motion sensor permissions.',unavailable:'No movement detected. Check sensor access.',off:''};
+    row.hidden=!this.m.motion||!this.senses.hasMotion||!status||status==='off';
+    row.querySelector('small').textContent=tr(text[status]||'');
+    const button=row.querySelector('button');
+    button.hidden=status==='starting'||status==='requesting';
+    button.textContent=tr(status==='active'?'Recenter':status==='ask'?'Allow':'Retry');
+  }
+  settings(){
+    this.navigate('settings','Settings');
+    const hardware=this.senses;
+    this.content.innerHTML='<label class="line language" for="language"><span class="glyph">'+icon('globe')+'</span><span class="label">'+tr('Language')+'</span><select id="language">'+
+      ['auto','en','nl','pt'].map((code,i)=>'<option value="'+code+'" '+(this.m.lang===code?'selected':'')+'>'+[tr('Automatic'),'English','Nederlands','Português'][i]+'</option>').join('')+'</select></label>'+
+      settings.filter(([id])=>id!=='light'||hardware.nativeInfo.light).map(([id,label,desc,ico])=>{
+      const off=id==='motion'&&!hardware.hasMotion||id==='haptics'&&!hardware.hasHaptics||id==='awake'&&!this.awake.api;
+      return '<button class="setting" data-option="'+id+'" role="switch" '+(off?'disabled':'')+' aria-label="'+tr(label)+'"><span class="glyph">'+icon(ico)+'</span><span class="label">'+tr(label)+'<small>' +tr(off?'Unavailable on this device':desc)+'</small></span><i class="switch"></i></button>'+
+        (id==='motion'?'<div class="calibration" id="calibration" hidden><small></small><button class="tiny" data-do="recenter">Recenter</button></div>':'');
+    }).join('')+
+      '<button class="line" data-do="phrases"><span class="glyph">'+icon('speak')+'</span><span class="label">'+tr('Alien phrasebook')+'</span><span class="arrow">'+icon('arrow')+'</span></button>'+
+      '<button class="line" data-do="help"><span class="glyph">'+icon('help')+'</span><span class="label">'+tr('How to play')+'</span><span class="arrow">'+icon('arrow')+'</span></button>'+
+      '<button class="line" data-do="profile"><span class="glyph">'+icon('heart')+'</span><span class="label">'+tr('Profile & stickers')+'</span><span class="arrow">'+icon('arrow')+'</span></button>'+
+      '<p class="fine">'+tr(this.saved?'Progress stays on this device.':'Storage is blocked. This visit won’t be saved.')+'</p>';
+    $('#language').addEventListener('change',e=>this.setLanguage(e.target.value));
+    this.install?.settings();
+    this.refreshSwitches();
+  }
+  refreshAwake(){
+    const el=$('[data-option="awake"] small');if(!el)return;
+    el.textContent=tr(({active:'Screen stays on while playing',unsupported:'Unavailable on this device',
+      denied:'Chrome couldn’t keep the screen on',asking:'Checking screen access…'})[this.awake.status]||'Screen may turn off');
+  }
+  phrases(){
+    this.navigate('phrases','Alien phrasebook');
+    this.content.innerHTML='<p>'+tr('Tap a phrase to hear it.')+'</p><div class="vocab">'+Object.entries(phrases).map(([k,[word,meaning,,art]])=>
+      '<button class="line" data-word="'+k+'">'+img(art)+'<span class="label">'+word+'<small>'+tr(meaning)+'</small></span><span class="glyph">'+icon('speak')+'</span></button>').join('')+'</div>';
+  }
+  profile(){
+    this.navigate('profile','Best friends');
+    const m=this.m,{level,progress,goal,pct}=bond(m);
+    this.content.innerHTML='<div class="bond">'+img('wear-'+m.hat)+'<div class="bondText"><b>'+tr('Friendship level {0}',level)+'</b><div class="bar"><span style="width:'+pct+'%"></span></div><small>'+progress+' / '+goal+' '+tr('hearts')+'</small><small>'+m.candies+' '+tr('treats eaten')+'</small></div></div>'+
+      '<label for="nickname">'+tr('Pet name')+'</label><form class="form-row"><input id="nickname" maxlength="12" autocomplete="off" placeholder="Crest"><button type="submit" class="primary">'+tr('Save')+'</button></form>'+
+      '<h3>'+tr('Sticker book')+'</h3><ul class="collection">'+milestones.map(([pic,name,unlock,desc])=>'<li class="'+(unlock(m)?'on':'off')+'">'+img(pic)+'<b>'+tr(name)+'</b><small>'+tr(unlock(m)?'Collected':desc)+'</small></li>').join('')+'</ul>'+
+      '<button class="line" data-do="help"><span class="glyph">'+icon('help')+'</span><span class="label">'+tr('How to play')+'</span><span class="arrow">'+icon('arrow')+'</span></button>';
+    $('#nickname').value=m.name;
+    this.content.querySelector('form').addEventListener('submit',e=>{
+      e.preventDefault();this.audio.pop(.841);
+      m.name=tidyName($('#nickname').value);this.updateMemory();
+      this.close();this.hint(tr('Hello, {0}!',m.name),'heart');
+      if(!this.game.busy&&!this.game.asleep)this.game.act('wave');
+    });
+  }
+  help(){
+    this.navigate('help','How to play');
+    this.content.innerHTML=guideEntries().map(([pic,name,desc])=>'<div class="help-block">'+img(pic)+'<div><b>'+name+'</b><p>'+desc+'</p></div></div>').join('');
+  }
+  takePhoto(){
+    const frame=this.scene.photo();
+    this.photo=frame.toDataURL('image/png');
+    this.audio.puff(.167,4764,.071);this.audio.puff(.182,2964,.085,.081);
+    this.game.buzz(2);
+    if(!this.m.calm)$('#flash').animate([{opacity:.67},{opacity:0}],{duration:307});
+    this.navigate('photo','Snapshot');
+    this.content.innerHTML='<img class="photo" id="shot" alt="'+tr('Snapshot of your pet')+'"><div class="photo-actions"><button class="pill" data-do="retake">'+tr('Retake')+'</button>'+
+      (window.CrestDevice?'<button class="primary" data-do="savePhoto">'+icon('download')+tr('Save')+'</button>':'<a class="primary" id="download" download="Crest-'+Date.now()+'.png">'+icon('download')+tr('Save')+'</a>')+
+      '</div><p class="fine" id="saveStatus" role="status"></p>';
+    $('#shot').src=this.photo;
+    if($('#download'))$('#download').href=this.photo;
+  }
+  click(e){
+    const el=e.target.closest('button,a');
+    if(!el||el.disabled)return;
+    const key=el.dataset.do;
+    if(el.dataset.word){
+      this.audio.say(el.dataset.word,.352,1,0,true);
+      if(!this.m.calm)el.querySelector('.glyph').animate([{scale:1},{scale:1.28},{scale:1}],{duration:415});
+      return;
+    }
+    if(key==='invite'){
+      if(this.game.name!=='invite'||this.game.action.wish!==el.dataset.game)return;
+      this.game.startGame(el.dataset.game);
+      this.audio.say('found',.27,1.041);return;
+    }
+    if(key!=='toggle')this.game.attend();
+    if(!el.dataset.choice)this.audio.pop(.97,.062,.088);
+    if(el.dataset.option){this.changeSetting(el.dataset.option);return}
+    if(el.dataset.choice){this.choose(el.dataset.choice);return}
+    if(!key)return;
+    if(key==='toggle'){
+      if(this.tray)this.close(false);
+      this.controls(!this.showing);this.game.buzz(0);return;
+    }
+    if(key==='close'){this.close();return}
+    if(key==='recenter'){
+      if(this.senses.status==='active'){
+        this.senses.motion.calibrate();this.game.buzz();el.textContent=tr('Done');
+        setTimeout(()=>{el.textContent=tr('Recenter')},920);
+      }else this.senses.start(true);
+      return;
+    }
+    if(key==='savePhoto'){
+      if(!this.photo)return;
+      el.disabled=true;$('#saveStatus').textContent=tr('Saving…');
+      window.CrestDevice.savePicture(this.photo.split(',')[1]);return;
+    }
+    if(key==='retake'){this.takePhoto();return}
+    if(key==='finish'){this.game.endGame();return}
+    if(key==='repeat'){this.game.repeatEcho();return}
+    if(this.tray)this.close(false);
+    if(!this.open)this.trigger=el;
+    if(key==='photo'){this.takePhoto();return}
+    if(['settings','profile','help','phrases'].includes(key)){this[key]();return}
+    if(this.game.asleep&&key!=='nap')this.game.act('wake');
+    if(key==='dance'&&this.game.dancing||key==='nap'){this.game.act(key);this.tuck();return}
+    if(trayOptions[key]){
+      if(key==='outfit'||key==='tricks'){
+        if(this.game.dancing)this.game.act('dance');
+        if(this.game.treats.length)this.game.act('idle');
+      }
+      this.openTray(key);
+    }
+  }
+  key(e){
+    if(e.key==='Escape'){if(this.back())e.preventDefault();return}
+    if(e.key==='Tab'&&this.page){
+      const elems=[...this.dialog.querySelectorAll('button:not([disabled]),a,input,select')].filter(o=>o.getClientRects().length);
+      const first=elems[0],last=elems.at(-1);
+      if(e.shiftKey&&document.activeElement===first){last.focus();e.preventDefault()}
+      else if(!e.shiftKey&&document.activeElement===last){first.focus();e.preventDefault()}
+      return;
+    }
+    if(this.page||e.ctrlKey||e.altKey||e.metaKey||e.repeat)return;
+    if(e.code==='Space'&&document.activeElement.matches('button,a'))return;
+    const g=this.game;
+    if(this.tray&&e.key!=='Escape')return;
+    const map={ArrowUp:'jump',KeyW:'wave',KeyD:'dance',KeyN:'nap',KeyP:'peekaboo',KeyS:'spin'};
+    if(g.gameActive&&['Digit1','Digit2','Digit3'].includes(e.code)){
+      g.toyDown((Number(e.code.at(-1))-2)*g.stage.spread,g.stage.tableY);
+    }else if(e.code==='Space'){
+      if(g.mode==='bubbles'&&g.bubbles.length){const b=g.bubbles[0];g.toyDown(b.x,b.y)}
+      else if(g.ball)g.tossTo(g.x,1.24);
+      else if(g.mode==='flies'){const b=g.play.bugs[0];if(b)g.toyDown(b.x,b.y)}
+      else if(g.mode==='echo')g.repeatEcho();
+      else if(g.gameActive)return;
+      else g.drop(g.x>0?-.63:.63,2.821);
+    }else if(map[e.code])g.act(map[e.code]);
+    else if(e.code==='KeyT'){this.controls(true);this.openTray('tricks')}
+    else if(e.code==='KeyM')this.controls(!this.showing);
+    else if(e.code==='KeyC')this.takePhoto();
+    else return;
+    e.preventDefault();
+  }
+}
+function songIcon(id){
+  if(id==='dance'||id==='drumset')return img(id==='dance'?'dance':'drum');
+  if(id==='rock')return '<svg viewBox="0 0 64 64"><g transform="rotate(-46 32 32)"><path fill="#f35a85" stroke="#d33968" stroke-width="2" d="M25 19C13 20 1 11-2 28s10 21 21 16 15 3 19-4Q29 36 32 30Q28 24 38 22Q32 17 25 19Z"/><rect x="17" y="28" width="48" height="7" rx="3" fill="#613568"/><rect x="58" y="26" width="12" height="11" rx="4" fill="#fec252"/><path d="M12 24v14m8-13v13" stroke="white" stroke-width="4"/><circle cx="7" cy="27" r="3" fill="#ffe5aa"/></g></svg>';
+  return '<svg viewBox="0 0 64 64"><defs><linearGradient id="danceglow" x2="0.5" y2="1"><stop stop-color="#b779ff"/><stop offset="1" stop-color="#5643a1"/></linearGradient></defs><circle cx="32" cy="32" r="26" fill="url(#danceglow)"/><circle cx="32" cy="32" r="20" fill="#493481"/><path d="M10 33h8l5-12 5 25 7-34 7 28 4-9h9" fill="none" stroke="#69ffff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+}
