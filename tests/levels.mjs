@@ -86,6 +86,48 @@ try {
     assert.deepEqual(max,frames.at(-1));
     console.log(song,hat,'full',max.triangles,'minimum',min.triangles,'draw calls',min.calls);
   }
+  // A reused background must never skip a live pose, a burst at contact,
+  // a song switch or the first frame back in the garden.
+  const stageFrames=await page.evaluate(()=>{
+    const {game:g,scene:s}=__crest;
+    const draw=s.pet.draw,paint=g.fx.paint;
+    let effects=0,poses=0;
+    s.pet.draw=function(p){poses++;return draw.call(this,p)};
+    g.fx.paint=function(c,layer){effects++;return paint.call(this,c,layer)};
+    const frames=[];
+    const render=()=>{
+      g.step(1/60);
+      s.draw();
+      if(s.sky.hidden!==s.fxCanvas.hidden)throw new Error('inconsistent stage layers');
+      frames.push([poses,effects,s.fxCanvas.hidden]);
+    };
+    try{
+      perform('rock','plain',false);
+      s.quality.level=5;s.fitLayers();
+      render();render();
+      g.jam.flash(0,1.3);
+      render();render();
+      g.changeSong(1);
+      render();render();
+      s.quality.level=6;s.fitLayers();
+      render();render();
+      const last=s.stageDay;
+      if(!last||last.width!==s.bgCanvas.width)throw new Error('missing scaled landscape');
+      g.dim=.75;g.step(.25);
+      render();
+      if(!s.stageDark||last!==s.stageDay)throw new Error('night transition lost the stage');
+      g.dim=g.night=0;
+      g.begin('idle');
+      render();
+    }finally{
+      s.pet.draw=draw;g.fx.paint=paint;
+    }
+    return frames;
+  });
+  assert.deepEqual(stageFrames,[
+    [1,1,true],[2,1,true],[3,2,true],[4,2,true],
+    [5,3,true],[6,3,true],[7,4,true],[8,4,true],[9,5,true],[10,6,false]
+  ]);
   // Compare the mobile shader with the full-resolution outline in a common
   // crop. A missing tongue, flat smile or broken frown changes this mask.
   const expressions=await page.evaluate(()=>{

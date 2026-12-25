@@ -47,7 +47,7 @@ export class Jam {
   constructor(game,song){
     this.g=game;this.song=songs.includes(song)?song:songs[0];
     this.tempo=bpm[this.song]/60;this.beat=0;
-    this.notes=[];this.answers=[];this.lastInput=-4;this.lastHit=-4;
+    this.notes=[];this.answers=[];this.lastInput=-4;this.lastHit=-4;this.lastFlash=-4;
     this.pulses=[0,0,0,0,0];this.side=1;this.energy=0;this.joy=0;
     this.section=0;this.lastCheer=-8;this.count=0;this.output=0;this.echo=0;
     this.startX=game.x;this.flair=0;this.rockBounce=0;this.lastSlot=-1;this.lastSwipe=-4;
@@ -61,6 +61,7 @@ export class Jam {
     return this.drummer&&padAt(x-this.g.shownX,y,true)>=0;
   }
   flash(x,y){
+    this.lastFlash=this.beat;
     const g=this.g;
     g.fx.spawn('twinkle',x,y,4,.83);
     const side=x<g.shownX?-1:1;

@@ -40,7 +40,7 @@ In **Drum solo**, tap either cymbal, the blue snare, the purple tom or the star 
 
 The arrows beside the song title switch tracks in the current mode. Tap the title to pick a specific song, or the square to stop. Music is optional. Sound effects begin with the first interaction.
 
-Crest targets 30 FPS or better during play. It measures delivered frames and reduces the cost of shadows, lights, fur, particles and rendering resolution when needed. On slower phones, the game also simplifies instruments and accessories and draws facial expressions directly on the body. Detail returns gradually as performance recovers. Photos always use the detailed model. Tilt, vibration and screen wake lock depend on device and browser permissions. Crest needs WebGL 2.
+Crest targets 30 FPS or better during play. It measures delivered frames and reduces the cost of shadows, lights, fur, particles and rendering resolution when needed. On slower phones, the game also simplifies instruments and accessories and draws facial expressions directly on the body. At the two lowest settings, a song reuses a smaller copy of the garden and refreshes the stage lights less often. Crest and the instruments keep moving on every frame, and a tap still lights up the stage at the moment of contact. Detail returns gradually as performance recovers. Photos always use the detailed model. Tilt, vibration and screen wake lock depend on device and browser permissions. Crest needs WebGL 2.
 
 ## Development
 

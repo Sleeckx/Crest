@@ -12,6 +12,16 @@ function film(canvas,w,h,dpr){
   canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);
   const c=canvas.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);return c;
 }
+// The static sky is much larger than the effects layer on high-DPI phones.
+// Cache it at the layer's actual pixel dimensions for a single opaque blit.
+function scaledSky(sky,{width,height}){
+  const c=document.createElement('canvas');
+  c.width=width;c.height=height;
+  const ctx=c.getContext('2d',{alpha:false});
+  ctx.imageSmoothingQuality='medium';
+  ctx.drawImage(sky,0,0,width,height);
+  return c;
+}
 function drawShadow(c,s,game,simple=false){
   const u=s.u*game.petScale,p=game.pose,X=s.px(game.shownX),Y=s.py(game.pathY);
   const air=max(0,p.air);
@@ -238,6 +248,7 @@ export class Scene {
     this.bg=film(this.bgCanvas,w,h,min(this.dpr,background));
     this.fg=film(this.fxCanvas,w,h,min(this.dpr,foreground));
     this.fgDirty=false;
+    this.stageJam=this.stageDay=this.stageDark=null;
     this.game.fx.density=this.quality.settings.particles;
     document.body.classList.toggle('lean',this.quality.level>=2);
     this.fitPet();
@@ -252,6 +263,32 @@ export class Scene {
     this.quality.reset();
     this.draw();
   }
+  stageEffects(c){
+    const g=this.game;
+    danceLights(c,g,this.stage,this.quality.settings.lights);
+    drawShadow(c,this.stage,g,true);
+    g.fx.paint(c,'all');
+  }
+  drawStage(){
+    const g=this.game;
+    // Keep posing the pet and instruments on every frame. Reuse background
+    // effects briefly between taps, never across a song or quality change.
+    if(this.stageJam===g.jam&&this.stageFlash===g.jam.lastFlash&&
+       g.clock-this.stageTime<.053&&g.calm===this.stageCalm)return;
+    this.stageCalm=g.calm;
+    this.stageJam=g.jam;
+    this.stageFlash=g.jam.lastFlash;
+    this.stageTime=g.clock;
+    const c=this.bg;
+    c.save();c.resetTransform();
+    c.drawImage(this.stageDay??=scaledSky(this.day,this.bgCanvas),0,0);
+    if(this.dark&&this.night>.001){
+      c.globalAlpha=this.night;
+      c.drawImage(this.stageDark??=scaledSky(this.dark,this.bgCanvas),0,0);
+    }
+    c.restore();
+    this.stageEffects(c);
+  }
   draw(){
     const g=this.game,s=this.stage,{w,h,u}=s,p=g.pose;
     if(!p.arms)solveRig(p);
@@ -262,9 +299,15 @@ export class Scene {
     if(this.dark&&this.night!==p.night) {
       this.night=p.night;this.dark.style.opacity=p.night.toFixed(3);
     }
+    const {lights,singleLayer,shadow:style}=this.quality.settings;
+    const compactStage=g.performing&&!g.treats.length&&!!singleLayer;
+    if(this.sky.hidden!==compactStage)this.sky.hidden=this.fxCanvas.hidden=compactStage;
+    this.pet.place(s.px(g.shownX),s.py(p.air+g.pathY),u);
+    this.pet.draw(p);
+    if(compactStage)return this.drawStage();
+    this.stageJam=null;
     const bg=this.bg;
     bg.clearRect(0,0,w,h);
-    const {lights,singleLayer,shadow:style}=this.quality.settings;
     const simple=style==='simple';
     if(lights!=='low'||!g.performing)ornaments(bg,s,this.art,g);
     if(g.performing)danceLights(bg,g,s,lights);
@@ -276,16 +319,9 @@ export class Scene {
     if(p.hits&&!simple)shadow(bg,s.px(g.shownX),s.floor+.036*u,1.817*u,.256*u,.519*p.instrumentScale,'#612852');
     const toy=companionToy(g);
     if(!simple&&toy&&!toy.held&&toy.size>.02)shadow(bg,s.px(toy.x),s.floor+.062*u,toy.size*u*.744,u*.117,.278/(1+toy.y*.526));
-    const x=s.px(g.shownX);
-    this.pet.place(x,s.py(p.air+g.pathY),u);this.pet.draw(p);
     const c=this.fg;
     if(this.fgDirty)c.clearRect(0,0,w,h);
-    // Keep party notes off the eyes. On a struggling phone draw all the music
-    // effects on the light layer, avoiding an extra full-screen upload.
-    if(g.performing){
-      g.fx.paint(bg,singleLayer?'all':'behind');
-      if(singleLayer&&!g.treats.length){this.fgDirty=false;return}
-    }
+    if(g.performing)g.fx.paint(bg,singleLayer?'all':'behind');
     this.fgDirty=!!(dizzy||g.gameActive||toy||g.treats.length||g.ball||g.bubbles.length||g.fx.list.length);
     if(!this.fgDirty)return;
     if(dizzy)dizzyStars(c,g,s,this.art,true);
@@ -317,12 +353,13 @@ export class Scene {
     if(this.dark&&this.night>.001){
       ctx.globalAlpha=this.night;ctx.drawImage(this.dark,0,0,w,h);ctx.globalAlpha=1;
     }
-    ctx.drawImage(this.bgCanvas,0,0,w,h);
+    if(this.stageJam&&this.stageJam===g.jam)this.stageEffects(ctx);
+    else ctx.drawImage(this.bgCanvas,0,0,w,h);
     this.pet.resize(u,max(2.27,extra));
     this.pet.draw(g.pose);
     const {left,top,right,bottom}=this.pet.camera;
     ctx.drawImage(this.glass,x+left*u,y-top*u,(right-left)*u,(top-bottom)*u);
-    ctx.drawImage(this.fxCanvas,0,0,w,h);
+    if(!this.stageJam)ctx.drawImage(this.fxCanvas,0,0,w,h);
     this.fitPet();
     this.pet.draw(g.pose);
     this.quality.reset();
