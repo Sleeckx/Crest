@@ -58,7 +58,10 @@ try {
       if(issues.length){errors.push([width,issues]);console.log(width,issues)}
       if(width===320||width===360&&['outfit','settings','dance','sing'].includes(sheet))
         await page.screenshot({path:'check-results/pt-'+width+'-'+sheet+'.png',scale:'css'});
-      if(sheet==='phrases')assert.match(await page.textContent('#content'),/Tenho saudades tuas/);
+      if(sheet==='phrases'){
+        const words=await page.textContent('#content');
+        assert.match(words,/Olá, amiguinho!/);assert.doesNotMatch(words,/Tenho saudades tuas/);
+      }
       if(sheet==='help')assert.match(await page.textContent('#content'),/telemóvel/);
     }
     console.log('Checked menus, profile, phrases and help',width,height);

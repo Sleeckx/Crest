@@ -115,7 +115,7 @@ body.sleeping .tile[aria-pressed=true]{background:#fff5be}
 #tray[data-tray="tricks"] .tile{--tile:min(9vw,11.1vh,98px);font-size:min(1.48vw,1.95vh,17px)}
 #tray[data-tray="play"] .tile{--tile:clamp(94px,13.67vh,135px)}
 @keyframes slide{from{transform:translate(-50%,24px);opacity:0}to{transform:translate(-50%,0);opacity:1}}
-#curtain{position:absolute;inset:0;display:grid;place-items:center;background:#45213e45;backdrop-filter:blur(7px);padding:calc(var(--top) + 18px) calc(var(--right) + 14px) calc(var(--bottom) + 18px) calc(var(--left) + 14px);animation:fade .19s}
+#curtain{touch-action:none;position:absolute;inset:0;display:grid;place-items:center;background:#45213e45;backdrop-filter:blur(7px);padding:calc(var(--top) + 18px) calc(var(--right) + 14px) calc(var(--bottom) + 18px) calc(var(--left) + 14px);animation:fade .19s}
 @keyframes fade{from{opacity:0}to{opacity:1}}
 #dialog{
   width:min(430px,100%);max-height:calc(100dvh - var(--top) - var(--bottom) - 38px);

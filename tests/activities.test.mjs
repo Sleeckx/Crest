@@ -152,7 +152,7 @@ test('requests use the idle window, respect an open panel, and vary their games'
     else {g.startGame(wish);assert.equal(g.mode,wish);g.endGame();assert.ok(g.nextAsk>g.clock+40)}
   }
   assert.equal(new Set(wishes).size,games.length);
-  step(190);assert.equal(g.feelings.lonely,1);
+  until(()=>g.asleep,118);assert.equal(g.feelings.alone,0);
 });
 test('all games handle touch cancellation, arm and foot clearance, and mid-flight exit',()=>{
   for(const mode of games){
@@ -175,30 +175,30 @@ test('all games handle touch cancellation, arm and foot clearance, and mid-fligh
   }
 });
 
-test('a five-minute idle visit has solo play, two quiet calls at most and no rewards or penalties',()=>{
+test('a five-minute visit has self-play, peaceful naps and no cries, penalties or rewards',()=>{
   const {g,frame,events,step}=create();
   const history=[];
   for(let i=0;i<60*300;i++){
     frame();
     if(history.at(-1)?.name!==g.name)history.push({name:g.name,at:g.clock,prop:g.action.prop});
     assert.ok(Number.isFinite(g.shownX));
+    assert.equal(g.pose.sad,0);assert.equal(g.pose.tear,0);
   }
   const solos=history.filter(a=>a.name==='solo');
   assert.ok(solos.length>=2);
   for(let i=1;i<solos.length;i++)assert.notEqual(solos[i].prop,solos[i-1].prop);
   const ask=history.find(a=>a.name==='fetch'),invite=history.find(a=>a.name==='invite');
   assert.ok(ask.at>12&&invite.at-ask.at>3.7);
-  const calls=history.filter(a=>a.name==='call');
-  assert.ok(calls.length>0&&calls.length<=2);
-  assert.ok(calls[0].at>106&&calls[0].at<132);
-  if(calls.length>1)assert.ok(calls[1].at-calls[0].at>=44);
-  assert.ok(!history.some(a=>a.at>107&&['solo','fetch','invite','proud','wink'].includes(a.name)));
-  assert.ok(events.some(e=>e[0]==='say'&&e[1]==='call'));
+  const naps=history.filter(a=>a.name==='nap');
+  assert.equal(naps.length,2);
+  assert.ok(naps[0].at>96&&naps[0].at<118);
+  assert.equal(history.filter(a=>a.name==='wake').length,2);
+  assert.ok(!history.some(a=>['call','reach','wait'].includes(a.name)));
+  assert.ok(!events.some(([k,v])=>k==='say'&&['missing','call','whimper'].includes(v)));
   assert.ok(events.some(e=>e[0]==='say'&&['ask','wonder'].includes(e[1])));
-  assert.ok(g.pose.sad>.99&&g.pose.tear>.72);
   assert.equal(g.memory.stars,0);assert.equal(g.memory.candies,0);
   g.down(g.x,1.121);step(.58);
-  assert.ok(g.feelings.reunion>.53);assert.equal(g.feelings.calls,0);assert.ok(g.pose.sad<.1);
+  assert.equal(g.feelings.alone,0);
   assert.equal(g.name,'cuddle');g.up(g.x,1.124);assert.equal(g.memory.cuddles,1);
 });
 
@@ -299,14 +299,14 @@ test('playing hard brings on a short nap after the last jump, never during the g
     const start=g.clock;
     step(10);
     assert.equal(g.feelings.fatigue,0);assert.equal(g.feelings.alone,0);
-    assert.equal(g.feelings.calls,0);assert.equal(g.feelings.reunion,0);
+    assert.equal(g.feelings.reunion,0);
     assert.equal(g.pose.tear,0);assert.equal(g.pose.sad,0);assert.equal(g.pose.open,0);
     until(()=>g.name==='wake',16);
     assert.ok(g.clock-start>=17&&g.clock-start<=24.05);
     assert.ok(g.nextAsk-g.clock>=22);
     assert.deepEqual(events.filter(([k,v])=>k==='say'&&['yawn','sleep','coo'].includes(v)).slice(-3).map(e=>e[1]),['yawn','sleep','coo']);
     until(()=>g.name==='idle',3);
-    assert.ok(g.pose.smile>.8&&g.feelings.bored===0&&g.feelings.lonely===0);
+    assert.ok(g.pose.smile>.8&&g.feelings.bored===0);
     assert.equal(g.memory.stars,stars);assert.equal(g.memory.tricks.length,0);
   }
   const quiet=create('pairs');quiet.step(27);
@@ -337,13 +337,13 @@ test('menu, snack, lift, song, game and leaving the app defer dozing off',()=>{
 });
 test('voluntary sleep resets both clocks and keeps the selected wake-up gesture',()=>{
   const {g,step}=create();
-  g.feelings.away(180);g.feelings.calls=2;g.feelings.exert(1);
+  g.feelings.away(180);g.feelings.exert(1);
   g.act('nap');step(77);
-  assert.equal(g.name,'nap');assert.equal(g.feelings.calls,0);
+  assert.equal(g.name,'nap');
   assert.equal(g.feelings.fatigue,0);assert.equal(g.feelings.alone,0);
   assert.equal(g.pose.tear,0);assert.equal(g.pose.sad,0);
-  g.act('nap');step(2.51);
-  assert.equal(g.feelings.lonely,0);assert.equal(g.feelings.bored,0);
+  g.act('nap');assert.equal(g.feelings.alone,0);step(2.51);
+  assert.ok(g.feelings.alone<.81);assert.equal(g.feelings.bored,0);
   assert.ok(g.feelings.fatigue<.02);assert.ok(g.nextAsk>g.clock+19);
   const energy=g.feelings.fatigue;g.resume(36000);
   assert.equal(g.feelings.fatigue,energy);
@@ -351,11 +351,11 @@ test('voluntary sleep resets both clocks and keeps the selected wake-up gesture'
 test('a long quiet visit ends with a peaceful rest, then a fresh idle cycle',()=>{
   const {g,step,until}=create(undefined,390,746,30);
   g.feelings.energySpan=355;
-  step(318);assert.ok(g.feelings.lonely===1&&g.feelings.calls===2);
-  until(()=>g.asleep,60);step(1.3);
+  step(89);assert.ok(g.feelings.bored&&!g.feelings.tired);
+  until(()=>g.asleep,30);step(1.3);
   assert.equal(g.feelings.alone,0);assert.equal(g.feelings.tired,false);
   assert.equal(g.pose.sad,0);assert.equal(g.pose.tear,0);assert.equal(g.pose.drips,null);
   until(()=>g.name==='wake',26);step(14);
-  assert.ok(!g.feelings.bored&&!g.feelings.lonely&&!g.feelings.calls);
+  assert.ok(!g.feelings.bored&&!g.feelings.tired);
   assert.equal(g.memory.stars,0);assert.equal(g.memory.candies,0);
 });

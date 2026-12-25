@@ -39,7 +39,7 @@ try{
   await p.screenshot({path:'check-results/nap-dream.png'});
   const sleeping=await p.evaluate(()=>{
     const {game:g}=__crest;
-    return [g.feelings.alone,g.feelings.fatigue,g.feelings.calls,g.pose.open,g.action.duration];
+    return [g.feelings.alone,g.feelings.fatigue,g.pose.tear,g.pose.open,g.action.duration];
   });
   assert.deepEqual(sleeping.slice(0,4),[0,0,0,0]);
   assert.ok(sleeping[4]>=17&&sleeping[4]<=24);

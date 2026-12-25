@@ -1,5 +1,6 @@
 import {RenderQuality,modestDevice} from './quality.js';
 import {Puppet} from './puppet.js';
+import {mouthPoint} from './mouth.js';
 import {solveRig} from './rig.js';
 import {PI,TAU,sin,cos,min,max,ramp,mix,clamp} from './math.js';
 import {sticker,sparkle,shadow,oval} from './effects.js';
@@ -74,10 +75,10 @@ function sweets(c,game,s,model,art) {
     let {x,y,angle,size,attach}=p;
     const k=s.u;
     if(attach>0){
-      const hands=model.project('catch'),mouth=model.project('mouth');
+      const hands=model.project('catch'),mouth=mouthPoint(game);
       const biting=p.mouth||0;
-      x=mix(x,game.x+mix(hands.x,mouth.x,biting),attach);
-      y=mix(y,game.pose.air+mix(hands.y+.082,mouth.y-.057,biting),attach);
+      x=mix(x,mix(game.shownX+hands.x,mouth.x,biting),attach);
+      y=mix(y,mix(game.pathY+game.pose.air+hands.y+.082,mouth.y,biting),attach);
     }
     const px=s.px(x),py=s.py(y);
     c.save();

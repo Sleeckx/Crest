@@ -131,7 +131,7 @@ test('all animated head tips and the raised paw respond to touch',()=>{
     assert.ok(g.hit(g.x+hand.x,hand.y+p.air));
   }
 });
-test('opening a long-absent save or resuming never adds lonely time',()=>{
+test('opening a long-absent save or resuming never ages the garden timers',()=>{
   const {g,step}=setup();
   const memory=normalize({lastSeen:Date.now()-86400000,candies:8,stars:33});
   const fresh=new Game(g.stage,memory,g.sound,g.fx);
@@ -143,10 +143,10 @@ test('opening a long-absent save or resuming never adds lonely time',()=>{
   assert.equal(g.name,'hi');
   assert.equal(g.feelings.bored,0);
   assert.equal(g.pose.sad,0);
-  g.feelings.away(150);g.begin('call',{auto:true});
-  step(.8);assert.ok(g.pose.sad>.5);
-  g.resume(45);step(.1);
-  assert.equal(g.feelings.lonely,0);
+  g.feelings.away(85);g.begin('idle');
+  step(.8);assert.ok(g.feelings.bored>.5);
+  g.resume(45);assert.equal(g.feelings.alone,0);
+  step(.1);assert.ok(g.feelings.alone<=.101);
   assert.equal(g.pose.sad,0);assert.equal(g.pose.tear,0);
   assert.ok(g.feelings.reunion>.5);
   g.startGame('ball');const b=g.ball;
@@ -158,11 +158,11 @@ test('opening a long-absent save or resuming never adds lonely time',()=>{
 test('idle time in the garden and gestures never deduct points',()=>{
   const {g,step}=setup();
   g.memory.stars=98;g.memory.candies=12;g.feelings.away(3600);
-  step(3);assert.equal(g.feelings.lonely,1);
+  step(3);assert.equal(g.feelings.tired,true);
   assert.equal(g.memory.stars,98);assert.equal(g.memory.candies,12);
   g.down(g.x,1.18);g.up(g.x,1.18);
-  assert.equal(g.feelings.lonely,0);
-  assert.ok(g.feelings.reunion>.9);
+  assert.equal(g.feelings.alone,0);
+  assert.ok(g.feelings.reunion>.8);
   assert.equal(g.memory.stars,99);
 });
 test('a ball volley, bubble pops, and leaving play do not steal the next gesture',()=>{

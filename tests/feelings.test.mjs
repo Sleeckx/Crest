@@ -31,17 +31,17 @@ test('recent reactions are not replayed back to back',()=>{
     assert.equal(f.pick(i*7+1),undefined);
   }
 });
-test('boredom, loneliness, and reunion follow time spent alone',()=>{
+test('quiet time leads to self-play and sleep, and only advances when unoccupied',()=>{
   const f=new Personality();
   f.step(29);assert.equal(f.bored,0);
   f.step(14);assert.ok(f.bored>.4&&f.bored<1);
-  f.step(16);assert.equal(f.bored,1);assert.equal(f.lonely,0);
-  f.step(300,true);assert.equal(f.lonely,0);
-  f.step(61);assert.ok(f.lonely>.5&&f.lonely<1);
-  f.step(38);assert.equal(f.lonely,1);
-  assert.ok(f.attend()>=1);
-  assert.deepEqual([f.bored,f.lonely,f.reunion],[0,0,1]);
-  f.step(3);assert.equal(f.reunion,0);
+  assert.equal(f.occupation(),'solo');
+  f.step(16);assert.equal(f.bored,1);assert.equal(f.tired,false);
+  f.step(300,true);assert.equal(f.alone,59);
+  f.step(51);assert.equal(f.tired,true);assert.equal(f.occupation(),undefined);
+  assert.ok(f.attend()>.8);
+  assert.deepEqual([f.bored,f.tired,f.alone],[0,false,0]);
+  assert.ok(f.reunion>.8);f.step(3);assert.equal(f.reunion,0);
 });
 test('prevents a sustained acceleration or screen rotation from counting as a shake',()=>{
   let shakes=0;const m=new MotionFilter(()=>shakes++);

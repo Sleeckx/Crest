@@ -1,6 +1,7 @@
 import {tr} from './lang.js';
 import {PI,abs,clamp,damp,hypot,max,min,mix,pick,ramp,rand,sin} from './math.js';
 import {treats} from './memory.js';
+import {mouthPoint,firstBite,lastBite} from './mouth.js';
 
 function shuffle(items) {
   const a=items.slice();
@@ -185,12 +186,15 @@ export class Pairs extends Activity {
     }else if(p.phase==='clear'&&t>2.212)this.deal();
     else if(p.phase==='guess'&&this.chosen.length&&t>2.643&&!this.hint)this.help();
   }
+  cardAt(x,y){
+    return this.cards.find(c=>{
+      const a=this.pos(c.i);return abs(x-a.x)<a.size*.548&&abs(y-a.y)<a.size*.58;
+    });
+  }
   down(x,y) {
     const {p,g}=this;
     if(p.phase!=='guess')return;
-    const c=this.cards.find(c=>{
-      const a=this.pos(c.i);return abs(x-a.x)<a.size*.548&&abs(y-a.y)<a.size*.58;
-    });
+    const c=this.cardAt(x,y);
     if(!c||this.chosen.includes(c)||c.found)return;
     this.p.wiggle=0;
     if(this.hint)this.hint.glow=0;
@@ -227,6 +231,29 @@ export class Snacks extends Activity {
     return min(s.ceiling-.592,3.471);
   }
   plate(i){return {x:(i-1)*this.s.spread,y:this.s.tableY}}
+  get plateSize(){return min(1.241,this.s.spread*.909)}
+  served(i){return this.order.slice(0,this.item).includes(this.food[i])}
+  // A tap launches from the centre of the plate. A drag launches from
+  // the last displayed position, even if the finger is already at the lips.
+  snack(i){
+    const d=this.dragged;
+    if(d?.i===i&&d.move>.082)return {x:d.x,y:d.y+.087,size:1.048,angle:0};
+    const {x,y}=this.plate(i);
+    return {x,y:y+.086,size:.884*this.plateSize,angle:Math.cos(this.p.time*3+i)*.058};
+  }
+  flight(){
+    const d=this.munch,t=this.p.phaseTime,to=mouthPoint(this.g);
+    const f=ramp(0,d.arrival,t);
+    // Bend sideways as the snack lifts, and ease into the mouth from
+    // below. Once it gets there, follow both lips through every chew.
+    const curve=4*f*(1-f);
+    const x=mix(d.x,to.x,f)+d.bow*curve;
+    const y=mix(d.y,to.y,f)-min(.126,max(0,to.y-d.y)*.119)*curve;
+    const bite=ramp(firstBite-.036,firstBite+.053,t);
+    const swallow=ramp(lastBite-.122,lastBite,t);
+    const size=mix(d.size,.356,f)*(1-.439*bite)*(1-swallow);
+    return {x,y,size,angle:mix(d.angle,0,f)+curve*.232};
+  }
   step(dt){
     const {p,g}=this,t=p.phaseTime;
     if(this.dragged)p.watch(this.dragged.x,this.dragged.y);
@@ -243,15 +270,15 @@ export class Snacks extends Activity {
     }
     if(p.phase==='eat'){
       p.watch(0,1.028,.617);
-      if(t>.408&&!this.munch.bit){
+      if(t>=firstBite&&!this.munch.bit){
         this.munch.bit=true;
-        g.bite(this.goal,0,.419);
-        g.fx.spawn('crumb',0,1,7,.6);g.buzz();
+        g.bite(this.goal,0,.419,7);g.buzz();
       }
-      if(t>.704&&!this.munch.chewed){
+      if(t>=lastBite&&!this.munch.chewed){
         this.munch.chewed=true;
-        g.bite(this.goal,1,.403);g.fx.spawn('crumb',0,1,4,.55);
-        g.feelings.notice('food');p.celebrate(0,1.2,true);
+        g.bite(this.goal,1,.403,4);
+        const {x,y}=mouthPoint(g);
+        g.feelings.notice('food');p.celebrate(x,y,true);
         g.events.fed?.(this.goal);
       }
       if(t>1.215){
@@ -265,13 +292,20 @@ export class Snacks extends Activity {
     }
     if(p.phase==='cheer'&&t>1.203)this.start();
   }
-  down(x,y){
-    if(!['guess','show'].includes(this.p.phase))return;
-    if(y>this.thought-.529||y>.492&&y<2.14&&abs(x)<1.16){
-      this.p.guide('Take another peek');this.p.phaseTo('show');return;
-    }
+  overFood(x,y){
     const i=Math.round(x/this.s.spread)+1;
-    if(i<0||i>2||abs(y-this.s.tableY)>.692)return;
+    return i>=0&&i<=2&&!this.served(i)&&abs(y-this.s.tableY-.086)<this.plateSize*.453;
+  }
+  remind(){
+    if(!this.dragged&&['guess','show'].includes(this.p.phase)){
+      this.p.guide('Take another peek');this.p.phaseTo('show');
+    }
+  }
+  down(x,y){
+    if(!['guess','show'].includes(this.p.phase)||this.dragged)return;
+    if(y>this.thought-.529){this.remind();return}
+    const i=Math.round(x/this.s.spread)+1;
+    if(i<0||i>2||abs(y-this.s.tableY)>.692||this.served(i))return;
     this.dragged={i,x,y,dx:x,dy:y,move:0};
     this.g.sound.clip('tap',.253,1.336);
   }
@@ -282,14 +316,18 @@ export class Snacks extends Activity {
   }
   up(x,y,cancel){
     const d=this.dragged;if(!d)return;
+    const from=this.snack(d.i),to=mouthPoint(this.g);
     this.dragged=null;
-    if(cancel||d.move>.186&&hypot(x,y-1.094)>1.24)return;
+    if(cancel||d.move>.186&&hypot(x-to.x,y-to.y)>1.24)return;
     if(this.goal!==this.food[d.i]){
       this.wrong=d.i;this.p.wiggle=.945;this.p.phaseTo('retry');
       this.p.guide('A different one, please');
       this.g.sound.say('mew',.189,1.035);return;
     }
-    this.munch={...d,bit:false,chewed:false};
+    const distance=hypot(from.x-to.x,from.y-to.y);
+    const arrival=clamp(.107+.184*distance,.12,firstBite-.078);
+    const bow=clamp(from.x-to.x,-1,1)*min(.167,.112*distance);
+    this.munch={i:d.i,...from,arrival,bow,bit:false,chewed:false};
     this.p.guide('Mmm…');this.p.phaseTo('eat');
   }
   shake(){if(['guess','show'].includes(this.p.phase))this.peek()}

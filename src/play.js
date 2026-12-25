@@ -300,16 +300,16 @@ export class Play {
       break;
     }
   }
+  bugAt(x,y,padded=true){
+    return this.bugs.find(b=>hypot(b.x-x,b.y-y)<(padded?max(.484,34/this.stage.u):.368*ramp(0,.334,b.age)));
+  }
   lead(x,y){
-    const s=this.stage,g=this.g;
+    const s=this.stage;
     this.halo={x:clamp(x,.319-s.half,s.half-.319),y:clamp(y,.134,s.ceiling-.285),time:this.time};
     this.guide('Lead the way · Tap a firefly to hop');
     this.userPlays++;
-    for(const bug of this.bugs){
-      if(hypot(bug.x-x,bug.y-y)<max(.484,34/s.u)){
-        this.halo.bug=bug;this.halo.time+=.261;break;
-      }
-    }
+    const bug=this.bugAt(x,y);
+    if(bug){this.halo.bug=bug;this.halo.time+=.261}
   }
   flyStep(dt){
     const g=this.g,s=this.stage;
@@ -473,6 +473,27 @@ export class Play {
       g.fx.spawn('twinkle',(this.winner-1)*s.spread,s.tableY+.32,6,.47);
     }
   }
+  bubbleAt(x,y,padded=true){
+    let chosen=null,best=Infinity;
+    for(const b of this.g.bubbles){
+      const d=hypot(b.x-x,b.y-y);
+      const radius=padded?max(b.r+.126,25/this.stage.u):b.r*ramp(0,.27,b.age)+.031;
+      if(d<=radius&&d<best){best=d;chosen=b}
+    }
+    return chosen;
+  }
+  // Foreground toys win over Crest only where they are drawn. Generous
+  // touch padding still applies around them on the empty playfield.
+  overToy(x,y){
+    const b=this.g.ball;
+    if(b)return hypot(b.x-x,b.y-y)<b.r*1.08;
+    if(this.mode==='bubbles')return !!this.bubbleAt(x,y,false);
+    if(this.mode==='flies')return !!this.bugAt(x,y,false);
+    if(this.mode==='bounce')return y<=.116;
+    if(this.mode==='pairs')return !!this.extra.cardAt(x,y);
+    if(this.mode==='snacks')return this.extra.overFood(x,y);
+    return abs(y-this.stage.tableY)<.553&&abs(x)<this.stage.spread*1.5;
+  }
   down(x,y) {
     const g=this.g,s=this.stage;
     if(this.extra){this.extra.down(x,y);return}
@@ -484,11 +505,7 @@ export class Play {
     }
     if(this.mode==='flies'){this.lead(x,y);return}
     if(this.mode==='bubbles'){
-      let chosen=null,best=Infinity;
-      for(const b of g.bubbles){
-        const d=hypot(b.x-x,b.y-y);
-        if(d<=max(b.r+.126,25/s.u)&&d<best){best=d;chosen=b}
-      }
+      const chosen=this.bubbleAt(x,y);
       if(chosen)this.popBubble(chosen,false);
       else{
         if(g.bubbles.length>=12){

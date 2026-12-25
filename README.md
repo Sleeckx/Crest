@@ -4,7 +4,9 @@
 
 Tap Crest to say hello. Rub the belly for a purr or a foot for giggles. Rub faster to build up to a squeal, then pause and watch Crest catch its breath. The feet roll underneath as Crest stands, flatten as they take the weight, then spring back during a kick or jump. Open the paw menu for games and music. The game opens directly on the page.
 
-Tap the garden to toss a treat, or pick a favourite from **Paw → Feed**. Crest has ten ways to react after a snack, from happy little hums to giggles and a bouncing “Ki-ma!” Listen for different bites when you switch treats. The **Cravings** game shares this variety with feeding in the garden.
+You can pet Crest during games, songs, tricks and feeding, and while choosing an outfit. On a touchscreen, try rubbing Crest’s tummy with one finger while you flip a card or drag a snack with another. A gesture that starts on a toy stays with that toy.
+
+Tap the garden to toss a treat, or pick a favourite from **Paw → Feed**. Crest has ten ways to react after a snack, from happy little hums to giggles and a bouncing “Ki-ma!” Listen for different bites when you switch treats. In **Cravings**, tap a plate or drag a snack to Crest. The treat moves to the lips and follows each bite. Tap Crest for a reminder of the order.
 
 ## Install on your phone
 
@@ -16,9 +18,11 @@ Chrome and the installed app share your save in the same browser profile. Your p
 
 Use **Settings → Download HTML** for a single-file copy with its own separate save. All game art, audio and fonts are included.
 
-The interface follows the phone's language and supports English, Nederlands and Português (Portugal). Other languages default to English. You can change this in Settings. Time away from the game never makes Crest lonely.
+The interface follows the phone's language and supports English, Nederlands and Português (Portugal). Other languages default to English. You can change this in Settings.
 
-After a busy game, give Crest a quiet moment. Running, jumping and catching toys make Crest sleepy faster. Watch for a yawn, a tiny dream about the last game and a happy stretch after 17 to 24 seconds. Tap to wake Crest early. Choosing **Nap** yourself lets Crest sleep until you wake your pet. A nap resets tiredness, boredom, loneliness and the timing of play requests. You keep your friendship, stickers and scores.
+Sometimes Crest glances around, says something in a little alien voice and waits for you. Watch the eyes, listen to the tone, and try tapping back.
+
+After about a minute and a half of quiet garden time, Crest settles down for a nap. Time in another app or behind a menu doesn’t count. Running, jumping and catching toys make Crest sleepy faster. Watch for a yawn, a tiny dream about the last game and a happy stretch after 17 to 24 seconds. Tap to wake Crest early. Choosing **Nap** yourself lets Crest sleep until you wake your pet. A nap resets tiredness, boredom and the timing of play requests. You keep your friendship, stickers and scores.
 
 Use **Paw → Dress up** for ten body colours, horn shapes (including no horns), coloured paw prints and accessories. The feet always match the coat. Pick the dice to try a surprise look or the curved arrow to return to the original. The tree opens five Christmas accessories from 6 December through 6 January, using local time. At midnight on 7 January, Crest returns to the regular horns and accessories you picked.
 
@@ -38,6 +42,7 @@ Use Node.js 24 and run `npm ci`, then `npm test`. The unbundled game lives in `s
 - `npm run pages` also builds the installable version under `build/pages/`.
 - After building, set `CHROME` to a recent Chrome for Testing executable. Run `npm run check:pwa` to test the phone layout, cache, offline play and HTML download. Run `npm run check:install` for a full install and offline restart with an isolated Chrome profile. Both use a temporary local server by default.
 - `npm run check:graphics` compares 16 facial expressions and checks instruments, hats and full-detail photos while switching graphics levels.
+- `npm run check:contact` tests petting and playing at the same time, spontaneous chatter and snack placement against the rendered lips in Chrome.
 - `npm run check:treats` checks queued treats, distinct calls and lip movements with the music off in offline Chrome.
 - `npm run check:feet` checks that the feet stay connected and match the touch targets across 64 phone poses. Use `LEVEL=6 npm run check:feet` for the lightest graphics setting.
 - `npm run check:outfit` verifies live colours, matching feet, horn shapes, saved looks, custom portraits and both Christmas date boundaries. `npm run check:nap` checks the yawn, music, dreaming, early wake and timer resets.

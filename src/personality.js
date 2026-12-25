@@ -10,31 +10,31 @@ export class Personality {
     this.joy=.14;this.trust=.09;this.tickle=0;this.feet=0;
     this.snack=0;this.sleepy=0;this.surprise=0;
     this.alone=0;this.reunion=0;this.lastWishes=[];this.waiting={};
-    this.playtime=32+this.random()*9;this.callTime=107+this.random()*9;this.calls=0;
+    this.resetQuiet();
     this.lastSolo='';
     this.fatigue=0;
     this.energySpan=345+65*this.random();
   }
-  // A quiet garden takes several minutes to tire Crest. Count effort from
-  // actual movement and achievements separately from elapsed foreground time.
+  resetQuiet(){
+    this.alone=0;this.playtime=32+this.random()*9;
+    this.napAfter=95+this.random()*14;
+  }
+  // Active play uses energy, and a quiet garden is an invitation to snooze.
+  // Time behind a menu, in a game or with the screen off never counts as quiet.
   exert(amount){this.fatigue=clamp(this.fatigue+amount)}
-  get tired(){return this.fatigue>=1}
+  get tired(){return this.fatigue>=1||this.alone>=this.napAfter}
   rest(){
-    this.alone=this.reunion=this.calls=this.next=this.fatigue=0;
-    this.playtime=32+this.random()*9;this.callTime=107+this.random()*9;
+    this.resetQuiet();this.reunion=this.next=this.fatigue=0;
     this.energySpan=345+65*this.random();
     this.tickle=this.feet=this.snack=this.surprise=this.sleepy=0;
     this.joy=.18;
   }
   get bored(){return ramp(31,52,this.alone)}
-  get lonely(){return ramp(95,133,this.alone)}
   away(seconds){this.alone=clamp(this.alone+seconds,0,180)}
   attend(){
-    const warmth=this.lonely+.3*this.bored;
-    if(this.alone>3){
-      this.playtime=32+this.random()*9;this.callTime=107+this.random()*9;this.calls=0;
-    }
-    this.alone=0;
+    const warmth=this.bored*.89;
+    if(this.alone>3)this.resetQuiet();
+    else this.alone=0;
     if(warmth>.08){
       this.reunion=Math.max(this.reunion,clamp(warmth));
       this.add('joy',warmth*.83);this.add('trust',warmth*.5);
@@ -48,12 +48,7 @@ export class Personality {
   }
   add(key,value){this[key]=clamp(this[key]+value)}
   occupation(){
-    if(this.alone>=this.callTime&&this.calls<2){
-      this.callTime=this.alone+44+this.random()*21;
-      this.calls++;
-      return 'call';
-    }
-    if(this.alone>=this.playtime&&this.alone<96){
+    if(this.alone>=this.playtime&&!this.tired){
       this.playtime=this.alone+12+this.random()*8;
       const options=['ball','bubbles','star'].filter(id=>id!==this.lastSolo);
       this.lastSolo=options[Math.floor(this.random()*options.length)];
@@ -112,7 +107,7 @@ export class Personality {
       if(oldest>games.length*1.6&&this.waiting[id]!==oldest)continue;
       const active=actions.includes(id);
       const fun=1+Math.min(1.64,Math.sqrt(scores[id]||0)*.43);
-      const energy=active?this.joy+this.feet+this.bored:this.trust+this.sleepy+this.lonely;
+      const energy=active?this.joy+this.feet+this.bored:this.trust+this.sleepy;
       favorites[id]=fun*(1+energy)*(id===last?.21:1)*(.69+this.waiting[id]*.083);
     }
     const name=this.choose(favorites);
@@ -121,11 +116,6 @@ export class Personality {
     return name;
   }
   pick(now,idle=false){
-    if(idle&&this.lonely>.271){
-      const name=this.choose({wait:1.75,reach:2.68,search:1.52,look:.473});
-      this.recent=[name,...this.recent.slice(0,2)];
-      return name;
-    }
     const {joy:j,trust:h,tickle:t,feet:f,snack:s,sleepy:y,surprise:a}=this;
     if(!idle&&(now<this.next||this.random()>Math.min(.88,.16+.3*j+.25*h+.34*t+.25*f+.51*s+.29*y+.26*a)))return;
     const weights={
@@ -138,9 +128,9 @@ export class Personality {
       lick:s>.065?s*1.05:0
     };
     if(idle){
-      const b=this.bored,l=this.lonely;
-      Object.assign(weights,{look:.48,sway:.36*(1-b),wink:.24*(1-l),proud:.17*(1-b),
-        fidget:b*(1.09-.86*l),search:b*(1.27-.42*l),reach:l*2.84,wait:l*1.65});
+      const b=this.bored;
+      Object.assign(weights,{look:.48,sway:.36,wink:.24,proud:.17,
+        fidget:b*1.09,search:b*1.27});
     }
     const name=this.choose(weights);
     if(!name)return;

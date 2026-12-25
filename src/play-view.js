@@ -209,25 +209,22 @@ function cravings(c,g,s,art){
     const {x,y}=a.plate(i);
     const px=s.px(x),py=s.py(y);
     const wobble=i===a.wrong?sin(t*23.9)*p.wiggle*.128*z:0;
-    const size=min(1.241,s.spread*.909)*z;
+    const size=a.plateSize*z;
     shadow(c,px,py+.287*size,.596*size,.174*size,.42);
     oval(c,px,py+.198*size,size*.558,size*.188,'#b67b86');
     oval(c,px,py+.158*size,size*.559,size*.2,'#fffaf5');
     oval(c,px,py+.155*size,size*.478,size*.141,gradient(c,py+.155*size,size*.271,'#e7b5ee','#ffeddd'));
-    if(hover?.i===i||a.munch?.i===i)continue;
-    const eaten=a.order.slice(0,a.item).includes(a.food[i]);
-    if(eaten)continue;
-    sticker(c,art[a.food[i]],px+wobble,py-.086*z,.884*size,cos(p.time*3+i)*.058);
+    if(hover?.i===i||a.munch?.i===i||a.served(i))continue;
+    const snack=a.snack(i);
+    sticker(c,art[a.food[i]],px+wobble,s.py(snack.y),snack.size*z,snack.angle);
   }
   if(hover){
-    const x=s.px(hover.x),y=s.py(hover.y);
-    halo(c,x,y,.748*z,'#fffcdead','#ffede200');
-    sticker(c,art[a.food[hover.i]],x,y-.087*z,1.048*z);
-  }else if(a.munch){
-    const d=a.munch,f=ramp(0,.415,t),num=ramp(.287,.813,t);
-    const x=s.px(mix(d.x,0,f)),y=s.py(mix(d.y,1.036,f)+.311*sin(PI*f));
-    const size=z*(.982-.36*f)*(1-num);
+    const snack=a.snack(hover.i),x=s.px(snack.x),y=s.py(snack.y);
+    if(hover.move>.082)halo(c,x,y,.748*z,'#fffcdead','#ffede200');
+    sticker(c,art[a.food[hover.i]],x,y,snack.size*z,snack.angle);
+  }else if(a.munch&&!a.munch.chewed){
+    const snack=a.flight(),x=s.px(snack.x),y=s.py(snack.y),size=z*snack.size;
     shadow(c,x,y+.115*size,.526*size,.311*size,.255);
-    sticker(c,art[a.food[d.i]],x,y,size,.243*sin(t*9.181));
+    sticker(c,art[a.food[a.munch.i]],x,y,size,snack.angle);
   }
 }

@@ -403,7 +403,7 @@ if (window.isSecureContext && /^https?:$/.test(location.protocol) && window.top 
       // and the paw lesson. Never displace a player's activity or a menu.
       const greeting=fresh&&game.name==='hi'&&game.action.auto;
       if(!kind||(!fresh&&!navigator.onLine)||prompting||document.hidden||ui.showing||ui.open||game.touch||game.gameActive||
-        (game.name!=='idle'&&!greeting)||game.action.pending||game.treats.length||game.air||game.feelings.lonely>.2||
+        (game.name!=='idle'&&!greeting)||game.action.pending||game.treats.length||game.air||game.responding||game.feelings.tired||
         (!fresh&&(game.pawTime>=0||game.action.time<.44))||!ui.tip.hidden||
         !document.body.dataset.ready||game.stage.h<430||game.stage.h<game.stage.w)return;
       if(fresh){game.pawTime=-1;game.introTime=0}

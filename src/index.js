@@ -41,7 +41,8 @@ async function init(){
     onStatus:status=>ui?.refreshSensors(status),
     onLight:lux=>{if(lux<12)game.dim=.69;else if(lux>30)game.dim=0}
   });
-  let active=null,last,raf=0,nextSize=0,hiddenAt=0;
+  const active=new Set();
+  let last,raf=0,nextSize=0,hiddenAt=0;
   function fit(){
     const w=innerWidth,h=innerHeight,portrait=h>w,small=!portrait&&h<610;
     const top=$(game.gameActive?'#modeBar':'#hud').getBoundingClientRect();
@@ -81,30 +82,46 @@ async function init(){
   window.addEventListener('languagechange',()=>{if(m.lang==='auto')ui.setLanguage('auto')});
   // Chrome activates mouse on press and touchscreen on release.
   for(const e of ['pointerdown','pointerup','keydown','click'])window.addEventListener(e,()=>audio.unlock(),{capture:true,passive:true});
-  touch.addEventListener('pointerdown',e=>{
-    if(active!==null||e.button!==0||ui.page)return;
+  function down(e) {
+    if(e.button!==0||e.target!==e.currentTarget)return;
+    const {x,y}=stage.point(e.clientX,e.clientY);
     e.preventDefault();
-    if(ui.tray){ui.close(false);return}
-    ui.tuck();
-    if(document.activeElement instanceof HTMLElement)document.activeElement.blur();
-    active=e.pointerId;touch.setPointerCapture(active);
-    const {x,y}=stage.point(e.clientX,e.clientY);
-    game.down(x,y);if(game.touch)touch.dataset.drag='1';
-  });
-  touch.addEventListener('pointermove',e=>{
-    const {x,y}=stage.point(e.clientX,e.clientY);
-    if(e.pointerId===active)game.drag(x,y);
-    else if(active===null&&e.pointerType!=='touch'&&!ui.open)game.look(x,y);
-  });
-  function up(e,cancel=false) {
-    if(e.pointerId!==active)return;
-    active=null;delete touch.dataset.drag;
-    const {x,y}=stage.point(e.clientX,e.clientY);
-    game.up(x,y,cancel);
+    // The part of the stage still visible around a tray or dialog stays
+    // interactive. Never send a press through to a covered game control.
+    const petOnly=!!ui.open;
+    if(petOnly&&!game.hit(x,y)){ui.close(!!ui.page);return}
+    if(!petOnly){
+      ui.tuck();
+      if(document.activeElement instanceof HTMLElement)document.activeElement.blur();
+    }
+    if(game.down(x,y,e.pointerId,petOnly)===false)return;
+    active.add(e.pointerId);
+    e.currentTarget.setPointerCapture(e.pointerId);
+    if(game.touch||game.responding)touch.dataset.drag='1';
   }
-  touch.addEventListener('pointerup',e=>up(e));
-  touch.addEventListener('pointercancel',e=>up(e,true));
-  touch.addEventListener('lostpointercapture',e=>up(e,true));
+  function move(e) {
+    const {x,y}=stage.point(e.clientX,e.clientY);
+    if(active.has(e.pointerId))game.drag(x,y,e.pointerId);
+    else if(!active.size&&e.pointerType!=='touch'&&!ui.open)game.look(x,y);
+  }
+  function up(e,cancel=false) {
+    if(!active.delete(e.pointerId))return;
+    if(!active.size)delete touch.dataset.drag;
+    const {x,y}=stage.point(e.clientX,e.clientY);
+    game.up(x,y,cancel,e.pointerId);
+  }
+  function cancelGestures(){
+    for(const id of active)game.up(0,0,true,id);
+    active.clear();delete touch.dataset.drag;
+  }
+  for(const surface of [touch,ui.curtain]){
+    surface.addEventListener('pointerdown',down);
+    surface.addEventListener('pointermove',move);
+    surface.addEventListener('pointerup',e=>up(e));
+    surface.addEventListener('pointercancel',e=>up(e,true));
+    surface.addEventListener('lostpointercapture',e=>up(e,true));
+  }
+  window.addEventListener('blur',cancelGestures);
   touch.addEventListener('contextmenu',e=>e.preventDefault());
   touch.addEventListener('dragstart',e=>e.preventDefault());
   window.addEventListener('resize',reflow);
@@ -156,7 +173,7 @@ async function init(){
     cancelAnimationFrame(raf);last=undefined;
     if(hidden){
       hiddenAt=Date.now();
-      if(active!==null){game.up(0,0,true);active=null;delete touch.dataset.drag}
+      cancelGestures();
       senses.stop();awake.release();saveMemory(m);
     }else{
       refreshSave();

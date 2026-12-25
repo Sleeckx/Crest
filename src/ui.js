@@ -103,7 +103,6 @@ export class UI {
     this.setLanguage(this.m.lang);this.controls(false);
     document.addEventListener('click',e=>this.click(e));
     document.addEventListener('keydown',e=>this.key(e));
-    this.curtain.addEventListener('pointerdown',e=>{if(e.target===this.curtain)this.close()});
     window.crestBack=()=>this.back();
     window.crestPhotoResult=success=>{
       const e=$('#saveStatus');if(e)e.textContent=tr(success?'Saved to your pictures.':'Photo wasn’t saved.');
@@ -221,7 +220,7 @@ export class UI {
     },delay);
   }
   controls(show){
-    if(show&&['fetch','invite','solo','call','yawn'].includes(this.game.name))this.game.attend();
+    if(show&&['fetch','invite','solo','yawn','chat'].includes(this.game.name))this.game.attend();
     this.showing=show;
     if(show){
       if(this.game.pawTime>=0&&this.game.name==='idle')this.game.begin('idle');
@@ -305,8 +304,7 @@ export class UI {
       this.announce(title);
     }
     const key=g.gameActive?g.mode:g.name;
-    const help=modes[key]||(g.feelings.lonely>.3?['Hold for a cuddle','heart']:
-      g.feelings.bored>.4?['Tap a paw for a high five','tap']:
+    const help=modes[key]||(g.feelings.bored>.4?['Tap a paw for a high five','tap']:
         this.m.intro?['Rub to pet or drag up to lift','tap']:modes.home);
     this.setGuide(...help);
     $('#touch').setAttribute('aria-label',g.performing?tr(help[0]):tr('Tap to play. Rub to pet, drag up to lift.'));

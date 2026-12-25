@@ -154,12 +154,12 @@ try {
   await option('motion').tap();assert.equal(await option('motion').getAttribute('aria-checked'),'false');
   await option('calm').tap();await close();
   assert.equal(await page.evaluate(()=>__crest.game.calm),true);
-  await page.evaluate(()=>{__crest.game.begin('idle');__crest.game.feelings.away(250)});await page.waitForTimeout(1400);
+  await page.evaluate(()=>{const g=__crest.game;g.begin('idle');g.feelings.away(250);g.quietAfter=0;g.pawTime=-1;g.showPaw=false});
+  await page.waitForFunction(()=>__crest.game.asleep);
   await shot('quiet');
-  await page.evaluate(()=>{const g=__crest.game;g.begin('reach',{side:1});});
-  await page.waitForTimeout(1120);await shot('miss');
   await page.touchscreen.tap(187,307);
-  assert.equal(await page.evaluate(()=>__crest.game.feelings.lonely),0);
+  assert.equal(await page.evaluate(()=>__crest.game.name),'wake');
+  assert.equal(await page.evaluate(()=>__crest.game.feelings.alone),0);
   await tap('settings');await option('calm').tap();await close();
   console.log('Calm, idle, reunion OK');
   for(const [w,h] of [[320,568],[360,800],[375,667],[384,761],[390,844],[412,914],[430,916]]){

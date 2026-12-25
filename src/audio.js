@@ -70,7 +70,12 @@ export class Sound {
     const track=mode==='performance'?this.song:mode==='nap'?'moon':'home';
     const levels={dance:.252,rock:.236,techno:.234,drumset:.263,sing:.202,groove:.195,skip:.187,home:.118,moon:.069};
     this.loop(track,this.music,levels[track],mode==='performance'?time:0);
-    this.loop('purr',mode==='purr',.52);
+    this.loop('purr',mode==='purr'||!!this.stroking,.52);
+  }
+  caress(on){
+    if(!!this.stroking===on)return;
+    this.stroking=on;
+    this.loop('purr',on||this.mode==='purr',.52);
   }
   suspend(value){
     this.pause=value;
@@ -98,13 +103,15 @@ export class Sound {
   // question cancels any future syllables as well as the sound already playing.
   async say(name,volume=.39,pitch=1,delay=0,preview=false){
     const c=this.ctx;if(!c||this.pause)return;
+    const line=typeof name==='object'?name:null;
+    if(line)name='chat';
     const when=c.currentTime+delay,laugh=isLaugh(name);
     if(!preview&&name!=='peep'&&when-this.lastVoice<.242&&(!laugh||isLaugh(this.wantedVoice)))return;
     const order=++this.voiceOrder;
     this.lastVoice=when;this.wantedVoice=name;
     const rate=pitch*rand(.979,1.037);
-    const speaking=Object.hasOwn(phrases,name),treat=treatVoices[name]?.style;
-    const parts=speaking?pronounce(name,++this.sequence*2.347,rate)
+    const speaking=!!line||Object.hasOwn(phrases,name),treat=treatVoices[name]?.style;
+    const parts=line?line.parts:speaking?pronounce(name,++this.sequence*2.347,rate)
       :[{name,pitch:rate,gain:1,pause:0,wide:1}];
     const buffers=await Promise.all(parts.map(p=>this.buffer(p.name)));
     if(this.voiceOrder!==order||buffers.some(b=>!b)||this.pause||c.currentTime-when>.525)return;
@@ -118,7 +125,7 @@ export class Sound {
       at=note.end+p.pause;
       return note;
     });
-    this.voice={name,notes,start,end:notes.at(-1).end,speaking,laugh,preview,treat};
+    this.voice={name,notes,start,end:notes.at(-1).end,speaking,laugh,preview,treat,tone:line?.tone};
     return this.voice;
   }
   // Drive the mouth with a short window of the actual recorded waveforms.
@@ -145,7 +152,7 @@ export class Sound {
     this.voice=null;
   }
   hush(){
-    if(['ask','wonder','home','update','call','whimper','missing','sleep','yawn'].includes(this.wantedVoice)){
+    if(['ask','wonder','home','update','chat','sleep','yawn'].includes(this.wantedVoice)){
       this.voiceOrder++;this.cutVoice(.071);this.lastVoice=-10;this.wantedVoice=null;
     }
   }

@@ -14,7 +14,6 @@ export const phrases={
   duet:['Rri-ki-bi!','We did it together!','rri ki bi','drum'],
   love:['Mru-lu','I love you','mru lu','heart'],
   back:['Mi-mi-lu!','You’re back!','mi mi lu','paw'],
-  missing:['Mi… mu…','I miss you','mi mu','pose-beg'],
   sleep:['Lu-lu…','Good night','lu lu','nap'],
   again:['Ki-pu?','Again?','ki pu','tricks']
 };
@@ -23,14 +22,43 @@ const gains={pi:1.2,bi:1.27,rri:1.09,mru:1.208,lu:.95,pu:.936,ma:.867};
 // The scheduler uses sample lengths and the audio clock, not frame timers.
 export function pronounce(word,variation,rate=1){
   const [,,str]=phrases[word],parts=str.split(' ');
-  const soft=['sleep','love','missing'].includes(word);
+  const soft=['sleep','love'].includes(word);
   return parts.map((name,i)=>{
     const last=i===parts.length-1;
     const emphasis=1+.088*Math.sin(i*2.15+variation);
     const pitch=(name==='pu'?1.01:last&&soft?.87:last&&name==='ma'?1.073:1.027)*rate*emphasis;
-    const pause=word==='missing'?.157:word==='sleep'?.064:word==='wonder'&&!i?.047:soft?.018:-.009;
+    const pause=word==='sleep'?.064:word==='wonder'&&!i?.047:soft?.018:-.009;
     return {name,pitch,pause,gain:(gains[name]||1)*(last?1:.91),wide:shapes[name]};
   });
+}
+
+// Outside the phrasebook. Each contour has its own cadence, gaze and
+// ending. The recorded "pu" bends upward, while "lu" and "mru" fall.
+const chatter={
+  curious:{lines:['ki lu pi pu','ma rri pu','pi mi lu pu','ma ki pi pu'],pitch:[.98,.96,1.08,1.114],rest:.091},
+  notice:{lines:['rri mi ma lu','mi ki mru','ma bi ki lu','ki rri ma mru'],pitch:[1.076,1.111,1,.947],rest:.044},
+  secret:{lines:['mru pi lu','lu rri pi mru','pi ma mru','lu mi pi lu'],pitch:[.959,1.032,.961,.922],rest:.152},
+  delight:{lines:['pi pi ma bi','ki mi ki bi','rri pi mi bi','ma pi ki bi'],pitch:[.985,1.125,1.155,1.06],rest:.072}
+};
+export class Chatter {
+  recent=[];
+  previous={};
+  choose(random=Math.random){
+    const sample=xs=>xs[Math.floor(random()*xs.length)];
+    const tone=sample(Object.keys(chatter).filter(t=>!this.recent.includes(t)));
+    this.recent=[tone,...this.recent.slice(0,1)];
+    const {lines,pitch,rest}=chatter[tone];
+    const line=sample(lines.filter(v=>v!==this.previous[tone]));
+    this.previous[tone]=line;
+    const names=line.split(' '),tempo=.969+.079*random();
+    const parts=names.map((name,i)=>{
+      const last=i===names.length-1,accent=last||i===1;
+      const pace=tempo*pitch[last?3:i]*(.979+.042*random());
+      return {name,pitch:pace,wide:shapes[name],gain:(gains[name]||1)*(accent?1:.843),
+        pause:i===(tone==='curious'?names.length-2:0)?rest*(.86+.34*random()):-.016};
+    });
+    return {tone,parts};
+  }
 }
 
 // Short laughs use different performances. Keep related edits from sounding

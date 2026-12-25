@@ -2,6 +2,7 @@ import * as T from 'three';
 import {instruments} from './instruments.js';
 import {apparentSize} from './pose.js';
 import {solveRig} from './rig.js';
+import {mouthShape} from './mouth.js';
 import {footRadii} from './feet.js';
 import {materials} from './materials.js';
 import {christmasHat} from './christmas.js';
@@ -23,14 +24,7 @@ function createMouth(parent,uniforms) {
   const mouth=attach(parent,new T.Mesh(facePatch(.67,.57,-.056),mat));
   let prev='',scale=0;
   function draw(p,level) {
-    const howOpen=clamp(p.mouth),sweet=clamp(p.smile),width=clamp(p.wide,.4,1.43);
-    const pout=clamp(p.pout,0,1.32)*(1-clamp(howOpen*2.19));
-    const crying=clamp(p.sad*1.52)*clamp((howOpen-.056)*5.312);
-    const w=width*(65+howOpen*17),d=howOpen*94;
-    const curve=sweet*34-pout*60;
-    const arc=mix(curve*.8-howOpen*5,-47-d*.22,crying);
-    const chin=mix(curve*.8+d*1.3,-24+d*.86,crying);
-    const line=howOpen<.16?25-44*howOpen:17;
+    const {howOpen,sweet,width,pout,crying,w,d,curve,arc,chin,line}=mouthShape(p);
     mouth.visible=level<3;
     if(!mouth.visible){
       uniforms.mouthShape.value.set(w,d,arc,chin);
@@ -402,10 +396,9 @@ export class Puppet {
     this.pose(p);
     this.renderer.render(this.scene,this.camera);
   }
-  // Project the paw or mouth into the same local coordinates used by the game.
+  // Project paw tips into the local coordinates used by the game.
   project(where) {
-    if(where==='mouth')this.body.localToWorld(tmp.set(0,-.015,.922));
-    else if(where==='catch')this.body.localToWorld(tmp.copy(this.arms[0].b).lerp(this.arms[1].b,.5));
+    if(where==='catch')this.body.localToWorld(tmp.copy(this.arms[0].b).lerp(this.arms[1].b,.5));
     else this.body.localToWorld(tmp.copy(this.arms[where].b));
     return {x:tmp.x,y:tmp.y};
   }
