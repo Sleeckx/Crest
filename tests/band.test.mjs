@@ -8,7 +8,7 @@ import {bellyPoint,solveRig,footClearance} from '../src/rig.js';
 import {instruments} from '../src/instruments.js';
 import {materials} from '../src/materials.js';
 import {meshDetail} from '../src/geometry.js';
-import {kit,pedal,Drummer,cymbal,tipRadius,stickLength,gripDepth,padAt} from '../src/drums.js';
+import {kit,pedal,Drummer,cymbal,tipRadius,stickLength,gripRadius,padAt} from '../src/drums.js';
 
 function setup(song,calm=false){
   const clips=[],fx=[];
@@ -34,13 +34,22 @@ function verifyStick(p,prop,i){
   const stick=prop.sticks[i],arm=p.arms[i],hand=p.hits[i];
   const grip=position(stick),tip=position(stick,0,stickLength);
   const wrist=new T.Vector3(...bellyPoint(p,...arm.b));
-  close(grip.distanceTo(wrist),gripDepth);
+  close(grip.distanceTo(wrist));
+  // Grip and thumb turn with the shaft. Check this in the wrist's own
+  // coordinates as well as from the player's view.
+  const fist=prop.fists[i];
+  assert.equal(fist.parent,stick);
+  close(position(fist).distanceTo(grip));
+  const relative=fist.worldToLocal(tip.clone());
+  close(relative.x);close(relative.z);close(relative.y,stickLength);
   close(tip.distanceTo(grip),stickLength*p.instrumentScale);
   if(p.instrumentScale<1)return;
   close(tip.distanceTo(new T.Vector3(hand.x,hand.y,hand.z)));
+  assert.ok(Math.hypot(grip.x-tip.x,grip.y-tip.y)>gripRadius+.083);
+  assert.ok(Math.abs(grip.x)>.8&&Math.abs(grip.x)<.88);
   if(hand.lift>.954){
-    close(tip.x,grip.x);
-    assert.ok(tip.y-grip.y>.496);
+    close(tip.x,grip.x,.052);
+    assert.ok(tip.y-grip.y>.419);
   }
   assert.ok(footClearance(p,arm,i,32)<.007);
   // Use the rendered hierarchy to undo tilt, bank and animation.
@@ -123,5 +132,23 @@ test('rapid tap changes respect the previous downstroke even across the loop sea
     }
     const a=d.frame(start+.8),b=new Drummer().frame(start+.8);
     assert.deepEqual(a,b);
+  }
+});
+
+test('open hands keep a steady lateral position on repeated beats and angle inwards for the heads',()=>{
+  const solo=new Drummer();
+  let prev;
+  for(let n=0;n<48*120;n++){
+    const {hits}=solo.frame(n/120);
+    for(const [i,h] of hits.entries()){
+      const [x,y,z]=h.grip;
+      if(h.lift<1e-5)assert.equal(Math.abs(h.x)>Math.abs(x),cymbal(h.slot));
+      if(!prev)continue;
+      const last=prev[i],a=last.grip;
+      if(h.metal===last.metal)close(x,a[0]);
+      assert.ok(Math.hypot(x-a[0],y-a[1],z-a[2])<.038);
+      assert.ok(Math.hypot(h.x-last.x,h.y-last.y,h.z-last.z)<.13);
+    }
+    prev=hits;
   }
 });

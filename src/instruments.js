@@ -2,7 +2,7 @@ import * as T from 'three';
 import {attach,ball as fullBall,smallBall,softenedStar,batchRigid,paintedPiece} from './geometry.js';
 import {bellyPoint} from './rig.js';
 import {PI,max,sin} from './math.js';
-import {kit,pedal,contactPoint,drumTilt,bank,gripDepth,stickLength,tipRadius} from './drums.js';
+import {kit,pedal,contactPoint,drumTilt,bank,gripRadius,stickLength,tipRadius} from './drums.js';
 
 const group=(root,...xyz)=>attach(root,new T.Group(),...xyz);
 const mesh=(root,geo,material,...xyz)=>attach(root,new T.Mesh(geo,material),...xyz);
@@ -47,7 +47,7 @@ function guitar(root,toy,compact){
   for(let i=0;i<2;i++)ball(g,yellow,-.105+i*.104,-.209,.116,.037);
   return {g:paintedPiece(g,toy)};
 }
-function drumkit(root,toy,compact){
+function drumkit(root,toy,compact,plush){
   const {cylinder,stick,ball}=solids(compact);
   const g=group(root),brass=toy('lemon','',.1,1.08),ivory=toy('white','',.15,.84),
     dark=toy('night','',.1,.73),wood=toy('vanilla','',.028,.77),pink=toy('rose','',.153,.97);
@@ -84,15 +84,24 @@ function drumkit(root,toy,compact){
   cylinder(beater,brass,0,.5*leg,0,.023,leg);
   ball(beater,ivory,0,leg,0,radius);
   paintedPiece(beater,toy);batchRigid(stand);
-  const sticks=[0,1].map(()=>{
-    const piece=group(g),tail=.266;
-    cylinder(piece,wood,0,(stickLength-tail)*.5,0,.026,stickLength+tail,1.185);
+  const fists=[];
+  const sticks=[-1,1].map(side=>{
+    const piece=group(g),tail=.25,hole=gripRadius-.03;
+    // The knuckles, thumb, bead and butt share one rigid wrist frame.
+    // Split the shaft inside the fist. There is no wood through its centre.
+    cylinder(piece,wood,0,(stickLength+hole)*.5,0,.026,stickLength-hole,1.185);
     ball(piece,pink,0,stickLength,0,tipRadius);
     cylinder(piece,brass,0,stickLength-.082,0,.031,.042);
-    ball(piece,wood,0,-tail,0,.033);
-    return paintedPiece(piece,toy);
+    cylinder(piece,wood,0,-(tail+hole)*.5,0,.031,tail-hole);
+    ball(piece,wood,0,-tail,0,.031);
+    paintedPiece(piece,toy);
+    const fist=group(piece);
+    ball(fist,plush,0,0,0,gripRadius,.183,.188);
+    ball(fist,plush,-side*.094,.114,.083,.086,.073,.081).rotation.z=side*.51;
+    batchRigid(fist);fists.push(fist);
+    return piece;
   });
-  return {g,pieces,sticks,beater,angle};
+  return {g,pieces,sticks,fists,beater,angle};
 }
 function microphone(body,toy,compact){
   const {cylinder,ball}=solids(compact);
@@ -113,10 +122,10 @@ function microphone(body,toy,compact){
   batchRigid(mic);batchRigid(handle);
   return {g:mic,styles,coating:handle.children[0]};
 }
-export function instruments(root,toy,body){
+export function instruments(root,toy,body,plush=toy('lagoon','LIMB')){
   // Geometry changes with the graphics tier. Only the active instrument is
   // attached to the rig. Restore cached pieces for photos and song changes.
-  const cache=new Map(),up=new T.Vector3(0,1,0),v=new T.Vector3();
+  const cache=new Map();
   let active,kind,lite;
   return (p,compact)=>{
     const build=p.mic?microphone:p.guitar?guitar:p.hits?drumkit:null;
@@ -127,7 +136,7 @@ export function instruments(root,toy,body){
       const parent=p.mic?body:root;
       if(!cache.has(build))cache.set(build,[]);
       const parts=cache.get(build),slot=compact?1:0;
-      active=parts[slot]??=build(parent,toy,compact);
+      active=parts[slot]??=build(parent,toy,compact,plush);
       if(!active.g.parent)parent.add(active.g);
     }
     if(!active)return;
@@ -160,9 +169,9 @@ export function instruments(root,toy,body){
       // Grip the stick inside the actual solved paw. The kit is fixed to
       // the ground, so undo its entrance scale and floor offset here.
       const [x,y,z]=bellyPoint(p,...p.arms[i].b),hit=p.hits[i];
-      s.position.set(x/w,(y+p.air)/w,(z+gripDepth)/w);
-      v.set(hit.x-hit.grip[0],hit.y-hit.grip[1],hit.z-hit.grip[2]-gripDepth);
-      s.quaternion.setFromUnitVectors(up,v.normalize());
+      s.position.set(x/w,(y+p.air)/w,z/w);
+      const dx=hit.x-hit.grip[0],dy=hit.y-hit.grip[1],dz=hit.z-hit.grip[2];
+      s.rotation.set(Math.acos(dy/stickLength),Math.atan2(dx,dz),0,'YXZ');
     }
     return active;
   };

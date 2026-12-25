@@ -3,13 +3,13 @@ import {clamp,min,max,mix,sin,cos,sqrt,ramp,PI} from './math.js';
 // Centres, rotations, playing surfaces and touch targets share the kit's
 // local coordinates. The kick drum faces the player and has its own pedal.
 export const kit=[
-  {x:-1.251,y:1.074,z:1.369,r:.454,sound:'splash',pitch:1.21},
+  {x:-1.348,y:1.074,z:1.369,r:.382,sound:'splash',pitch:1.21},
   {x:-.639,y:.561,z:1.448,r:.438,sound:'snare',pitch:1.001},
   {x:0,y:.36,z:1.692,r:.416,sound:'kick',pitch:1.106},
   {x:.664,y:.537,z:1.448,r:.432,sound:'tom',pitch:.952},
-  {x:1.251,y:1.054,z:1.369,r:.454,sound:'splash',pitch:.887}
+  {x:1.348,y:1.054,z:1.369,r:.382,sound:'splash',pitch:.887}
 ];
-export const stickLength=.604,gripDepth=.059,tipRadius=.057;
+export const stickLength=.615,gripRadius=.19,tipRadius=.057;
 export const pedal={x:.085,y:.023,length:.354,angle:.676,radius:.064};
 export const cymbal=i=>i===0||i===4;
 export const drumTilt=i=>cymbal(i)?.25:.298;
@@ -21,7 +21,7 @@ export const bank=i=>Math.sign(i-2)*(cymbal(i)?.066:.091);
 export function contactPoint(i){
   if(i===2)return [pedal.x,pedal.y+pedal.length*cos(pedal.angle),kit[2].z-.122-pedal.radius];
   const piece=kit[i],dir=Math.sign(i-2),metal=cymbal(i);
-  const x=metal?-dir*.214:-dir*.018,z=metal?.156:-.029;
+  const x=metal?-dir*.169:-dir*.092,z=metal?.156:-.029;
   const surface=metal?.02+.051*sqrt(1-(x/piece.r)**2-(z/(piece.r*.846))**2):.0365;
   const y=surface+tipRadius;
   const a=bank(i),b=drumTilt(i),h=x*sin(a)+y*cos(a);
@@ -84,19 +84,25 @@ function neighbours(index,time){
 function stroke(dir,metal,lift){
   const drum=dir<0?1:3,outer=dir<0?0:4;
   const a=contacts[drum],b=contacts[outer];
-  // A matched grip, thumb and knuckles around the lower third. Hold the
-  // handle upright in the picture plane and tip it *forward*, about the
-  // wrist, to strike. A small outward roll keeps the bead in view.
-  const across=ramp(.17,.968,metal);
-  const x=mix(a[0],b[0],across),y=mix(a[1],b[1],metal),z=mix(a[2],b[2],metal);
-  const rest=mix(-.607,-.47,metal),spread=.119+.029*metal;
-  const angle=mix(rest,1.108,lift),reach=(spread+.049*sin(PI*lift))*(1-ramp(.37,.95,lift));
-  const radius=sqrt(stickLength**2-reach**2);
-  const dx=dir*reach,dy=radius*sin(angle),dz=radius*cos(angle);
-  const length=sqrt(stickLength**2-spread**2);
-  const grip=[x-dir*spread+dir*lift*mix(.225,.044,metal),
-    y-length*sin(rest)+.088*lift,z-length*cos(rest)-gripDepth+.03*lift];
-  return {grip,x:grip[0]+dx,y:grip[1]+dy,z:grip[2]+gripDepth+dz,
+  // Both wrists stay open, over the outer side of each drum. A stroke
+  // goes slightly inward to play a head and outward to play a cymbal.
+  // Change aim at the top of the rebound so the tips clear the brass.
+  const wrist=mix(.822,.868,metal);
+  const forearm=lift-.09*sin(PI*lift);
+  const y=mix(a[1],b[1],metal),z=mix(a[2],b[2],metal);
+  const drop=mix(.293,.237,metal);
+  // Keep the arc oblique. Pointing down the camera axis would reduce the
+  // whole stick to a dot. The elbows stay still across repeated hits.
+  const inside=a[0]-dir*.822,outside=b[0]-dir*.868;
+  const length=mix(Math.hypot(inside,.293),Math.hypot(outside,.237),metal);
+  const lean=mix(Math.atan2(inside,-.293),Math.atan2(outside,-.237),metal);
+  const angle=lean*(1-lift);
+  const reach=mix(length,.458,lift)-sin(PI*lift)*.114;
+  const dx=reach*sin(angle),dy=reach*cos(angle),dz=sqrt(stickLength**2-reach**2);
+  const grip=[dir*wrist,
+    y+drop+forearm*mix(.217,.158,metal),
+    z-sqrt(stickLength**2-length**2)-.102*forearm];
+  return {grip,x:grip[0]+dx,y:grip[1]+dy,z:grip[2]+dz,
     slot:metal>.5?outer:drum,hit:1-ramp(0,.657,lift),metal,lift};
 }
 
@@ -108,9 +114,9 @@ export class Drummer {
   // is scheduled at contact, even when the other hand is still busy.
   tap(slot,time){
     const i=slot===2?2:slot<2?0:1,events=this.accents[i];
-    const delay=i===2?.046:.097;
+    const delay=i===2?.046:.109;
     const at=max(time+delay,(events.at(-1)?.at??-1)+(i===2?.072:.132));
-    if(at-time>.187)return null;
+    if(at-time>.19)return null;
     const previous=events.at(-1),begin=max(time,(previous?.at??-1)+.019);
     const from=begin>time?{metal:+cymbal(previous.slot),lift:0}:this.sample(i,time);
     events.push({slot,at,begin,from});
@@ -130,9 +136,11 @@ export class Drummer {
     const span=next.at-prev.at;
     const cross=ramp(.083,.923,age/span);
     let metal=mix(+cymbal(prev.slot),+cymbal(next.slot),cross);
-    const up=min(.168,span*.47),down=min(.134,span*.39);
-    const loose=.033*ramp(.179,.422,age)*ramp(.118,.263,until);
-    let lift=ramp(.018,up,age)*ramp(.016,down,until)*(1-loose),after=age;
+    const up=min(.232,span*.504),down=min(.216,span*.466);
+    const strength=mix(i===1?.523:.659,1,ramp(.224,.428,span));
+    const loose=.114*ramp(.225,.432,age)*ramp(.196,.327,until);
+    const bounce=clamp((age-.014)/(up-.014)),fall=clamp((until-.012)/(down-.012));
+    let lift=sin(PI*.5*bounce)*sin(PI*.5*fall)*(strength-loose),after=age;
     const events=this.accents[i];
     while(events.length&&time-events[0].at>.327)events.shift();
     for(let k=events.length-1;k>=0;k--){
@@ -140,26 +148,26 @@ export class Drummer {
       if(time<n.begin)continue;
       if(elapsed<0){
         after=0;
-        const w=ramp(n.begin,n.at-.009,time);
+        const t=clamp((time-n.begin)/(n.at-.009-n.begin));
+        const w=.5*t+.5*ramp(0,1,t);
         metal=mix(n.from.metal,+cymbal(n.slot),w);
         lift=mix(n.from.lift,0,w)+.43*(1-n.from.lift)*sin(PI*w);
         break;
       }
-      const release=ramp(.142,.313,elapsed);
+      const release=ramp(.112,.301,elapsed);
       after=release<1?elapsed:age;
       metal=mix(+cymbal(n.slot),metal,release);
       lift=mix(ramp(.025,.149,elapsed),lift,release);
       break;
     }
     // Clear the cymbal rim on transfers, even on a quick change of pad.
-    lift=max(lift,.571*sin(PI*metal));
     return {metal,lift:clamp(lift),after};
   }
   frame(time){
     const hits=[],pulse=[0,0,0,0,0],ring=[0,0,0,0,0];
     for(let i=0;i<2;i++){
       const {metal,lift,after}=this.sample(i,time);
-      const hand=stroke(i?1:-1,metal,lift);
+      const hand=stroke(i?1:-1,metal,lift+.35*sin(PI*metal)*(1-lift));
       hits.push(hand);pulse[hand.slot]=hand.hit;
       if(after>.026&&after<.158)ring[hand.slot]=sin((after-.026)*48)*(1-ramp(.046,.158,after));
     }

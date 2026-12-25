@@ -96,8 +96,12 @@ export function solveRig(p) {
       // These grip targets already sit in front of the face. The normal
       // outward wave constraint would knock a stick sideways on each lift.
       arm.b=p.hands[i].slice();
-      arm.r1+=.017*p.instrumentScale;
-      arm.c[2]+=.123*p.instrumentScale;
+      // End at the wrist, inside the separate rotating closed fist.
+      // Keep the forward tangent monotone so the limb can't fold over.
+      arm.r1-=.043*p.instrumentScale;
+      arm.c[0]=mix(arm.c[0],(i?1:-1)*.067,p.instrumentScale);
+      arm.c[1]=mix(arm.c[1],-.114,p.instrumentScale);
+      arm.c[2]=mix(arm.c[2],.067,p.instrumentScale);
       arm.a[2]+=.073*p.instrumentScale;
     }
     if(p.striking){
