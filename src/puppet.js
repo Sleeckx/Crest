@@ -344,7 +344,7 @@ export class Puppet {
       pad.position.set(end[0],end[1],end[2]+r1-.006);
       pad.scale.setScalar(padSize);pad.visible=padSize>.008;pad.rotation.z=-s*.18;
       const eye=this.eyes[i],lid=this.lids[i];
-      const opening=clamp(p.open*(i===0?1-p.wink:1),0,1.24);
+      const opening=p.coveredEye===i?0:clamp(p.open*(i===0?1-p.wink:1),0,1.24);
       const x=s*.388+p.gazeX*.039,y=.184+p.gazeY*.036+p.cheek;
       const z=depthAt(x,y);
       eye.visible=opening>(Math.abs(p.arch)>.55?.632:.42);

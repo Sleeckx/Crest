@@ -56,7 +56,8 @@ try {
   await page.goto(url);await ready();
   await shot('home');await checkUI('home');
   await tap('settings');await shot('settings');await checkUI('settings');
-  assert.equal(await el('[data-option]').count(),5);
+  const hasCoverSensor=await page.evaluate(()=>!!(__crest.senses.hasLight||__crest.senses.hasProximity));
+  assert.equal(await el('[data-option]').count(),hasCoverSensor?6:5);
   const option=k=>el('[data-option="'+k+'"]');
   assert.equal(await option('music').getAttribute('aria-checked'),'true');
   await page.waitForFunction(()=>__crest.audio.loops.has('home'));

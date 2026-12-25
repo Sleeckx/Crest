@@ -1,3 +1,4 @@
+import {CoverSensor} from './peek.js';
 import {PI,abs,sin,cos,hypot,clamp,damp} from './math.js';
 
 export function screenGravity(x,y,z,angle=0) {
@@ -54,13 +55,16 @@ export class MotionFilter {
 }
 
 export class Senses {
-  constructor({settings,onShake,onStatus,onLight}){
+  constructor({settings,onShake,onStatus,onLight,onCover=()=>{}}){
     this.settings=settings;
     this.motion=new MotionFilter(onShake);
     this.onStatus=onStatus;this.light=onLight;
     this.native=window.CrestDevice;
     this.nativeInfo={};
     try{this.nativeInfo=JSON.parse(this.native?.capabilities()||'{}')}catch{}
+    this.cover=new CoverSensor(onCover);this.onCover=onCover;
+    this.hasLight=!!(this.nativeInfo.light||window.AmbientLightSensor);
+    this.hasProximity=!!window.ProximitySensor;
     this.listener=null;this.status='off';this.lastBuzz=-400;this.session=0;
     this.hasMotion=this.native?!!this.nativeInfo.motion:!!(window.DeviceOrientationEvent||window.DeviceMotionEvent);
     this.hasHaptics=this.native?!!this.nativeInfo.haptics:!!navigator.vibrate;
@@ -68,11 +72,31 @@ export class Senses {
     window.CrestReadings=(x,y,z,accel,rotation,light)=>{
       if(document.hidden)return;
       if(this.settings.motion&&this.nativeInfo.motion)this.accept([x,y,z],accel,rotation);
-      if(this.settings.light&&light>=0)this.light(light);
+      if(this.settings.light&&light>=0)this.receiveLight(light);
     };
     this.onRotate=()=>this.motion.clear();
     screen.orientation?.addEventListener?.('change',this.onRotate);
     window.addEventListener('orientationchange',this.onRotate);
+  }
+  receiveLight(lux){
+    if(!Number.isFinite(lux)||lux<0)return;
+    this.light?.(lux);
+    if(!this.proximity)this.cover.light(lux,performance.now());
+  }
+  watchSensor(kind,Sensor,read){
+    if(!Sensor)return;
+    try{
+      const sensor=new Sensor({frequency:8});
+      this[kind]=sensor;
+      sensor.onreading=()=>{
+        if(this[kind]===sensor&&!document.hidden)read(sensor);
+      };
+      sensor.onerror=()=>{
+        if(this[kind]!==sensor)return;
+        this[kind]=null;this.cover.reset();this.onCover(false);
+      };
+      sensor.start();
+    }catch{this[kind]=null}
   }
   setStatus(status){
     if(status!==this.status){this.status=status;this.onStatus?.(status)}
@@ -85,6 +109,15 @@ export class Senses {
     this.stop();
     const enabled=this.settings.motion,session=this.session;
     this.native?.sensors(!!(enabled&&this.hasMotion),!!this.settings.light);
+    // Both sensors are optional on Android Chrome. Never ask for camera
+    // access. Top-screen touch and the face swipe are independent of them.
+    if(this.settings.light){
+      this.watchSensor('proximity',window.ProximitySensor,s=>{
+        const near=typeof s.near==='boolean'?s.near:Number.isFinite(s.distance)&&s.distance<3;
+        this.cover.proximity(near,performance.now());
+      });
+      if(!this.nativeInfo.light)this.watchSensor('ambient',window.AmbientLightSensor,s=>this.receiveLight(s.illuminance));
+    }
     if(!enabled)return;
     if(!this.hasMotion){this.setStatus('unavailable');return}
     if(this.native){this.setStatus('starting');return}
@@ -136,6 +169,10 @@ export class Senses {
   }
   stop(){
     ++this.session;
+    for(const kind of ['ambient','proximity']){
+      this[kind]?.stop();this[kind]=null;
+    }
+    this.cover.reset();this.onCover(false);
     this.listener?.();this.listener=null;
     this.motion.clear();this.native?.sensors(false,false);
     this.setStatus('off');

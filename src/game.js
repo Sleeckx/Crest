@@ -5,6 +5,7 @@ import {Laughter,TreatReactions,Chatter} from './chirp.js';
 import {Jam,playlists} from './jam.js';
 import {Animator,lengths,apparentSize} from './pose.js';
 import {Play,games,gameArt} from './play.js';
+import {PeekGesture} from './peek.js';
 import {Personality} from './personality.js';
 import {tripOffset,soloPlay,selectedToy} from './companion.js';
 import {solveRig,projectPoint,pointOn} from './rig.js';
@@ -24,7 +25,7 @@ export class Game {
     this.inviting=false;this.introTime=0;this.pawTime=-1;this.showPaw=false;this.firstTap=true;this.jam=null;
     this.treats=[];this.tastingUntil=0;this.mode='home';this.bubbles=[];this.ball=null;this.score=0;
     this.nextEmote=6;this.idleSince=0;this.touch=null;this.pointer=null;
-    this.driver=null;this.response=null;
+    this.driver=null;this.response=null;this.peek=new PeekGesture(this);
     this.nextAsk=rand(14,22);this.lastGame=null;this.returnX=0;
     this.lastPlay=-Infinity;this.quietAfter=0;
     this.pose=this.animator.current;
@@ -169,6 +170,7 @@ export class Game {
   release(){
     this.jam?.release(true);
     this.jam?.pointers?.clear();
+    this.peek.reset();
     if(this.response)this.sound.caress(false);
     this.driver=null;this.response=null;
     this.touch=null;this.rubs=0;
@@ -274,7 +276,7 @@ export class Game {
   }
   // A toy and a caress can each have a finger. Keep the owner until
   // release, even if a card flips or Crest crosses under a moving toy.
-  down(x,y,id=0,petOnly=false) {
+  down(x,y,id=0,petOnly=false,size=0) {
     if(this.touch&&this.name!=='lift')return false;
     if(!petOnly&&['invite','solo','fetch'].includes(this.name)){
       const game=selectedToy(this,x,y);
@@ -288,6 +290,7 @@ export class Game {
     if(petOnly&&!hit)return false;
     this.attend();
     this.look(x,y,false);
+    if(!petOnly&&this.peek.down(x,y,id,hit,size))return;
     if(!petOnly&&this.gameActive&&(!hit||this.play.overToy(x,y))){
       if(this.driver!==null&&this.driver!==id)return false;
       this.driver=id;this.toyDown(x,y);return;
@@ -361,6 +364,7 @@ export class Game {
     this.fx.spawn('heart',this.shownX+d.side*.693*this.petScale,this.pathY+this.pose.air+1.462*this.petScale,1,.524);
   }
   drag(x,y,id=0) {
+    if(this.peek.move(x,y,id))return;
     if(this.jam?.pointers?.has(id)){
       if(this.jam.onKit(x,y))this.jam.input(x,y,true);
       return;
@@ -372,6 +376,7 @@ export class Game {
     }
     const d=this.responding&&this.response.id===id?this.response:this.touch;
     if(!d||d.id!==id)return;
+    if(this.peek.sweep(d,x,y))return;
     this.look(x,y,false);
     const movement=hypot(d.px-x,d.py-y);
     d.distance+=min(.37,movement);
@@ -412,6 +417,7 @@ export class Game {
     return speed;
   }
   up(x,y,cancel=false,id=0) {
+    if(this.peek.up(id,cancel))return;
     if(this.jam?.pointers?.delete(id))return;
     if(this.driver===id){
       this.driver=null;
@@ -542,7 +548,7 @@ export class Game {
     }
     if(n==='peekaboo') {
       if(at(.283))s.puff(.11,1123,.26);
-      if(at(1.027))s.pop(1.23);
+      if(at(1.027)&&!a.shortCover)s.pop(1.23);
       if(at(2.066)){s.say('trill',.48,1.03);burst('star',1.64,6,1.16);this.buzz(2)}
       if(at(2.526))s.thump(.38);
     }
@@ -704,6 +710,7 @@ export class Game {
   step(dt) {
     if(!dt)return;
     this.clock+=dt;
+    this.peek.hold();
     const panel=!!this.events.panel?.();
     const available=!panel&&!this.responding&&!this.events.controlsVisible?.();
     if(this.inviting&&available&&!this.asleep)this.introTime+=dt;
@@ -730,6 +737,7 @@ export class Game {
     const a=this.action,old=a.time;
     const mt=this.performing?this.sound.songTime():null;
     a.time=mt===null?old+dt:max(old,mt);
+    this.peek.step(dt);
     for(const food of this.treats)food.time+=dt;
     this.fx.calm=this.calm;
     this.flourish=max(0,this.flourish-dt*2.7);

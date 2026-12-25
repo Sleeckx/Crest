@@ -6,6 +6,8 @@ Tap Crest to say hello. Rub the belly for a purr or a foot for giggles. Rub fast
 
 You can pet Crest during games, songs, tricks and feeding, and while choosing an outfit. On a touchscreen, try rubbing Crest’s tummy with one finger while you flip a card or drag a snack with another. A gesture that starts on a toy stays with that toy.
 
+For **Peekaboo**, swipe across Crest’s eyes or down over the face. In the garden, hold a finger on the top fifth of the screen for a third of a second, or touch it with two fingers. Watch Crest peek from alternate sides. Let go to see a happy hop. A quick sky tap still throws a treat. On devices that expose a proximity or ambient light sensor to the game, you can turn on **Hand sensor** in Settings and try covering the sensor without touching the screen. The camera stays off.
+
 Tap the garden to toss a treat, or pick a favourite from **Paw → Feed**. Crest has ten ways to react after a snack, from happy little hums to giggles and a bouncing “Ki-ma!” Listen for different bites when you switch treats. In **Cravings**, tap a plate or drag a snack to Crest. The treat moves to the lips and follows each bite. Tap Crest for a reminder of the order.
 
 ## Install on your phone
@@ -46,6 +48,7 @@ Use Node.js 24 and run `npm ci`, then `npm test`. The unbundled game lives in `s
 - `npm run pages` also builds the installable version under `build/pages/`.
 - After building, set `CHROME` to a recent Chrome for Testing executable. Run `npm run check:pwa` to test the phone layout, cache, offline play and HTML download. Run `npm run check:install` for a full install and offline restart with an isolated Chrome profile. Both use a temporary local server by default.
 - `npm run check:graphics` compares 16 facial expressions and checks instruments, hats and full-detail photos while switching graphics levels.
+- `npm run check:gestures` verifies Peekaboo with touch input and simulated sensors in phone-size Chrome.
 - `npm run check:contact` tests petting and playing at the same time, spontaneous chatter and snack placement against the rendered lips in Chrome.
 - `npm run check:treats` checks queued treats, distinct calls and lip movements with the music off in offline Chrome.
 - `npm run check:feet` checks that the feet stay connected and match the touch targets across 64 phone poses. Use `LEVEL=6 npm run check:feet` for the lightest graphics setting.

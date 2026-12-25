@@ -39,6 +39,7 @@ async function init(){
   const senses=new Senses({settings:m,
     onShake:()=>{if(!ui?.open&&m.motion)game.shake()},
     onStatus:status=>ui?.refreshSensors(status),
+    onCover:covered=>game.peek.sensor(covered),
     onLight:lux=>{if(lux<12)game.dim=.69;else if(lux>30)game.dim=0}
   });
   const active=new Set();
@@ -94,7 +95,7 @@ async function init(){
       ui.tuck();
       if(document.activeElement instanceof HTMLElement)document.activeElement.blur();
     }
-    if(game.down(x,y,e.pointerId,petOnly)===false)return;
+    if(game.down(x,y,e.pointerId,petOnly,max(e.width,e.height))===false)return;
     active.add(e.pointerId);
     e.currentTarget.setPointerCapture(e.pointerId);
     if(game.touch||game.responding)touch.dataset.drag='1';
@@ -112,7 +113,7 @@ async function init(){
   }
   function cancelGestures(){
     for(const id of active)game.up(0,0,true,id);
-    active.clear();delete touch.dataset.drag;
+    active.clear();game.peek.reset();delete touch.dataset.drag;
   }
   for(const surface of [touch,ui.curtain]){
     surface.addEventListener('pointerdown',down);
@@ -132,6 +133,7 @@ async function init(){
     const gap=t-last;
     const dt=last===undefined?1/60:min(.22,max(.0001,gap*.001));
     last=t;
+    senses.cover.frame(t);
     [game.tiltX,game.tiltY]=senses.motion.frame(dt,t);
     // Dance choreography samples the audio clock. Compute one pose per frame
     // while grounded. Keep the fine physics steps for jumps, tosses and games.

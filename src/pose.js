@@ -786,17 +786,25 @@ export class Animator {
       }
       case 'peekaboo':{
         const cover=rise(t,.132,.57,1.971,2.17);
-        const peek=rise(t,.897,1.068,1.425,1.613);
+        const held=a.hiddenFor||0;
+        const peek=rise(t,.897,1.068,1.425,1.613)+
+          rise(held%1.907,.475,.704,1.037,1.263)*(1-ramp(1.7,1.962,t));
+        const left=(a.side<0)!==!!(Math.ceil(held/1.907)%2);
+        const dir=left?1:-1;
         const reveal=rise(t,1.992,2.245,2.45,2.87);
-        p.tilt+=-.11*cover+.261*peek+.096*reveal;p.turn*=.24;
+        p.tilt+=a.side*(.092*cover-.096*reveal)+.231*dir*peek;p.turn*=.19;
+        p.pitch*=.35;p.gazeX=mix(p.gazeX,.23*dir*peek,cover);p.gazeY*=1-.76*cover;
         squeeze(p,.091*cover+.124*bell(t,1.92,.17)-.044*reveal+.083*bell(t,2.531,.081));
         p.air+=.273*arc(t,2.04,.47);
         p.open=1-cover*(1-peek);
         p.wink=0;
+        if(peek>0)p.coveredEye=left?1:0;
         p.mouth=.12+peek*.27+reveal*.788;
         p.blush+=reveal*.55;
         pair(p,.373,.171,p.hat==="glasses"?1.318:1.101,cover,0,.01);
-        hand(p,0,.654,-.148,.901,peek);
+        hand(p,left?0:1,.68,-.148,.977,peek);
+        p.glint+=.217*peek;
+        p.blush+=.196*peek;
         pair(p,1.161,.33,.567,reveal,1);
         break;
       }

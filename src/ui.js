@@ -71,7 +71,7 @@ const settings=[
   ['motion','Tilt & shake','Tilt to lean or roll the ball. Shake gently for a spin.','tilt'],
   ['haptics','Haptics','Tiny taps when you play together','buzz'],
   ['awake','Keep screen awake','Screen stays on while playing','awake'],
-  ['light','Room light','Soften the sky in a dark room','sun'],
+  ['light','Hand sensor','Play Peekaboo by covering the sensor. Room light can also soften the sky.','sun'],
   ['calm','Reduced motion','Gentler movement and fewer sparkles','motion']
 ];
 
@@ -443,7 +443,7 @@ export class UI {
     const hardware=this.senses;
     this.content.innerHTML='<label class="line language" for="language"><span class="glyph">'+icon('globe')+'</span><span class="label">'+tr('Language')+'</span><select id="language">'+
       ['auto','en','nl','pt-PT'].map((code,i)=>'<option value="'+code+'" '+(this.m.lang===code?'selected':'')+'>'+[tr('Automatic'),'English','Nederlands','Português (Portugal)'][i]+'</option>').join('')+'</select></label>'+
-      settings.filter(([id])=>id!=='light'||hardware.nativeInfo.light).map(([id,label,desc,ico])=>{
+      settings.filter(([id])=>id!=='light'||hardware.hasLight||hardware.hasProximity).map(([id,label,desc,ico])=>{
       const off=id==='motion'&&!hardware.hasMotion||id==='haptics'&&!hardware.hasHaptics||id==='awake'&&!this.awake.api;
       return '<button class="setting" data-option="'+id+'" role="switch" '+(off?'disabled':'')+' aria-label="'+tr(label)+'"><span class="glyph">'+icon(ico)+'</span><span class="label">'+tr(label)+'<small>' +tr(off?'Unavailable on this device':desc)+'</small></span><i class="switch"></i></button>'+
         (id==='motion'?'<div class="calibration" id="calibration" hidden><small></small><button class="tiny" data-do="recenter">Recenter</button></div>':'');

@@ -164,8 +164,8 @@ Tilt & shake|Kantelen en schudden|Inclinar e abanar
 Tilt to lean or roll the ball. Shake gently for a spin.|Kantel om te leunen of de bal te rollen. Schud zachtjes voor een draai.|Inclina o telemóvel para o Crest se inclinar ou para fazeres rolar a bola. Abana-o de leve para o Crest dar uma volta.
 Haptics|Trillingen|Vibração
 Tiny taps when you play together|Zachte tikjes tijdens het spelen|Pequenas vibrações enquanto brincam
-Room light|Omgevingslicht|Luz ambiente
-Soften the sky in a dark room|Een zachtere lucht in het donker|Suaviza a luz do céu quando está escuro
+Hand sensor|Handsensor|Sensor de proximidade
+Play Peekaboo by covering the sensor. Room light can also soften the sky.|Bedek de sensor voor kiekeboe. Bij weinig licht wordt de lucht ook zachter.|Cobre o sensor para brincar ao cu-cu. Com pouca luz, o céu também pode ficar mais suave.
 Reduced motion|Minder beweging|Reduzir o movimento
 Gentler movement and fewer sparkles|Rustigere bewegingen en minder glitters|Movimentos mais suaves e menos brilhos
 Keep screen awake|Scherm aanhouden|Manter o ecrã ligado
@@ -302,6 +302,7 @@ export const guides=[
   ['trampoline','Bounce','Stuiter','Saltos','Slide the trampoline to catch Crest. Bounce off the sides to steer.','Vang Crest met de trampoline. Spring vanaf de rand om te sturen.','Move o trampolim para apanhar o Crest. Usa as pontas do trampolim para mudar a direção do salto.'],
   ['berry','Cravings','Trek','Petiscos','Remember the snack. Tap a plate or drag a treat to Crest.','Onthoud het hapje. Tik op een bord of sleep het hapje naar Crest.','Decora os petiscos que o Crest te pede. Toca num prato ou arrasta um petisco até ele.'],
   ['cards','Pairs','Paren','Pares','Flip two cards at a time to find the matching pairs.','Draai telkens twee kaarten om en vind de paren.','Vira duas cartas de cada vez até encontrares todos os pares.'],
+  ['paw','Peekaboo','Kiekeboe','Cu-cu!','Swipe across Crest’s eyes in the garden, or hold the top of the screen with a finger or two. Lift your hand for a surprise!','Veeg in de tuin over de oogjes van Crest of houd een of twee vingers bovenaan het scherm. Til je hand op voor een verrassing!','No jardim, desliza o dedo sobre os olhos do Crest ou mantém um ou dois dedos no topo do ecrã. Levanta a mão para uma surpresa!'],
   ['tricks','Tricks','Trucjes','Truques','Try Peekaboo, Sneeze and more.','Probeer Kiekeboe, Nies en meer.','Experimenta o «Cu-cu!», o «Espirrar» e os outros truques.'],
   ['nap','Sweet dreams','Slaap lekker','Bons sonhos','After lots of play, Crest may yawn and nap for a little while. Tap to wake Crest up. If you choose Nap, Crest sleeps until you wake your pet.','Na veel spelen gaat Crest soms gapen en even slapen. Tik om je maatje te wekken. Kies je zelf Slapen, dan slaapt Crest tot je hem wakker maakt.','Depois de brincar muito, o Crest pode bocejar e fazer uma sesta curta. Toca nele para o acordares. Se escolheres «Dormir», o Crest dorme até o acordares.'],
   ['dress','Dress up','Verkleden','Vestir','Pick colours, horns and paw pads. Tap the dice for a surprise, or save your pet’s icon from the profile.','Kies kleuren, hoorns en voetzooltjes. Tik op de dobbelsteen voor een verrassing of sla het icoon van je maatje op via het profiel.','Escolhe as cores, os chifres e as almofadinhas das patas. Toca no dado para teres uma surpresa ou guarda o ícone do Crest no perfil.'],
