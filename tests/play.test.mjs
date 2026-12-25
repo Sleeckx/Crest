@@ -277,7 +277,8 @@ for(const song of ['sing','groove','skip']){
     assert.equal(g.jam.song,song);
     assert.equal(g.memory.dances,0);
     const notes=()=>events.filter(([id])=>id==='sing');
-    assert.ok(notes().length>5);
+    assert.ok(notes().length>=3&&notes().length<=6);
+    assert.ok(notes().some(n=>n[3]>=1.45));
     assert.ok(notes().every(n=>!n[5]));
     assert.ok(g.pose.mic&&!g.pose.guitar&&!g.pose.hits);
     events.length=0;
@@ -306,8 +307,10 @@ for(const song of ['sing','groove','skip']){
       if(p.mouth<.32)quiet++;
     }
     assert.ok(quiet>12&&wide>12);
-    assert.ok(notes().length>20);
-    assert.ok(notes().every(n=>n[3]>.04&&n[3]<.8&&n[4]>-.08&&n[4]<.116&&!n[5]));
+    assert.ok(notes().length>=10&&notes().length<=19);
+    assert.ok(notes().filter(n=>n[3]>=1).length>=5);
+    assert.ok(notes().some(n=>n[6].length>=2));
+    assert.ok(notes().every(n=>n[3]>.3&&n[3]<2.75&&n[4]>-.129&&n[4]<.116&&!n[5]));
     g.act('sing');
     assert.equal(g.jam,null);
     assert.equal(g.name,'proud');
@@ -341,4 +344,29 @@ test('Sing and Dance have independent playlists, with one-tap skipping and no ex
   g.act('sing',{song:'skip'});
   g.startGame('bubbles');
   assert.ok(!g.performing&&g.gameActive);
+});
+
+test('holding a singing note reserves the solo and preserves the length in the reply',()=>{
+  const {g,step,events}=setup(360,740,30);
+  g.act('sing',{song:'sing'});step(1);
+  events.length=0;
+  g.down(0,1.35);step(2.06);
+  assert.equal(g.jam.count,1);
+  assert.ok(g.jam.held&&g.jam.singer.sustain>.99&&g.pose.mouth>.73);
+  assert.equal(events.filter(e=>e[0]==='sing').length,1);
+  g.drag(g.stage.half*.8,1.33);step(.114);
+  assert.equal(g.jam.count,2);
+  assert.ok(events.some(e=>e[0]==='releaseNote'&&e[1]>2));
+  g.up(g.stage.half*.8,1.33);
+  assert.ok(!g.jam.held);
+  step(1.15);
+  assert.equal(g.jam.output,1);
+  step(2.5);
+  assert.equal(g.jam.output,2);
+  const hits=events.filter(e=>e[0]==='sing'&&e[5]);
+  assert.deepEqual(hits.map(e=>e[1]),['ma','pu','ma','pu']);
+  assert.ok(hits[2][3]>2&&hits[3][3]<.4);
+  g.down(-1,1);step(.2);g.up(-1,1,true);step(1.8);
+  assert.ok(!g.jam.held&&!g.jam.notes.length);
+  assert.equal(g.jam.output,2);
 });

@@ -57,12 +57,12 @@ export class Jam {
     this.nextFlair=7.6;this.aim=0;
     if(vocalSongs.includes(this.song))this.singer=new Singer(this);
   }
-  hit(i,friend,x,y){
+  hit(i,friend,x,y,length,hold=false){
     const g=this.g,s=g.sound,song=this.song;
     this.lastHit=this.beat;this.side=i<2?-1:i>2?1:-this.side;
     this.aim=i;this.pulses[i]=1;
     const strength=friend?1:.69;
-    if(this.singer)this.singer.hit(i,friend);
+    if(this.singer)this.singer.hit(i,friend,length,hold);
     else if(song==='drumset'){
       const {x:dx,y:dy,sound,pitch}=kit[i];
       s.clip(sound,(sound==='splash'?.453:sound==='snare'?.404:.287)*strength,pitch*rand(.982,1.024));
@@ -82,18 +82,30 @@ export class Jam {
     g.fx.spawn('dance',g.shownX+side*max(1.02,abs(x-g.shownX)),y,1,.625);
     if(friend)g.buzz(0);
   }
-  input(x,y,drag=false){
+  release(cancel=false){
+    if(!this.held)return;
+    const n=this.held;
+    this.held=null;
+    this.lastInput=this.beat;
+    n.length=clamp((this.beat-n.b)/this.tempo+.13,cancel?.1:.34,6);
+    this.singer.release(n.length);
+    if(cancel)this.notes.length=0;
+  }
+  input(x,y,drag=false,hold=false){
     const g=this.g,i=slotFor(g,x,y),b=this.beat;
     if(drag&&(i===this.lastSlot||b-this.lastSwipe<.156))return;
     if(b-this.lastInput<.088&&i===this.lastSlot)return;
+    if(this.held)this.release();
     if(drag)this.lastSwipe=b;
     this.lastSlot=i;
     if(b-this.lastInput>1.68)this.notes.length=0;
     this.answers.length=0;this.lastInput=b;
-    this.hit(i,true,x,y);this.count++;
+    const note={i,b};
+    if(this.singer&&hold)this.held=note;
+    this.hit(i,true,x,y,null,hold);this.count++;
     const close=abs(b-Math.round(b*2)*.5)<.136;
     this.energy=clamp(this.energy+.221+(close?.079:0));this.joy=1;
-    this.notes.push({i,b});if(this.notes.length>5)this.notes.shift();
+    this.notes.push(note);if(this.notes.length>5)this.notes.shift();
     g.flourish=1;g.animator.jiggle(.68+this.energy*.31);
     if(this.count===1||b-this.lastCheer>7&&this.energy>.51){
       this.lastCheer=b;
@@ -110,20 +122,24 @@ export class Jam {
     this.joy=max(0,this.joy-dt*.986);this.echo=max(0,this.echo-dt*2.69);
     this.flair=max(0,this.flair-dt*.932);
     for(let i=0;i<5;i++)this.pulses[i]=max(0,this.pulses[i]-dt*3.71);
-    if(this.notes.length&&b-this.lastInput>=1.28){
+    if(this.notes.length&&!this.held&&b-this.lastInput>=1.28){
       // Answer only a finished gesture, leaving room when the player joins in again.
       const phrase=this.notes.splice(0),start=Math.ceil(b*2)*.5;
       if(phrase.length>1){
         let at=start;
         for(const [j,n] of phrase.entries()){
-          if(j)at+=clamp(n.b-phrase[j-1].b,.218,1.1);
-          this.answers.push({at,i:n.i});
+          if(j){
+            const prev=phrase[j-1];
+            const cap=this.singer?max(1.1,(prev.length||0)*this.tempo):1.1;
+            at+=clamp(n.b-prev.b,.218,cap);
+          }
+          this.answers.push({at,i:n.i,length:n.length});
         }
       }
     }
     if(this.answers.length&&this.answers[0].at<=b+.022){
       const response=this.answers.shift();
-      this.hit(response.i,false);this.joy=.977;
+      this.hit(response.i,false,null,null,response.length);this.joy=.977;
       if(!this.answers.length){
         g.fx.spawn('heart',g.shownX,1.71,2,.681);
         if(!this.singer&&b-this.lastCheer>5){

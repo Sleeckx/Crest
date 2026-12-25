@@ -237,7 +237,7 @@ export class Game {
     this.look(x,y,false);
     if(this.gameActive){this.toyDown(x,y);return}
     if(this.asleep){this.act('nap');return}
-    if(this.performing){this.jam.input(x,y);return}
+    if(this.performing){this.jam.input(x,y,false,true);return}
     if(!this.hit(x,y)){this.drop(x,y);return}
     if(this.treats.length){
       this.fx.spawn('heart',x,y,2,.61);this.animator.jiggle(.8);this.sound.pop(1.48);return;
@@ -273,7 +273,7 @@ export class Game {
   drag(x,y) {
     this.look(x,y,!this.touch);
     if(this.gameActive){this.toyDrag(x,y);return}
-    if(this.performing){this.jam.input(x,y,true);return}
+    if(this.performing){this.jam.input(x,y,true,true);return}
     const d=this.touch;if(!d)return;
     const movement=hypot(d.px-x,d.py-y);
     d.distance+=min(.37,movement);
@@ -307,6 +307,7 @@ export class Game {
   }
   up(x,y,cancel=false) {
     if(this.gameActive){this.toyUp(x,y,cancel);return}
+    if(this.performing){this.jam.release(cancel);return}
     const d=this.touch;if(!d)return;
     this.touch=null;
     if(this.name==='lift'){
@@ -333,7 +334,7 @@ export class Game {
     if(this.asleep){this.act('nap');return}
     if(this.gameActive){this.play.shake();return}
     if(this.touch||this.treats.length)return;
-    if(this.performing){this.down(this.x,2);return}
+    if(this.performing){this.jam.input(this.x,2);return}
     this.act('spin');this.fx.spawn('paper',this.x,1.6,18);
   }
   handlePhysical(dt) {

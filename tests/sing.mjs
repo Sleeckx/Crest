@@ -44,9 +44,14 @@ try {
    window.clips=[];
    window.record=new MediaRecorder(dest.stream);
    record.ondataavailable=e=>clips.push(e.data);
-   window.syllables=[];
+   window.syllables=[];window.joins=[];
    const sing=a.sing.bind(a);
-   a.sing=(...args)=>{syllables.push([a.song,a.ctx.currentTime,...args]);return sing(...args)};
+   a.sing=async(...args)=>{
+     const song=a.song;
+     syllables.push([song,a.ctx.currentTime,...args]);
+     await sing(...args);
+     if(a.sung?.join>.065)joins.push(song);
+   };
  });
  const hear=async song=>{
    await page.evaluate(()=>{clips.length=0;record.start()});
@@ -63,8 +68,10 @@ try {
    }));
    if(process.env.AUDITION)await fs.writeFile('check-results/sing-'+song+'.webm',Buffer.from(sound,'base64'));
    const sung=await page.evaluate(song=>syllables.filter(n=>n[0]===song).length,song);
-   assert.ok(sung>=2);
-   console.log(song,sung,'solo notes. Mic active and player visible.');
+   assert.ok(sung>=1);
+   await page.waitForFunction(song=>syllables.some(n=>n[0]===song&&n[4]>=1.36),song);
+   await page.waitForFunction(song=>joins.includes(song),song);
+   console.log(song,sung,'solo notes. Connected vowels, mic and player verified.');
  };
  await page.tap('[data-choice=sing]');await track('sing');await hear('sing');
  await tap('nextSong');await track('groove');await hear('groove');
@@ -79,6 +86,22 @@ try {
  assert.equal(await page.evaluate(()=>__crest.game.jam.count),notes+3);
  assert.equal(await page.evaluate(()=>__crest.game.name),'sing');
  console.log('Three taps sung back. Switching within Sing wraps in both directions.');
+ const cdp=await page.context().newCDPSession(page);
+ await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:192,y:96}]});
+ await page.waitForFunction(()=>__crest.game.jam.held&&__crest.audio.heldNote&&__crest.audio.sung?.word==='ma');
+ const hold=await page.evaluate(()=>__crest.audio.sung.order);
+ await page.waitForTimeout(1775);
+ const sustained=await page.evaluate(()=>{
+   const {game:g,audio:a}=__crest;
+   return [a.sung.order,a.sung.src.loop,a.sung.end>a.ctx.currentTime,g.jam.singer.sustain>.7,g.pose.mouth>.5];
+ });
+ assert.deepEqual(sustained,[hold,true,true,true,true]);
+ await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:298,y:96}]});
+ await page.waitForFunction(()=>__crest.audio.sung?.word==='pu'&&__crest.audio.sung.join>.045);
+ assert.ok(await page.evaluate(()=>__crest.game.jam.singer.open>.5&&!!__crest.game.jam.held));
+ await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+ assert.ok(await page.evaluate(()=>!__crest.game.jam.held&&__crest.audio.sung.end-__crest.audio.ctx.currentTime<.37));
+ console.log('Sustained vowel, animation and release passed.');
  await page.tap('#fab');await tap('dance');await menu('dance');
  await page.tap('[data-choice=rock]');await track('rock');
  assert.equal(await page.evaluate(()=>__crest.audio.sung),null);

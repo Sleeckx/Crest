@@ -1,7 +1,7 @@
 import {clamp,rand} from './math.js';
 import {phrases,pronounce} from './chirp.js';
 import {tracks,songs} from './jam.js';
-import {vocalSongs,vowels} from './singing.js';
+import {vocalSongs,vowels,pitchAt} from './singing.js';
 const samples=__CLIPS__;
 const laughs=['giggle','chuckle','giddy'];
 
@@ -11,7 +11,7 @@ export class Sound {
     this.ctx=null;this.pause=false;
     this.decoding=new Map();this.buffers=new Map();this.loops=new Map();this.desired=new Map();
     this.lastVoice=-10;this.lastPop=-10;this.song='dance';this.sequence=0;
-    this.voiceOrder=0;this.lastEffects=new Map();this.singOrder=0;
+    this.voices=new Set();this.voiceOrder=0;this.lastEffects=new Map();this.singOrder=0;
   }
   unlock() {
     if(this.pause)return;
@@ -210,46 +210,80 @@ export class Sound {
     return track&&track.request===this.desired.get('music')&&this.ctx.state==='running'?this.ctx.currentTime-track.start+track.offset:null;
   }
   stopSinging(){
-    this.singOrder++;
-    if(this.sung){
-      this.end(this.sung,.035);
-      this.sung=null;
+    this.singOrder++;this.heldNote=null;
+    for(const note of this.voices){
+      if(note.end>this.ctx.currentTime)this.fadeNote(note,this.ctx.currentTime,.034);
     }
+    this.voices.clear();this.sung=null;
   }
-  async sing(word,pitch,duration,delay=0,interactive=false){
+  fadeNote(note,cut,fade){
+    const end=Math.min(note.end,cut+fade);
+    if(end<=cut)return;
+    note.g.gain.cancelAndHoldAtTime(cut);
+    note.g.gain.linearRampToValueAtTime(0,end);
+    note.src.stop(end+.008);
+    note.end=end;
+  }
+  releaseNote(seconds){
+    const held=this.heldNote;
+    if(!held)return;
+    held.seconds=seconds;
+    const note=this.sung;
+    if(!note||note.order!==held.order)return; // released while decoding
+    const end=Math.min(note.end,Math.max(note.start+seconds,this.ctx.currentTime+.022));
+    if(end<=this.ctx.currentTime)return;
+    const cut=Math.max(this.ctx.currentTime,end-.104);
+    this.fadeNote(note,cut,end-cut);
+  }
+  async sing(word,pitch,duration,delay=0,interactive=false,glides=[],held=false){
     const c=this.ctx;
     if(!c||this.pause||!interactive&&!this.music||!vocalSongs.includes(this.song)||this.mode!=='performance')return;
     const order=++this.singOrder;
+    this.heldNote=held?{order}:null;
     const target=c.currentTime+delay;
     const buffer=await this.buffer('vo-'+word);
-    if(!buffer||order!==this.singOrder||this.pause||target<c.currentTime-.128)return;
+    if(!buffer||order!==this.singOrder||this.pause||target<c.currentTime-.16)return;
     const t=Math.max(target,c.currentTime+.002);
-    const g=c.createGain(),src=c.createBufferSource(),rate=2**(pitch/12);
-    const length=Math.min(duration,(buffer.duration-.035)/rate);
-    src.buffer=buffer;src.connect(g);g.connect(this.master);
-    // Scoop into each note, hold briefly, then release with a soft trill.
-    const curve=new Float32Array(24);
+    const g=c.createGain(),src=c.createBufferSource();
+    const length=this.heldNote?.seconds??duration;
+    // The sample has one consonant, followed by a phase-matched region of
+    // sustained vowel. Loop only that region, even on high notes.
+    src.buffer=buffer;src.loop=true;
+    src.loopStart=.296;src.loopEnd=.296+22934/48000;
+    src.connect(g);g.connect(this.master);
+    // Carry the current pitch through the change of vowel. A crossfade
+    // covers the consonant. Only an actual breath restarts the attack.
+    let old;
+    for(const note of this.voices){
+      if(note.start<=t&&note.end>t+.014)old=note;
+    }
+    const join=old?Math.min(.121,length*.34,old.end-t):0;
+    const from=old?pitchAt(old.pitch,old.glides,t-old.start):pitch;
+    const curve=new Float32Array(Math.ceil(length*96)+1);
     for(let i=0;i<curve.length;i++){
-      const v=i/(curve.length-1);
-      const bend=-.083*Math.exp(-v*15)+.018*Math.sin(v*length*36)*v+
-        (word==='pu'?.096:-.042)*v**5;
-      curve[i]=rate*(1+bend);
+      const time=i*length/(curve.length-1);
+      const progress=join?Math.min(1,time/.139):1;
+      const targetPitch=pitchAt(pitch,glides,time);
+      const note=from+(targetPitch-from)*progress*progress*(3-2*progress);
+      const vibrato=.102*Math.sin((time+t)*30.8)*Math.min(1,time*2.7);
+      const bend=(join?0:-.73*Math.exp(-time*31))+vibrato-.157*Math.exp((time-length)*17);
+      curve[i]=2**((note+bend)/12);
     }
     src.playbackRate.setValueCurveAtTime(curve,t,length);
-    const peak=(word==='bi'?.293:word==='ki'?.231:.264)*(interactive?1.09:1);
+    const peak=(word==='bi'?.221:word==='ki'?.205:.236)*(interactive?1.06:1);
     g.gain.setValueAtTime(0,t);
-    g.gain.linearRampToValueAtTime(peak,t+Math.min(.032,length*.21));
-    g.gain.linearRampToValueAtTime(peak*.83,t+.645*length);
-    g.gain.setTargetAtTime(.0001,t+length*.777,length*.071);
-    // A player's note can interrupt a pre-scheduled syllable.
-    if(this.sung){
-      const old=this.sung;
-      const cut=interactive?c.currentTime:Math.max(c.currentTime,t-.022);
-      old.g.gain.cancelAndHoldAtTime(cut);
-      old.g.gain.linearRampToValueAtTime(0,cut+.02);old.src.stop(cut+.023);
+    g.gain.linearRampToValueAtTime(peak,t+(join?join*.79:Math.min(.061,length*.18)));
+    g.gain.linearRampToValueAtTime(.856*peak,t+length*.369);
+    g.gain.linearRampToValueAtTime(.922*peak,t+length-Math.min(.196,length*.31));
+    g.gain.linearRampToValueAtTime(0,t+length);
+    for(const note of this.voices){
+      if(note.end>t)this.fadeNote(note,t,note===old?join||.02:.017);
     }
-    this.sung={src,g,start:t,end:t+length,word,pitch};
-    src.start(t);src.stop(t+length+.035);
+    const current={src,g,start:t,end:t+length,word,pitch,glides,order,join};
+    this.sung=current;
+    this.voices.add(current);
+    src.onended=()=>this.voices.delete(current);
+    src.start(t,join?.059:0);src.stop(t+length+.012);
   }
   // Each toy drum is a single pitched membrane hit. Playback order belongs to
   // the live memory game. These are touch sound effects like pops and thumps.

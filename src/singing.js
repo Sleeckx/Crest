@@ -1,68 +1,79 @@
-import {clamp,max,min,ramp} from './math.js';
+import {clamp,max,min,ramp,mix} from './math.js';
 
-// Original phrases in Crest's language. Each bar lists beat, syllable,
-// pitch relative to the sampler's C5, and length in beats. The last part
-// of each phrase leaves room for the player to answer.
+// A 32-beat vocal part. Beat, vowel, semitones from C5, length, then
+// optional changes of pitch inside the same vowel. Short rests are tied
+// automatically. Leave the longer spaces for a breath at the end of a phrase.
 const pop=[
-  [[.5,'mi',0,.46],[1,'ma',4,.71],[2,'lu',7,1.34]],
-  [[0,'ki',5,.45],[.5,'mi',4,.44],[1,'ma',0,.8],[2.5,'pu',-3,.65]],
-  [[.25,'ma',-3,.67],[1,'mi',0,.49],[1.5,'ki',4,.37],[2,'lu',7,.64],[2.75,'ma',4,.57]],
-  [[0,'lu',2,.82],[1,'pu',-1,.46],[1.5,'pu',2,.44],[2,'lu',-5,1.16]],
-  [[0,'mi',4,.57],[.75,'ma',0,.42],[1.5,'ma',4,.45],[2,'ki',7,.53],[2.75,'lu',9,.96]],
-  [[0,'lu',5,.85],[1,'mi',4,.46],[1.5,'ma',0,.48],[2,'pu',5,1.04]],
-  [[.5,'ma',4,.65],[1.25,'lu',0,.58],[2,'mi',-3,.43],[2.5,'ma',0,.67]],
-  [[0,'ki',2,.44],[.5,'pu',7,.49],[1.25,'lu',2,.71],[2,'mi',-1,.45],[2.5,'lu',0,1.09]]
+  [.5,'mi',4,1.29],[2,'lu',2,3.54,[[.75,0],[2.12,-3]]],
+  [6,'ma',0,1.33],[8,'lu',0,3.72,[[1.19,2],[2.13,4]]],
+  [12,'ma',2,1.12],[13.46,'pu',-1,2.1,[[1.22,-5]]],
+  [16.5,'mi',4,1.26],[18,'ma',5,3.78,[[.77,7],[1.84,5],[2.85,4]]],
+  [22,'lu',0,1.21],[24,'lu',4,2.52,[[1.32,2]]],
+  [26.83,'ma',0,1.05],[28,'lu',-1,3.61,[[1.19,2],[1.96,0]]]
 ];
 const funk=[
-  [[.25,'lu',-3,.49],[1,'mi',4,.45],[1.75,'ki',0,.31],[2.25,'pu',-3,.62],[3,'ma',0,.44]],
-  [[.5,'ma',2,.65],[1.25,'ma',5,.46],[2,'ki',2,.4],[2.75,'lu',-3,.94]],
-  [[.25,'mi',-1,.37],[.75,'mi',2,.38],[1.5,'pu',5,.7],[2.5,'ma',2,.41],[3,'ki',-1,.37]],
-  [[0,'lu',0,1.04],[1.5,'bi',4,.28],[2,'ma',7,.62]],
-  [[.5,'mi',7,.44],[1,'pu',4,.54],[1.75,'ma',0,.41],[2.5,'lu',-3,.85]],
-  [[0,'ki',-3,.5],[.75,'mi',2,.45],[1.5,'ki',5,.39],[2.25,'pu',9,.62],[3,'lu',5,.77]],
-  [[.5,'ma',5,.42],[1,'ki',2,.36],[1.75,'pu',-1,.52],[2.5,'mi',2,.45],[3,'ma',-5,.73]],
-  [[0,'mi',0,.55],[.75,'ma',4,.35],[1.25,'lu',7,.64],[2,'pu',0,1.12]]
+  [.25,'ma',-3,2.91,[[1.46,0]]],[3.5,'ki',4,.78],
+  [4.5,'lu',5,3.04,[[1.71,2]]],[8.25,'pu',-1,1.76],
+  [10.33,'ma',2,3.96,[[.96,5],[2.28,4]]],[14.5,'bi',0,.86],
+  [16.25,'lu',4,2.55,[[1.48,2]]],[19,'mi',0,1.33],
+  [20.5,'ma',2,2.78,[[.79,4],[1.45,5],[2.16,4]]],
+  [24,'lu',2,2.91,[[1.5,-1]]],[27,'ki',-5,.76],
+  [28,'pu',0,3.58,[[.82,4],[1.88,0]]]
 ];
 const swing=[
-  [[.67,'ki',0,.31],[1,'ma',5,.6],[1.67,'bi',4,.32],[2,'lu',5,1.25]],
-  [[0,'mi',9,.73],[1,'ma',5,.5],[1.67,'lu',0,.94],[3,'ki',-3,.54]],
-  [[0,'lu',-2,.94],[1,'pu',2,.62],[1.67,'mi',5,.32],[2,'ma',2,.68],[3,'pu',5,.6]],
-  [[0,'ma',7,.7],[1,'ki',4,.45],[1.67,'pu',0,.63],[2.67,'ma',-5,.72]],
-  [[.67,'pu',-3,.31],[1,'lu',2,.64],[1.67,'mi',5,.31],[2,'ma',9,.64],[3,'lu',5,.8]],
-  [[0,'mi',2,.51],[.67,'ki',-2,.31],[1,'ma',-5,.57],[2,'lu',-2,1.14]],
-  [[0,'ki',0,.55],[.67,'pu',4,.31],[1,'mi',7,.52],[2,'pu',4,.56],[2.67,'mi',0,.9]],
-  [[0,'ma',-3,.56],[.67,'mi',0,.32],[1,'lu',5,1.34],[3,'bi',5,.4]]
+  [.33,'lu',0,3.98,[[1.42,5]]],[4.67,'ki',4,1.2],
+  [6,'ma',5,4.78,[[1.33,2],[2.56,-2],[3.54,2]]],
+  [11,'mi',5,1.32],[12.68,'pu',4,2.57,[[1.64,0]]],
+  [16,'ma',-3,3.93,[[1.9,-2]]],[20,'lu',2,3.12,[[1.6,-2]]],
+  [24,'mi',0,1.44],[25.67,'ki',4,2.02],
+  [28,'lu',5,3.69,[[1.93,2],[2.69,0]]]
 ];
-export const vocalSongs=['sing','groove','skip'];
+const parts={sing:pop,groove:funk,skip:swing};
+export const vocalSongs=Object.keys(parts);
 export const vowels=['mi','lu','ma','ki','pu','bi'];
-const books={sing:pop,groove:funk,skip:swing};
-const scales={sing:[-5,-3,0,4,7],groove:[-3,0,2,4,7],skip:[-3,0,2,5,9]};
+const scales={sing:[0,2,4,5,7],groove:[-3,-1,0,2,4],skip:[-3,-2,0,2,5]};
 const widths={mi:.75,ma:1.04,lu:.61,ki:.88,pu:.56,bi:.97};
-const parts={};
-for(const [song,bars] of Object.entries(books)){
-  parts[song]=bars.flatMap((bar,i)=>bar.map(([b,word,pitch,length])=>({b:b+i*4,word,pitch,length})));
+export function pitchAt(pitch,glides,t){
+  for(const [at,to] of glides){
+    if(t<at-.088)return pitch;
+    if(t<at+.113)return pitch+(to-pitch)*ramp(at-.088,at+.113,t);
+    pitch=to;
+  }
+  return pitch;
 }
-
 export class Singer {
   constructor(jam){
     this.jam=jam;
     this.notes=parts[jam.song];
     this.at=0;this.cycle=0;this.solo=null;this.reply=null;
     this.phrase='';this.open=0;this.width=1;this.pitch=0;this.slot=-1;
-    this.breath=0;
+    this.breath=0;this.sustain=0;
   }
-  play(note,at,interactive){
+  play(word,pitch,duration,at,interactive,glides=[],held=false){
     const j=this.jam;
-    const duration=min(.76,note.length/j.tempo);
     const delay=(at-j.beat)/j.tempo;
-    j.g.sound.sing(note.word,note.pitch,duration,delay,interactive);
-    const cue={...note,at,duration:duration*j.tempo};
-    if(interactive)this.reply=cue;
-    else this.next=cue;
+    j.g.sound.sing(word,pitch,duration,delay,interactive,glides,held);
+    const previous=this.reply||this.solo;
+    const age=previous?(at-previous.at)/j.tempo:0;
+    const join=previous&&age>0&&age<previous.duration-.005?{
+      pitch:pitchAt(previous.pitch,previous.glides,age),
+      width:widths[previous.word],sustain:this.sustain
+    }:null;
+    const cue={word,pitch,at,duration,glides,join};
+    if(interactive){
+      this.reply=cue;
+      this.solo=this.next=null;
+    }else {this.next=cue;this.reply=null}
   }
-  hit(i,friend){
+  hit(i,friend,length,held){
     const j=this.jam;
-    this.play({pitch:scales[j.song][i],word:vowels[i],length:friend?.59:.72},j.beat,true);
+    const seconds=held?6:length||.42;
+    this.play(vowels[i],scales[j.song][i],seconds,j.beat,true,[],held);
+  }
+  release(seconds){
+    if(!this.reply)return;
+    this.reply.duration=seconds;
+    this.jam.g.sound.releaseNote(seconds);
   }
   step(){
     const j=this.jam,b=j.beat;
@@ -72,25 +83,37 @@ export class Singer {
     const cycle=Math.floor(b/32);
     if(cycle>this.cycle){this.cycle=cycle;this.at=0}
     while(this.at<this.notes.length){
-      const note=this.notes[this.at],at=32*this.cycle+note.b;
+      const [beat,word,pitch,length,glides=[]]=this.notes[this.at],at=32*this.cycle+beat;
       if(at>b+.115*j.tempo)break;
       this.at++;
-      if(at<b-.079*j.tempo||b-j.lastInput<1.46||j.answers.length||b-j.lastHit<.72)continue;
-      this.play(note,at,false);
+      if(j.held||at<b-.128*j.tempo||b-j.lastInput<1.38||j.answers.length||
+         this.reply&&at<this.reply.at+(this.reply.duration+.09)*j.tempo)continue;
+      const next=this.notes[this.at];
+      const tie=next&&next[0]-beat-length<.53;
+      const duration=tie?(next[0]-beat)/j.tempo+.153:length/j.tempo;
+      this.play(word,pitch,duration,at,false,glides.map(([t,p])=>[t/j.tempo,p]));
       if(b>=at){this.solo=this.next;this.next=null}
     }
-    const n=this.reply&&b<this.reply.at+this.reply.duration+.094?this.reply:this.solo;
-    this.open=0;this.slot=-1;
+    const n=this.reply&&b<this.reply.at+(this.reply.duration+.045)*j.tempo?this.reply:this.solo;
+    this.open=0;this.slot=-1;this.sustain=0;
     if(n){
-      const phase=(b-n.at)/n.duration;
-      this.pitch=n.pitch;
-      this.open=ramp(.003,.22,phase)*(1-ramp(.7,1.064,phase));
+      const elapsed=(b-n.at)/j.tempo;
+      this.pitch=pitchAt(n.pitch,n.glides,elapsed);
+      this.open=ramp(0,min(.119,n.duration*.22),elapsed)*(1-ramp(n.duration-min(.18,n.duration*.35),n.duration+.036,elapsed));
+      this.sustain=this.open*ramp(.37,1.12,elapsed);
       this.width=widths[n.word];
+      if(n.join){
+        const blend=ramp(0,.146,elapsed);
+        this.pitch=mix(n.join.pitch,this.pitch,blend);
+        this.width=mix(n.join.width,this.width,blend);
+        this.open=mix(.92,this.open,blend);
+        this.sustain=mix(n.join.sustain,this.sustain,blend);
+      }
       if(this.open>.02){
         this.slot=clamp(vowels.indexOf(n.word),0,4);
         this.phrase=n.word;
       }
     }
-    this.breath=this.next?max(0,1-(this.next.at-b)/(.115*j.tempo)):0;
+    this.breath=this.next&&!this.next.join?max(0,1-(this.next.at-b)/(.115*j.tempo)):0;
   }
 }

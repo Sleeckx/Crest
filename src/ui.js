@@ -59,7 +59,7 @@ const modes={
   snacks:['Guess the treat I’m craving','berry'],
   nap:['Tap to wake up','moon'],
   dance:['Tap to add a little bounce','music'],
-  sing:['Tap or slide to sing a duet','music'],
+  sing:['Tap to sing or hold a note','music'],
   lift:['Let go for a bouncy landing','heart'],
   cuddle:['Such a good belly rub!','heart'],
   tickling:['That tickles!','heart'],

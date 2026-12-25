@@ -208,12 +208,13 @@ function singPose(p,state){
   const solo=rise(b%16,7.44,8.31,13.71,15.85);
   const delight=max(j.joy,.68*j.echo,j.flair);
   const belt=voice*(.33+.67*lift);
-  const vibrato=sin(b*PI*5.2)*voice;
+  const vibrato=sin(b*32/j.tempo)*voice;
+  const sustain=s.sustain;
   stand(p,w*(swing?.91:pop?.48+.33*solo:.086),b*PI,(swing?.647:.33)*w);
   squeeze(p,w*((swing?.045:.062)*pulse-.049*belt+.024*s.breath));
   p.tilt+=w*(sway*(swing?.114:.152)+.058*dance+.042*delight+.023*vibrato);
   p.turn+=w*(sway*.135+.095*j.side*delight);
-  p.pitch-=w*(.117*belt+.043*voice-.038*pulse);
+  p.pitch-=w*(.117*belt+.043*voice-.038*pulse+.063*sustain);
   p.bend+=w*sway*(swing?.113:.078);
   p.beat=voice;
   p.gazeY=mix(p.gazeY,voice*(lift-.43),.64);
@@ -221,7 +222,8 @@ function singPose(p,state){
   p.blush+=.21*w+.172*delight;p.glint+=.31*delight;
   p.open*=1-rise(b%8,1.37,1.68,2.77,3.124)*(.9+.1*solo);
   p.open*=1-.96*rise(b%16,12.91,13.18,13.823,14.07);
-  p.mouth=mix(.232,.83+.14*lift,voice)+.056*delight;
+  p.mouth=mix(.232,.796+.14*lift,voice)+.056*delight+.026*vibrato*sustain;
+  p.open*=1-sustain*ramp(.478,.841,lift);
   p.wide=mix(.98,s.width,voice);
   p.smile=mix(.969,s.width,voice);
   const accent=bell(b%4,2.006,.348),hop=arc(b%8,6.85,.873);
@@ -230,7 +232,7 @@ function singPose(p,state){
   // Tuck the microphone under the left cheek. A short right-paw flourish
   // answers a high note and the player's last touch.
   hand(p,0,.433+.067*(1-voice),-.419+.057*voice-.027*pulse,1.001,w,0,-.013);
-  const wave=clamp(.24+.451*accent+.521*delight+.61*solo);
+  const wave=clamp(.24+.451*accent+.521*delight+.61*solo+.42*sustain);
   hand(p,1,.432+.673*wave,-.31+.616*wave+.061*dance,.98-.359*wave,w,ramp(.33,.86,wave),-.006);
   p.mic={scale:w,angle:-.367-.076*voice-.064*sway,style:j.song};
 }
