@@ -57,6 +57,13 @@ try {
    await page.evaluate(()=>{clips.length=0;record.start()});
    await page.waitForFunction(name=>__crest.audio.sung&&__crest.game.jam?.song===name&&__crest.game.pose.mic&&__crest.game.jam.singer.open>.5,song);
    await shot(song);
+   const soundCheck=await page.evaluate(song=>{
+     const {game:g,audio:a}=__crest,backing=a.loops.get(song).src;
+     return {beats:backing.buffer.duration*g.jam.tempo/backing.playbackRate.value,sampleRate:backing.buffer.sampleRate,layers:a.sung.layers.length};
+   },song);
+   console.log(song,soundCheck);
+   assert.ok(Math.abs(soundCheck.beats-32)<.000005);
+   assert.equal(soundCheck.layers,2);
    if(process.env.AUDITION){
      const beats=song==='skip'?12.8:song==='groove'?19.2:16;
      await page.waitForTimeout(1000*beats);
@@ -126,6 +133,7 @@ try {
  assert.ok(await page.evaluate(()=>!__crest.audio.sung&&!__crest.audio.loops.size));
  await page.touchscreen.tap(302,170);
  await page.waitForFunction(()=>__crest.audio.sung);
+ assert.equal(await page.evaluate(()=>__crest.audio.sung.layers.length),0);
  await page.evaluate(()=>{const {game:g,audio:a}=__crest;a.setMusic(true,g.action.time);window.trackLoads=0;const decode=a.ctx.decodeAudioData.bind(a.ctx);a.ctx.decodeAudioData=data=>{if(data.byteLength>150000)trackLoads++;return decode(data)};for(let i=0;i<32;i++)g.changeSong(1)});
  await track('skip');
  assert.ok(await page.evaluate(()=>window.trackLoads<=2));

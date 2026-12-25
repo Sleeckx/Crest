@@ -1,42 +1,80 @@
 import {clamp,max,min,ramp,mix} from './math.js';
 
-// A 32-beat vocal part. Beat, vowel, semitones from C5, length, then
-// optional changes of pitch inside the same vowel. Short rests are tied
-// automatically. Leave the longer spaces for a breath at the end of a phrase.
+// The three original backings are eight four-beat bars. The five pads are
+// low-to-high chord inversions in semitones from C5. Keep shared tones in
+// place from one bar to the next where possible.
+const C=[-8,-5,0,4,7],F=[-7,-3,0,5,9],Am=[-8,-3,0,4,9],G=[-10,-5,-1,2,7];
+const Dm=[-7,-3,2,5,9],G7=[-5,-1,2,5,7],Bb=[-7,-2,2,5,10];
+const C7=[-5,-2,0,4,7],Gm7=[-5,-2,2,5,7];
+const charts={
+  sing:[C,F,Am,G,C,F,Am,G],
+  groove:[Am,Dm,G7,C,Am,Dm,G7,C],
+  skip:[F,F,Bb,C7,Dm,Gm7,C7,F]
+};
+
+export function chordAt(song,beat){
+  return charts[song][Math.floor(beat/4)%8];
+}
+
+// Start beat, vowel, duration in beats, then [relative beat, chord index].
+// A change of note inside a vowel keeps the breath and the legato line.
+// The accompaniment, voice, player pads and responses share this score.
 const pop=[
-  [.5,'mi',4,1.29],[2,'lu',2,3.54,[[.75,0],[2.12,-3]]],
-  [6,'ma',0,1.33],[8,'lu',0,3.72,[[1.19,2],[2.13,4]]],
-  [12,'ma',2,1.12],[13.46,'pu',-1,2.1,[[1.22,-5]]],
-  [16.5,'mi',4,1.26],[18,'ma',5,3.78,[[.77,7],[1.84,5],[2.85,4]]],
-  [22,'lu',0,1.21],[24,'lu',4,2.52,[[1.32,2]]],
-  [26.83,'ma',0,1.05],[28,'lu',-1,3.61,[[1.19,2],[1.96,0]]]
+  [.5,'mi',1.31,[[0,3]]],[2,'lu',3.65,[[0,4],[1,3],[2,3]]],
+  [6,'ma',1.28,[[0,2]]],[8,'lu',3.69,[[0,1],[1,2],[2,3]]],
+  [12,'ma',1.27,[[0,3]]],[13.5,'pu',2.08,[[0,2],[1.5,1]]],
+  [16.5,'mi',1.31,[[0,3]]],[18,'ma',3.73,[[0,4],[1,3],[2,3]]],
+  [22,'lu',1.32,[[0,2]]],[24,'lu',2.24,[[0,1],[1,2]]],
+  [26.5,'ma',1.21,[[0,3]]],[28,'lu',3.53,[[0,3],[1,2],[2,1]]]
 ];
 const funk=[
-  [.25,'ma',-3,2.91,[[1.46,0]]],[3.5,'ki',4,.78],
-  [4.5,'lu',5,3.04,[[1.71,2]]],[8.25,'pu',-1,1.76],
-  [10.33,'ma',2,3.96,[[.96,5],[2.28,4]]],[14.5,'bi',0,.86],
-  [16.25,'lu',4,2.55,[[1.48,2]]],[19,'mi',0,1.33],
-  [20.5,'ma',2,2.78,[[.79,4],[1.45,5],[2.16,4]]],
-  [24,'lu',2,2.91,[[1.5,-1]]],[27,'ki',-5,.76],
-  [28,'pu',0,3.58,[[.82,4],[1.88,0]]]
+  [.5,'ma',2.22,[[0,1],[1,2]]],[3,'ki',.79,[[0,3]]],
+  [4,'lu',3.42,[[0,3],[1.5,2]]],[8,'pu',1.7,[[0,1]]],
+  [10,'ma',3.97,[[0,2],[1,3],[2,3]]],[14.25,'bi',1.05,[[0,2]]],
+  [16.5,'lu',2.21,[[0,3],[1,2]]],[19,'mi',.92,[[0,1]]],
+  [20,'ma',3.33,[[0,2],[1,3],[2.5,2]]],[24,'lu',2.83,[[0,1],[1.5,2]]],
+  [27,'ki',.81,[[0,3]]],[28,'pu',3.55,[[0,3],[1.5,2]]]
 ];
 const swing=[
-  [.33,'lu',0,3.98,[[1.42,5]]],[4.67,'ki',4,1.2],
-  [6,'ma',5,4.78,[[1.33,2],[2.56,-2],[3.54,2]]],
-  [11,'mi',5,1.32],[12.68,'pu',4,2.57,[[1.64,0]]],
-  [16,'ma',-3,3.93,[[1.9,-2]]],[20,'lu',2,3.12,[[1.6,-2]]],
-  [24,'mi',0,1.44],[25.67,'ki',4,2.02],
-  [28,'lu',5,3.69,[[1.93,2],[2.69,0]]]
+  [1/3,'lu',3.95,[[0,2],[5/3,3],[8/3,2]]],[14/3,'ki',1.18,[[0,1]]],
+  [6,'ma',4.72,[[0,2],[1,3],[2,2],[11/3,1]]],
+  [11,'mi',.8,[[0,2]]],[12,'pu',3.34,[[0,2],[2,3]]],
+  [16,'ma',3.79,[[0,3],[5/3,2]]],[20,'lu',3.31,[[0,1],[5/3,2]]],
+  [24,'mi',1.42,[[0,3]]],[77/3,'ki',2.04,[[0,2]]],
+  [28,'lu',3.62,[[0,3],[5/3,2],[8/3,1]]]
 ];
 const parts={sing:pop,groove:funk,skip:swing};
 export const vocalSongs=Object.keys(parts);
 export const vowels=['mi','lu','ma','ki','pu','bi'];
-const scales={sing:[0,2,4,5,7],groove:[-3,-1,0,2,4],skip:[-3,-2,0,2,5]};
+
+// A held pad can cross several bar lines. Slide only when the chord changes
+// and preserve any common pitch. Echoes use the chords at their new times.
+export function vocalLine(song,beat,tempo,seconds,changes){
+  const events=new Map(changes);
+  for(let bar=(Math.floor(beat/4)+1)*4;bar<beat+seconds*tempo;bar+=4){
+    if(!events.has(bar-beat))events.set(bar-beat,null);
+  }
+  const glides=[],harmony=[];
+  let pitch,current,lower;
+  for(const [offset,key] of [...events].sort((a,b)=>a[0]-b[0])){
+    const chord=chordAt(song,beat+offset);
+    const index=key??chord.reduce((i,x,j)=>Math.abs(x-current)<Math.abs(chord[i]-current)?j:i,0);
+    const note=chord[index];
+    if(offset===0)pitch=note;
+    else if(current!==note)glides.push([offset/tempo,note]);
+    current=note;
+    const support=chord.findLast(x=>x<=note-3)??chord.findLast(x=>x-12<=note-3)-12;
+    if(support!==lower)harmony.push([offset/tempo,support]);
+    lower=support;
+  }
+  return {pitch,glides,harmony};
+}
+
 const widths={mi:.75,ma:1.04,lu:.61,ki:.88,pu:.56,bi:.97};
 export function pitchAt(pitch,glides,t){
   for(const [at,to] of glides){
-    if(t<at-.088)return pitch;
-    if(t<at+.113)return pitch+(to-pitch)*ramp(at-.088,at+.113,t);
+    if(t<at-.061)return pitch;
+    if(t<at+.073)return pitch+(to-pitch)*ramp(at-.061,at+.073,t);
     pitch=to;
   }
   return pitch;
@@ -49,10 +87,11 @@ export class Singer {
     this.phrase='';this.open=0;this.width=1;this.pitch=0;this.slot=-1;
     this.breath=0;this.sustain=0;
   }
-  play(word,pitch,duration,at,interactive,glides=[],held=false){
+  play(word,changes,duration,at,interactive,held=false){
     const j=this.jam;
     const delay=(at-j.beat)/j.tempo;
-    j.g.sound.sing(word,pitch,duration,delay,interactive,glides,held);
+    const {pitch,glides,harmony}=vocalLine(j.song,at,j.tempo,duration,changes);
+    j.g.sound.sing(word,pitch,duration,delay,interactive,glides,held,harmony);
     const previous=this.reply||this.solo;
     const age=previous?(at-previous.at)/j.tempo:0;
     const join=previous&&age>0&&age<previous.duration-.005?{
@@ -68,7 +107,7 @@ export class Singer {
   hit(i,friend,length,held){
     const j=this.jam;
     const seconds=held?6:length||.42;
-    this.play(vowels[i],scales[j.song][i],seconds,j.beat,true,[],held);
+    this.play(vowels[i],[[0,i]],seconds,j.beat,true,held);
   }
   release(seconds){
     if(!this.reply)return;
@@ -83,7 +122,7 @@ export class Singer {
     const cycle=Math.floor(b/32);
     if(cycle>this.cycle){this.cycle=cycle;this.at=0}
     while(this.at<this.notes.length){
-      const [beat,word,pitch,length,glides=[]]=this.notes[this.at],at=32*this.cycle+beat;
+      const [beat,word,length,changes]=this.notes[this.at],at=32*this.cycle+beat;
       if(at>b+.115*j.tempo)break;
       this.at++;
       if(j.held||at<b-.128*j.tempo||b-j.lastInput<1.38||j.answers.length||
@@ -91,7 +130,7 @@ export class Singer {
       const next=this.notes[this.at];
       const tie=next&&next[0]-beat-length<.53;
       const duration=tie?(next[0]-beat)/j.tempo+.153:length/j.tempo;
-      this.play(word,pitch,duration,at,false,glides.map(([t,p])=>[t/j.tempo,p]));
+      this.play(word,changes,duration,at,false);
       if(b>=at){this.solo=this.next;this.next=null}
     }
     const n=this.reply&&b<this.reply.at+(this.reply.duration+.045)*j.tempo?this.reply:this.solo;
@@ -103,7 +142,7 @@ export class Singer {
       this.sustain=this.open*ramp(.37,1.12,elapsed);
       this.width=widths[n.word];
       if(n.join){
-        const blend=ramp(0,.146,elapsed);
+        const blend=ramp(0,.108,elapsed);
         this.pitch=mix(n.join.pitch,this.pitch,blend);
         this.width=mix(n.join.width,this.width,blend);
         this.open=mix(.92,this.open,blend);

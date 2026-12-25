@@ -1,6 +1,6 @@
 import {clamp,rand} from './math.js';
 import {phrases,pronounce,laughs} from './chirp.js';
-import {tracks,songs} from './jam.js';
+import {tracks,songs,bpm} from './jam.js';
 import {vocalSongs,vowels,pitchAt} from './singing.js';
 const samples=__CLIPS__;
 const isLaugh=name=>Object.hasOwn(laughs,name);
@@ -193,7 +193,10 @@ export class Sound {
     g.gain.value=0;g.gain.setTargetAtTime(volume,c.currentTime,transition?.035:songs.includes(name)?.009:.134);
     const start=c.currentTime;
     if(songs.includes(name))offset+=start-requested;
-    src.start(start,offset%buffer.duration);
+    // Chrome can round a resampled loop by a frame. Align each repeat to
+    // exactly eight bars so the vocal stays in step after many encores.
+    if(vocalSongs.includes(name))src.playbackRate.value=buffer.duration*bpm[name]/(32*60);
+    src.start(start,(offset*src.playbackRate.value)%buffer.duration);
     this.loops.set(name,{src,g,start,offset,request});
   }
   pet(energy,head){
@@ -223,6 +226,7 @@ export class Sound {
     note.g.gain.cancelAndHoldAtTime(cut);
     note.g.gain.linearRampToValueAtTime(0,end);
     note.src.stop(end+.008);
+    for(const layer of note.layers)layer.stop(end+.008);
     note.end=end;
   }
   releaseNote(seconds){
@@ -236,7 +240,46 @@ export class Sound {
     const cut=Math.max(this.ctx.currentTime,end-.104);
     this.fadeNote(note,cut,end-cut);
   }
-  async sing(word,pitch,duration,delay=0,interactive=false,glides=[],held=false){
+  // A quiet instrumental line follows the exact same notes, one octave
+  // under the lead. The second player adds the lower chord tone. Both
+  // share the singer's gain so a release or a skip also cuts the ensemble.
+  accompany(output,t,length,pitch,glides,harmony){
+    if(!this.music||!harmony.length)return [];
+    const c=this.ctx;
+    this.waves??=new Map();
+    if(!this.waves.has(this.song)){
+      const partials={
+        sing:[0,1,.43,.22,.141,.064,.043,.017],
+        groove:[0,1,.21,.33,.06,.113,.021,.024],
+        skip:[0,1,.46,.17,.036,.023]
+      }[this.song];
+      this.waves.set(this.song,c.createPeriodicWave(new Float32Array(partials.length),new Float32Array(partials)));
+    }
+    const play=(points,gain,main)=>{
+      const osc=c.createOscillator(),level=c.createGain();
+      if(main)osc.setPeriodicWave(this.waves.get(this.song));
+      osc.connect(level);level.connect(output);
+      // Let the keys define the pulse under the singer's softer glides.
+      // Fade just before the next tone rather than bending the instrument.
+      const hz=semi=>440*2**((semi-9)/12); // zero = middle C, below Crest's C5
+      let last=t;
+      for(const [offset,key] of points){
+        if(offset>=length-.016)break;
+        const at=t+offset;
+        if(offset>0){
+          level.gain.setTargetAtTime(gain*.17,Math.max(last,at-.037),.013);
+        }else level.gain.setValueAtTime(0,t);
+        osc.frequency.setValueAtTime(hz(key),at);
+        level.gain.setTargetAtTime(gain,at,main?.014:.047);
+        level.gain.setTargetAtTime(gain*(main?.63:.871),at+.087,.324);
+        last=at;
+      }
+      osc.start(t);osc.stop(t+length+.012);
+      return osc;
+    };
+    return [play([[0,pitch],...glides],.082,true),play(harmony,.041,false)];
+  }
+  async sing(word,pitch,duration,delay=0,interactive=false,glides=[],held=false,harmony=[]){
     const c=this.ctx;
     if(!c||this.pause||!interactive&&!this.music||!vocalSongs.includes(this.song)||this.mode!=='performance')return;
     const order=++this.singOrder;
@@ -263,11 +306,11 @@ export class Sound {
     const curve=new Float32Array(Math.ceil(length*96)+1);
     for(let i=0;i<curve.length;i++){
       const time=i*length/(curve.length-1);
-      const progress=join?Math.min(1,time/.139):1;
+      const progress=join?Math.min(1,time/.108):1;
       const targetPitch=pitchAt(pitch,glides,time);
       const note=from+(targetPitch-from)*progress*progress*(3-2*progress);
-      const vibrato=.102*Math.sin((time+t)*30.8)*Math.min(1,time*2.7);
-      const bend=(join?0:-.73*Math.exp(-time*31))+vibrato-.157*Math.exp((time-length)*17);
+      const vibrato=.075*Math.sin((time+t)*30.8)*clamp((time-.188)*2.7);
+      const bend=(join?0:-.31*Math.exp(-time*37))+vibrato-.077*Math.exp((time-length)*21);
       curve[i]=2**((note+bend)/12);
     }
     src.playbackRate.setValueCurveAtTime(curve,t,length);
@@ -280,7 +323,8 @@ export class Sound {
     for(const note of this.voices){
       if(note.end>t)this.fadeNote(note,t,note===old?join||.02:.017);
     }
-    const current={src,g,start:t,end:t+length,word,pitch,glides,order,join};
+    const layers=this.accompany(g,t,length,pitch,glides,harmony);
+    const current={src,g,layers,start:t,end:t+length,word,pitch,glides,order,join};
     this.sung=current;
     this.voices.add(current);
     src.onended=()=>this.voices.delete(current);

@@ -16,7 +16,7 @@ Use **Settings → Download HTML** for a single-file copy with its own separate 
 
 The interface follows the phone's language and supports English, Nederlands and Português (Portugal). Other languages default to English. You can change this in Settings. Time away from the game never makes Crest lonely.
 
-Choose **Paw → Sing** for Milu Pop, Space Funk or Star Swing. Crest sings in a little alien language. Hold a syllable to sing a long note, then slide to another to join them. Pause after two or more notes to hear Crest sing the rhythm back. Singing uses touch and never needs microphone access. Choose **Paw → Dance** for Candy Pop, Techno, Hard Rock or a drum solo. You can join in by tapping or swiping during any song.
+Choose **Paw → Sing** for Milu Pop, Space Funk or Star Swing. Crest sings in a little alien language. Hold a syllable to sing a long note, then slide to another to join them. Pause after two or more notes to hear Crest sing the rhythm back. The pitches follow the backing chords, including across long holds and replies. A quiet instrumental line doubles the melody an octave lower. Singing uses touch and never needs microphone access. Choose **Paw → Dance** for Candy Pop, Techno, Hard Rock or a drum solo. You can join in by tapping or swiping during any song.
 
 The arrows beside the song title switch tracks in the current mode. Tap the title to pick a specific song, or the square to stop. Music is optional. Sound effects begin with the first interaction.
 
