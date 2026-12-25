@@ -153,7 +153,7 @@ export class UI {
     if(this.game.singing)this.singAlong();
     this.install?.step();
     const g=this.game;
-    if(this.install?.speaking()){
+    if(this.install?.reserved()){
       if(!this.welcome.hidden)this.welcome.hidden=true;
       if(!this.trail.hidden){this.trail.hidden=true;$('#fab').classList.remove('beckon')}
       return;

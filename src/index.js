@@ -33,7 +33,7 @@ async function init(){
     },
     guide:msg=>ui?.playGuide(msg),
     announce:msg=>ui?.announce(msg),hint:(msg,icon)=>ui?.hint(msg,icon),
-    panel:()=>ui?.open,controlsVisible:()=>ui?.showing||ui?.install?.speaking(),railOpen:()=>ui?.showing&&!ui.open,change:()=>ui?.updateMemory(),fed:()=>ui?.fed()
+    panel:()=>ui?.open,controlsVisible:()=>ui?.showing||ui?.install?.reserved(),railOpen:()=>ui?.showing&&!ui.open,change:()=>ui?.updateMemory(),fed:()=>ui?.fed()
   });
   const scene=new Scene(stage,game,art);
   const senses=new Senses({settings:m,

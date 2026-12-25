@@ -70,6 +70,15 @@ const waitForDownload=async()=>{
 async function launch(){
   const page=await ctx.newPage();
   await watchOffers(page);
+  await page.addInitScript(()=>{
+    window.opening=[];
+    new MutationObserver(records=>{
+      for(const {target} of records){
+        if(!target.hidden&&['welcome','takeHome','pawTrail'].includes(target.id))
+          opening.push(target.id==='takeHome'?target.dataset.kind:target.id);
+      }
+    }).observe(document,{subtree:true,attributes:true,attributeFilter:['hidden']});
+  });
   page.on('pageerror',e=>errors.push(String(e.message)));
   await page.addInitScript(()=>sessionStorage.setItem('test.loads',String(1+Number(sessionStorage.getItem('test.loads')))));
   await page.goto(url,{waitUntil:'commit'});
@@ -94,17 +103,27 @@ try {
   assert.equal(await page.getAttribute('html','lang'),'pt-PT');
   assert.equal(await page.textContent('#candies'),'24');
   assert.equal(await page.evaluate(key=>JSON.parse(localStorage.getItem(key)).lang,key),'pt-PT');
-  console.log('Same release, no reload. Previous save and Portuguese preference retained.');
+  await page.waitForSelector('#welcome:visible');
+  assert.equal(await page.evaluate(()=>opening[0]),'welcome');
+  console.log('Same release, touch hint shown. Previous save and Portuguese preference retained.');
   await page.close();
 
   publish('b');
   page=await launch();await ready(page);await waitForDownload();
   assert.equal(await revision(page),'a'.repeat(20));
+  // Let the normal hand-and-heart cue and the paw lesson both come due
+  // while the candidate is still downloading into its own cache.
+  await page.waitForFunction(()=>window.offerUI.game.clock>5.8);
+  assert.deepEqual(await page.evaluate(()=>opening),[]);
+  assert.equal(await page.evaluate(()=>offerUI.game.introTime),0);
+  assert.ok(await page.isEnabled('#fab'));
   hold.resolve();
   await waitForInstall(page);
   await page.waitForSelector('#takeHome[data-kind=update]:visible');
   assert.equal(await revision(page),'a'.repeat(20));
   assert.equal(await count(page),1);
+  assert.deepEqual(await page.evaluate(()=>opening),['update']);
+  assert.ok(await page.evaluate(()=>offerUI.game.action.update&&offerUI.game.pawTime===-1));
   assert.equal(await page.textContent('#homeQuestion'),'Encontrei uma atualização! Experimentamos?');
   assert.equal(await page.textContent('.homeYes'),'Recarregar');
   await page.waitForTimeout(665);
@@ -187,7 +206,9 @@ try {
   await page.close();page=await launch();await ready(page);
   assert.equal(await revision(page),'c'.repeat(20));
   assert.equal(await page.textContent('#candies'),'24');
-  console.log('Damaged update rejected. Last complete release still launches offline.');
+  await page.waitForSelector('#welcome:visible');
+  assert.equal(await page.evaluate(()=>opening[0]),'welcome');
+  console.log('Damaged update rejected. Last complete release still launches offline with the hand-and-heart cue.');
   assert.deepEqual(errors,[]);
   console.log('Network requests',requests.filter(r=>r[1]==='index.html').map(r=>r[0]));
 }finally{
