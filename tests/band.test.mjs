@@ -7,7 +7,7 @@ import {normalize} from '../src/memory.js';
 import {bellyPoint,solveRig,footClearance} from '../src/rig.js';
 import {instruments} from '../src/instruments.js';
 import {materials} from '../src/materials.js';
-import {meshDetail} from '../src/geometry.js';
+import {Limb,meshDetail} from '../src/geometry.js';
 import {kit,pedal,Drummer,cymbal,tipRadius,stickLength,gripRadius,padAt} from '../src/drums.js';
 
 function setup(song,calm=false){
@@ -162,17 +162,21 @@ test('both paws track the rendered guitar through the solo, every string crossin
     if(n>2067&&n<2150)g.drag(n%2?-.36:.36,1.25,1);
     if(n===2150){assert.ok(g.response.ticklish);g.up(0,1.25,false,1)}
     const {p,prop}=draw(1/60,n%121<60);
-    if(p.instrumentScale<1)continue;
-    const [pick,hold]=p.arms.map((arm,i)=>{
+    if(!prop.g.visible)continue;
+    const [strum,hold]=p.arms.map((arm,i)=>{
       assert.ok(footClearance(p,arm,i,32)<.007);
       const hand=new T.Vector3(...bellyPoint(p,...arm.b));
+      close(position(prop.hands[i]).distanceTo(hand));
       return prop.g.worldToLocal(hand);
     });
-    assert.ok(hold.x>.689&&hold.x<1.6);close(hold.y,-.009);
+    if(p.instrumentScale<1)continue;
+    const pick=prop.g.worldToLocal(position(prop.pick));
+    assert.ok(hold.x>.689&&hold.x<1.6);close(hold.y,-.076);
     if(previous)assert.ok(Math.abs(hold.x-previous.x)<.069);
     previous=hold;
-    close(hold.z,.33);close(pick.z,.33);
-    assert.ok(pick.x>-.055&&pick.x<.144);
+    close(hold.z,.356);close(pick.z,.156);
+    close(strum.x+.252,pick.x);close(strum.y-.102,pick.y);
+    assert.ok(pick.x>.08&&pick.x<.156);
     if(Math.abs(pick.y)>.074&&Math.sign(pick.y)!==edge){
       edge=Math.sign(pick.y);crossings++;
     }
@@ -190,12 +194,73 @@ test('each guitar touch plays and sparkles on the strings as the paw sweeps past
     const dt=clips[0][4];
     assert.ok(dt>0&&dt<.08);
     const {p,prop}=draw(dt+.00001,true);
-    const hand=new T.Vector3(...bellyPoint(p,...p.arms[0].b));
-    const pick=prop.g.worldToLocal(hand);
-    close(pick.y,.014,.001);
+    const pick=prop.g.worldToLocal(position(prop.pick));
+    close(pick.y,0,.001);
     const [,u,v]=fx.findLast(([k])=>k==='twinkle');
     const flash=prop.g.worldToLocal(new T.Vector3(u-g.shownX,v-p.air,0));
-    close(flash.x,pick.x+.067,.001);close(flash.y,0,.001);
+    close(flash.x,pick.x,.001);close(flash.y,0,.001);
     draw(.131);
+  }
+});
+
+test('the arms never fold through themselves, the pickups or the neck, even during rapid strums',()=>{
+  const {draw,g}=setup('rock');
+  const limb=new Limb(new T.Group(),new T.MeshBasicMaterial(),24,15);
+  const a=new T.Vector3(),b=new T.Vector3(),c=new T.Vector3(),axis=new T.Vector3(),v=new T.Vector3();
+  const body=new T.Matrix4(),rot=new T.Euler();
+  for(let n=0;n<41*60;n++){
+    if(n===1200||n===2020)g.memory.calm=!g.memory.calm;
+    if(n>190&&n%11===0){
+      const x=n%22?1.4:-1.4;g.down(x,1.3);g.up(x,1.3);
+    }
+    const compact=n%121<60;
+    const {p,prop}=draw(1/60,compact);
+    if(!prop.g.visible)continue;
+    limb.detail(compact,11,5);
+    // Inspect the rendered surface in the guitar's frame. Vertices
+    // behind the instrument are fine, vertices inside it are not.
+    body.makeRotationFromEuler(rot.set(p.pitch,p.turn,p.tilt,'YXZ'))
+      .scale(v.set(p.width,p.height,1+(p.width-1)*.52)).setPosition(p.bend,p.bodyY,0)
+      .premultiply(prop.g.matrixWorld.clone().invert());
+    for(const [i,arm] of p.arms.entries()){
+      close(v.fromArray(arm.b).applyMatrix4(body).distanceTo(prop.hands[i].position));
+      a.fromArray(arm.a);b.fromArray(arm.b);c.fromArray(arm.c);
+      // The tightest bend occurs where the tangent is shortest.
+      // Its radius of curvature must accommodate a tube of plush.
+      axis.subVectors(b,a);
+      const t=Math.max(0,Math.min(1,.5+.125*axis.dot(c)/c.lengthSq()));
+      const cross=v.crossVectors(axis,c).length();
+      const radius=axis.addScaledVector(c,4-8*t).length()**3/(8*cross);
+      assert.ok(radius>1.13*Math.max(arm.r0,arm.r1),'fold at frame '+n+' arm '+i);
+      limb.bend(...arm.a,...arm.b,...arm.c,arm.r0,arm.r1);
+      const attr=limb.geometry.attributes.position;
+      for(let j=0;j<attr.count;j++){
+        const {x,y,z}=v.fromBufferAttribute(attr,j).applyMatrix4(body);
+        if(z<-.11||z>.156)continue;
+        const h=Math.abs(y);
+        const guard=x>-.394&&x<.354&&h<.334&&z<.109;
+        const bodyFace=x>-.55&&x<.42&&h<.397&&z<.064;
+        const neck=x>.29&&x<1.726&&h<.094&&z>-.015&&z<.104;
+        const strings=x>-.271&&x<1.92&&h<.053&&z>.149;
+        const pickups=x>-.284&&x<.275&&h<.1&&z>.104&&z<.144;
+        if(guard||bodyFace||neck||strings||pickups)
+          assert.fail('instrument overlap at frame '+n+' arm '+i+' '+[x,y,z]);
+      }
+    }
+  }
+});
+
+test('switching directly to the guitar from a spin, drums or singing keeps each paw with its grip',()=>{
+  const {draw,g}=setup('drumset');
+  for(const [song,t] of [['drumset',.742],['dance',3.478],['sing',1.939],['techno',.816]]){
+    g.begin(song==='sing'?'sing':'dance',{song});draw(t);
+    g.begin('dance',{song:'rock'});
+    for(let i=0;i<32;i++){
+      const {p,prop}=draw(1/60,i<16);
+      if(!prop.g.visible)continue;
+      for(const [j,arm] of p.arms.entries()){
+        close(position(prop.hands[j]).distanceTo(new T.Vector3(...bellyPoint(p,...arm.b))));
+      }
+    }
   }
 });

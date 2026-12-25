@@ -1,4 +1,4 @@
-import {clamp,max,min,abs,rand,PI,TAU,sin,cos,ramp,bell,mix} from './math.js';
+import {clamp,max,min,abs,rand,PI,TAU,sin,cos,ramp,bell,mix,damp} from './math.js';
 import {Singer,vocalSongs} from './singing.js';
 import {kit,Drummer,padAt} from './drums.js';
 export const playlists={dance:['dance','techno','rock','drumset'],sing:vocalSongs};
@@ -30,7 +30,8 @@ export function guitarTarget(beat,pluck){
       pluck.end*ramp(pickDelay,.131,age);
     stroke=mix(sweep,stroke,ramp(.129,.268,age));
   }
-  return {x,y,z:1.158,angle,solo,pick,stroke,fret,lift};
+  const wrists=[[pick-.252,stroke+.102,.375],[fret,-.076,.356]];
+  return {x,y,z:1.158,angle,solo,pick,stroke,fret,lift,wrists};
 }
 export function localGuitar(target,d,h=0,depth=.33){
   const {x,y,z,angle}=target;
@@ -49,7 +50,7 @@ export class Jam {
     this.notes=[];this.answers=[];this.lastInput=-4;this.lastHit=-4;
     this.pulses=[0,0,0,0,0];this.side=1;this.energy=0;this.joy=0;
     this.section=0;this.lastCheer=-8;this.count=0;this.output=0;this.echo=0;
-    this.startX=game.x;this.flair=0;this.lastSlot=-1;this.lastSwipe=-4;
+    this.startX=game.x;this.flair=0;this.rockBounce=0;this.lastSlot=-1;this.lastSwipe=-4;
     this.nextFlair=7.6;this.aim=0;
     if(vocalSongs.includes(this.song))this.singer=new Singer(this);
     if(this.song==='drumset'){
@@ -142,6 +143,10 @@ export class Jam {
     this.energy=max(0,this.energy-dt*.119);
     this.joy=max(0,this.joy-dt*.986);this.echo=max(0,this.echo-dt*2.69);
     this.flair=max(0,this.flair-dt*.932);
+    if(this.song==='rock'){
+      const hop=max(g.flourish,this.echo,1.18*this.flair);
+      this.rockBounce=damp(this.rockBounce,hop,17,dt);
+    }
     for(let i=0;i<5;i++)this.pulses[i]=max(0,this.pulses[i]-dt*3.71);
     if(this.notes.length&&!this.held&&b-this.lastInput>=1.28){
       // Answer only a finished gesture, leaving room when the player joins in again.

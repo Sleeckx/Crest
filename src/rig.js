@@ -75,19 +75,20 @@ function bellyLocal(p,x,y,z){
     (ay*cos(p.tilt)-ax*sin(p.tilt))/p.height,depth/(1+(p.width-1)*.52)];
 }
 function guitarArm(p,arm,i){
-  const g=p.guitar,w=p.instrumentScale;
-  // Bring the strumming elbow over the top of the guitar and curl the
-  // fretting arm under the neck. The midpoint is in guitar coordinates.
-  const along=i?g.fret+.081:-.242;
-  const across=i?-.348:.514+.066*g.stroke;
+  const g=p.guitar,w=g.reach;
+  // Anchor the shoulders in the plush behind the guitar and swing the
+  // elbows over the body and under the neck. These three points share
+  // the instrument frame, so the wrist cannot fold as the belly tilts.
   const c=cos(g.angle),s=sin(g.angle);
-  const mid=bellyLocal(p,g.x+along*c-across*s,g.y+along*s+across*c,g.z+(i?.122:.263));
-  const shoulder=i?[.756,-.346,.581]:[-.775,-.166,.558];
+  const local=(x,y,z)=>bellyLocal(p,g.x+x*c-y*s,g.y+x*s+y*c,g.z+z);
+  const shoulder=i?local(1.086,-.092,-.827):local(-.092,.507,-.807);
+  const mid=i?local(.82*g.fret+.282,-.349,.05):local(-.295,.55+.084*g.stroke,.136);
   for(let k=0;k<3;k++){
     arm.a[k]=mix(arm.a[k],shoulder[k],w);
     arm.c[k]=mix(arm.c[k],mid[k]-.5*(arm.a[k]+arm.b[k]),w);
   }
-  arm.r1+=.006*w;
+  arm.r0=mix(arm.r0,.137,w);
+  arm.r1=mix(arm.r1,.15,w);
 }
 export function solveRig(p) {
   if(p.arms)return p;
@@ -97,7 +98,7 @@ export function solveRig(p) {
     // Invert the belly transform and keep the pick or stick at the paw tip.
     for(const [i,[x,y,z]] of p.targets.entries()){
       const target=bellyLocal(p,x,y,z);
-      p.hands[i]=p.hands[i].map((k,j)=>mix(k,target[j],p.instrumentScale));
+      p.hands[i]=p.hands[i].map((k,j)=>mix(k,target[j],p.guitar?.reach??p.instrumentScale));
     }
   }
   for(let i=0;i<2;i++){

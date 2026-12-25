@@ -20,7 +20,7 @@ function solids(compact) {
   }
   return {cylinder,stick,ball:compact?smallBall:fullBall};
 }
-function guitar(root,toy,compact){
+function guitar(root,toy,compact,plush){
   const {ball}=solids(compact);
   const g=group(root);
   const red=toy('berry','',.09,.92),yellow=toy('lemon','',.18,.87),white=toy('vanilla','',.1,.68),black=toy('night','',.153,.4);
@@ -34,18 +34,41 @@ function guitar(root,toy,compact){
   path.bezierCurveTo(.131,.432,.121,.254,-.044,.303);
   path.bezierCurveTo(-.109,.321,-.155,.374,-.22,.362);
   const body=mesh(g,new T.ExtrudeGeometry(path,{depth:.107,bevelSize:.034,bevelThickness:.033,bevelSegments:compact?1:3,curveSegments:compact?4:7}),red,0,0,-.076);
-  const guard=mesh(g,body.geometry,white,.019,-.016,.031);guard.scale.set(.729,.814,.788);
+  const guard=mesh(g,body.geometry,white,.019,-.016,.041);guard.scale.set(.729,.814,.48);
   box(g,yellow,1.016,0,.023,1.452,.184,.076);
   box(g,black,1.01,0,.069,1.416,.154,.041);
   for(let i=0;i<13;i++)box(g,white,.435+i*.097,0,.093,.012,.159,.007);
   for(let i=0;i<4;i++)ball(g,white,.582+i*.293,0,.104,.018);
   ball(g,yellow,1.84,.01,.054,.226,.13,.065).rotation.z=.199;
   for(let i=0;i<3;i++)for(const s of [-1,1])ball(g,white,1.731+i*.099,s*.127+.014*i,.063,.034,.051,.035);
-  for(const x of [-.249,-.081,.181])box(g,black,x,0,.123,.064,.209,.029);
-  for(let i=-1;i<=1;i++)box(g,white,.822,i*.046,.153,2.173,.009,.006);
+  for(const x of [-.249,-.104,.242])box(g,black,x,0,.125,.065,.197,.038);
+  for(let i=-1;i<=1;i++){
+    box(g,white,.822,i*.046,.153,2.173,.011,.006);
+    box(g,black,.012,i*.046-.008,.149,.521,.012,.002);
+  }
   mesh(g,softenedStar(.107,.023,.55,compact?'tiny':'small'),yellow,-.253,.183,.118);
   for(let i=0;i<2;i++)ball(g,yellow,-.105+i*.104,-.209,.116,.037);
-  return {g:paintedPiece(g,toy)};
+  paintedPiece(g,toy);
+  // A rounded pick with its tip at the origin. On a downstroke that
+  // point touches the top of the strings, not the face of the pickguard.
+  const shape=new T.Shape();
+  shape.moveTo(0,0);
+  shape.bezierCurveTo(0,.039,-.068,.15,-.141,.135);
+  shape.bezierCurveTo(-.214,.118,-.184,-.014,-.094,-.013);
+  shape.quadraticCurveTo(-.023,-.01,0,0);
+  const pick=group(g);
+  mesh(pick,new T.ExtrudeGeometry(shape,{depth:.021,bevelSize:.005,bevelThickness:.004,
+    bevelSegments:1,curveSegments:compact?3:6}),red,0,0,.004);
+  ball(pick,yellow,-.053,.028,.027,.019,.02,.008);
+  pick.rotation.y=.431;
+  paintedPiece(pick,toy);
+  const hands=[group(g),group(g)];
+  ball(hands[0],plush,.019,-.015,.001,.18,.171,.174);
+  ball(hands[0],plush,.123,.02,-.05,.092,.081,.084).rotation.z=-.42;
+  ball(hands[1],plush,0,.023,-.006,.179,.177,.186);
+  ball(hands[1],plush,.049,.148,-.125,.089,.078,.071).rotation.z=-.2;
+  for(const hand of hands)batchRigid(hand);
+  return {g,hands,pick};
 }
 function drumkit(root,toy,compact,plush){
   const {cylinder,stick,ball}=solids(compact);
@@ -152,7 +175,16 @@ export function instruments(root,toy,body,plush=toy('lagoon','LIMB')){
     if(p.guitar){
       const a=p.guitar;
       g.position.set(a.x,a.y,a.z);g.rotation.z=a.angle;
-      g.scale.setScalar(max(.001,p.instrumentScale));
+      g.visible=p.instrumentScale>0;
+      if(!g.visible)return active;
+      const w=p.instrumentScale;
+      // The guitar appears behind the hands. Keep the pick and the two
+      // mitts on their respective wrists throughout the entrance.
+      g.scale.setScalar(w);
+      for(const [i,hand] of active.hands.entries()){
+        hand.position.fromArray(a.wrists[i]).divideScalar(w);
+      }
+      active.pick.position.set(a.pick/w,a.stroke/w,.156/w);
       return active;
     }
     const {pieces,sticks,beater,angle}=active;

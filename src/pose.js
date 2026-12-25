@@ -235,15 +235,17 @@ function jamPose(p,state,t){
     const solo=rise(b%16,8.514,10.38,13.156,15.791);
     stand(p,1,b*PI,.266);
     p.feet[0][0]-=.111;p.feet[1][0]+=.09;
-    p.air+=(.104*pop+.123*flair)*max(0,1-bounce);
-    p.tilt=.115*dance+.147*riff+.123*solo-.087*pop;
+    p.air+=.112*j.rockBounce*max(0,1-bounce);
+    p.tilt=.115*dance+.147*riff+.123*solo-.087*j.rockBounce;
     p.turn=.103*sin(PI*b*.5);p.bend=.065*dance;
     p.pitch=.073*bounce-.119*riff+.063*solo;
     p.gazeY=mix(-.43,.418,riff);p.gazeX=.36+.253*dance;
     squeeze(p,.044*bounce+.019*energy);
     p.guitar=a;
-    p.targets=[localGuitar(a,a.pick-.067,a.stroke+.014),localGuitar(a,a.fret,-.009)];
-    p.instrumentScale=beatIntro(b);
+    // Get the elbows clear first, then bring the guitar up between the paws.
+    a.reach=ramp(0,.315,b);
+    p.targets=a.wrists.map(v=>localGuitar(a,...v));
+    p.instrumentScale=ramp(.315,.665,b);
     p.mouth=.52+.19*sin(b*PI)+.17*riff;p.blush+=.18;
   }else{
     stand(p,.984,b*PI,.196);
