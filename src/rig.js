@@ -76,13 +76,12 @@ function bellyLocal(p,x,y,z){
 }
 function guitarArm(p,arm,i){
   const g=p.guitar,w=g.reach;
-  // Anchor the shoulders in the plush behind the guitar and swing the
-  // elbows over the body and under the neck. These three points share
-  // the instrument frame, so the wrist cannot fold as the belly tilts.
+  // Keep the shoulder seam fixed on each side of the belly. Only the
+  // wrists follow the strings. The elbows clear the rim and neck.
+  const shoulder=i?[.848,-.087,.41]:[-.804,-.195,.465];
   const c=cos(g.angle),s=sin(g.angle);
-  const local=(x,y,z)=>bellyLocal(p,g.x+x*c-y*s,g.y+x*s+y*c,g.z+z);
-  const shoulder=i?local(1.086,-.092,-.827):local(-.092,.507,-.807);
-  const mid=i?local(.82*g.fret+.282,-.349,.05):local(-.295,.55+.084*g.stroke,.136);
+  const x=i?.52*g.fret+.836:-.245,y=i?-.32:.554+.076*g.stroke;
+  const mid=bellyLocal(p,g.x+x*c-y*s,g.y+x*s+y*c,g.z+(i?-.048:.116));
   for(let k=0;k<3;k++){
     arm.a[k]=mix(arm.a[k],shoulder[k],w);
     arm.c[k]=mix(arm.c[k],mid[k]-.5*(arm.a[k]+arm.b[k]),w);

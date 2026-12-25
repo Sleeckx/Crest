@@ -2,6 +2,7 @@ import {PI,TAU,sin,cos,abs,min,max,clamp,mix,ease,ramp,rise,bell,damp,rand,Sprin
 import {guitarTarget,localGuitar,beatIntro} from './jam.js';
 import {trip,soloPlay} from './companion.js';
 import {firstBite,lastBite} from './mouth.js';
+import {bellyPoint} from './rig.js';
 const sides=[-1,1];
 export const apparentSize=pose=>1+.115*pose.near;
 export function neutral() {
@@ -209,8 +210,19 @@ function choreography(p,t,flourish){
   }
 }
 
-// Instruments and hands share one coordinate system. Targets are expressed
-// relative to the stage so the fretting paw stays put when the body sways.
+// Use the final pose to place the guitar after blending, touch and sway.
+function holdGuitar(p){
+  const a=p.guitar;
+  const [chestX,chestY]=bellyPoint(p,0,-.16,.89);
+  // Let the instrument rock with Crest, leaving room above the neck for
+  // a big grin and under the lower bout for the planted foot.
+  a.x+=.85*chestX-.102+.12*p.tilt;
+  const lowest=.549,neckTop=chestY-.236,offset=chestX-a.x;
+  a.angle=min(a.angle+.45*p.tilt,Math.atan2(neckTop-lowest,offset));
+  a.y=max(lowest,min(a.y+.57*(chestY-.994),neckTop-offset*Math.tan(a.angle)));
+  p.targets=a.wrists.map(v=>localGuitar(a,...v));
+}
+
 function jamPose(p,state,t){
   const j=state.jam;
   if(!j){choreography(p,t,0);return}
@@ -244,7 +256,6 @@ function jamPose(p,state,t){
     p.guitar=a;
     // Get the elbows clear first, then bring the guitar up between the paws.
     a.reach=ramp(0,.315,b);
-    p.targets=a.wrists.map(v=>localGuitar(a,...v));
     p.instrumentScale=ramp(.315,.665,b);
     p.mouth=.52+.19*sin(b*PI)+.17*riff;p.blush+=.18;
   }else{
@@ -1207,6 +1218,7 @@ export class Animator {
       q.instrumentScale*=1-ramp(.016,.262,q.air);
       q.targets=q.hits.map(({grip:[x,y,z]})=>[x,y-q.air,z]);
     }
+    if(q.guitar)holdGuitar(q);
     q.drips=null;
     q.night=state.night;
     q.tint=state.tint;

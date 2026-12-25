@@ -6,6 +6,7 @@ import {Stage} from '../src/layout.js';
 import {normalize} from '../src/memory.js';
 import {bellyPoint,solveRig,footClearance} from '../src/rig.js';
 import {instruments} from '../src/instruments.js';
+import {bellyX,bellyZ,radiusAt} from '../src/feet.js';
 import {materials} from '../src/materials.js';
 import {Limb,meshDetail} from '../src/geometry.js';
 import {kit,pedal,Drummer,cymbal,tipRadius,stickLength,gripRadius,padAt} from '../src/drums.js';
@@ -182,6 +183,39 @@ test('both paws track the rendered guitar through the solo, every string crossin
     }
   }
   assert.ok(crossings>190);
+});
+
+test('guitar shoulders stay stitched to the belly while the paws and elbows move independently',()=>{
+  const {draw,g}=setup('rock');
+  const anchors=[],travel=[0,0],elbow=[0,0];
+  for(let n=0;n<41*30;n++){
+    if(n%121===0)g.memory.calm=!g.memory.calm;
+    if(n%14===0)g.jam.input(n%28?1.46:-1.46,1.26);
+    g.tiltX=Math.sin(n*.029);g.tiltY=.87*Math.cos(n*.075);
+    if(n===1040)g.down(0,1.28,1,true);
+    if(n>1040&&n<1090)g.drag(n%2?-.4:.4,1.22,1);
+    if(n===1090)g.up(0,1.23,false,1);
+    const {p,prop}=draw(1/30,n%60<30);
+    if(!prop.g.visible)continue;
+    for(const [i,arm] of p.arms.entries()){
+      // A wrist-only test misses the entire arm sliding around with the neck.
+      const [x,y,z]=arm.a;
+      const seam=radiusAt(y)-Math.hypot(x/bellyX,z/bellyZ);
+      assert.ok(seam>.03&&seam<arm.r0&&(i?x:-x)>.7);
+      const shoulder=new T.Vector3(x,y,z);
+      const relative=prop.g.worldToLocal(new T.Vector3(...bellyPoint(p,x,y,z)));
+      const curve=new T.Vector3(...arm.c);
+      const initial=anchors[i]??={shoulder,relative,curve};
+      close(shoulder.distanceTo(initial.shoulder));
+      travel[i]=Math.max(travel[i],relative.distanceTo(initial.relative));
+      elbow[i]=Math.max(elbow[i],curve.distanceTo(initial.curve));
+      close(position(prop.hands[i]).distanceTo(new T.Vector3(...bellyPoint(p,...arm.b))));
+    }
+  }
+  for(const i of [0,1]){
+    assert.ok(travel[i]>.14,'shoulder stuck to guitar');
+    assert.ok(elbow[i]>.08,'arm stayed rigid');
+  }
 });
 
 test('each guitar touch plays and sparkles on the strings as the paw sweeps past',()=>{
