@@ -1,3 +1,4 @@
+import {settleFeet} from './feet.js';
 import {sin,cos,sqrt,mix,clamp,max,abs,ramp,min} from './math.js';
 
 // Local belly space to the feet's coordinate system (both share the spin pivot).
@@ -53,12 +54,14 @@ export function footClearance(p,arm,i,samples=16) {
   // belly's translation only applies to the two endpoints.
   const a=bellyPoint(p,...arm.a),b=bellyPoint(p,...arm.b),c=bellyPoint(p,...arm.c);
   c[0]-=p.bend;c[1]-=p.bodyY;
-  const f=p.feet[i];let lift=0;
+  const f=p.feet[i];
+  const radius=.327+.098*p.footShape[i].squash;
+  let lift=0;
   for(let k=0;k<=samples;k++){
     const t=k/samples,h=4*t*(1-t);
     const dx=mix(a[0],b[0],t)+c[0]*h-f[0];
     const y=mix(a[1],b[1],t)+c[1]*h;
-    const dz=mix(a[2],b[2],t)+c[2]*h-f[2],r=armRadius(p,arm,t)+.327;
+    const dz=mix(a[2],b[2],t)+c[2]*h-f[2],r=armRadius(p,arm,t)+radius;
     const required=r*r-dx*dx-dz*dz;
     if(required>0)lift=max(lift,f[1]+sqrt(required)-y);
   }
@@ -66,7 +69,7 @@ export function footClearance(p,arm,i,samples=16) {
 }
 export function solveRig(p) {
   if(p.arms)return p;
-  p.feet=p.feet.map(f=>f.slice());
+  settleFeet(p);
   p.arms=[];
   if(p.targets){
     // Invert the belly transform and keep the pick or stick at the paw tip.
@@ -80,7 +83,7 @@ export function solveRig(p) {
     }
   }
   for(let i=0;i<2;i++){
-    const arm=forearm(p,i),foot=p.feet[i];
+    const arm=forearm(p,i);
     if(p.guitar){
       // Drop the picking shoulder towards the strings as the pick sweeps
       // downwards. Both paws still land exactly on the moving instrument.
@@ -96,15 +99,7 @@ export function solveRig(p) {
       arm.a[2]+=.12*p.striking;
       arm.c[2]+=.254*p.striking;
     }
-    let needed=footClearance(p,arm,i);
-    if(needed>.056) {
-      // Let a kicked foot roll out a little before nudging the arm.
-      const k=clamp((needed-.056)/.245);
-      foot[0]+=(i===0?-1:1)*.117*k;
-      foot[2]+=.127*k;
-      foot[1]-=max(0,foot[1]-.271)*.58*k;
-      needed=footClearance(p,arm,i);
-    }
+    const needed=footClearance(p,arm,i);
     const padding=clamp(needed*.47,0,.009);
     const shift=needed+padding;
     if(shift>0){

@@ -2,7 +2,7 @@
 
 [Play Crest in Chrome](https://sleeckx.github.io/Crest/)
 
-Tap Crest to say hello. Rub the belly for a purr or a foot for giggles. Rub faster to build up to a squeal, then pause and watch Crest catch its breath. Open the paw menu for games and music. The game opens directly on the page.
+Tap Crest to say hello. Rub the belly for a purr or a foot for giggles. Rub faster to build up to a squeal, then pause and watch Crest catch its breath. Watch each foot flatten under Crest’s weight, then spring back during a kick or a jump. Open the paw menu for games and music. The game opens directly on the page.
 
 ## Install on your phone
 
@@ -35,6 +35,7 @@ Use Node.js 24 and run `npm ci`, then `npm test`. The unbundled game lives in `s
 - `npm run build` writes the standalone game to `dist/Crest.html`.
 - `npm run pages` also builds the installable version under `build/pages/`.
 - After building, set `CHROME` to a recent Chrome for Testing executable. Run `npm run check:pwa` to test the phone layout, cache, offline play and HTML download. Run `npm run check:install` for a full install and offline restart with an isolated Chrome profile. Both use a temporary local server by default.
+- `npm run check:feet` checks the rendered feet against the touch targets across 60 phone poses. Use `LEVEL=6 npm run check:feet` for the lightest graphics setting.
 - `npm run check:outfit` verifies live colours, matching feet, horn shapes, saved looks, custom portraits and both Christmas date boundaries. `npm run check:nap` checks the yawn, music, dreaming, early wake and timer resets.
 - `npm run check:updates` tests release changes and interrupted updates. `npm run check:sing` tests both playlists, playback controls and interactive vocals offline. `npm run check:tickles` checks repeated foot tickles, laughs and lift sounds in Chrome. `npm run check:portugal` checks translated menus at three phone sizes. `npm run check:performance` measures frame times in a 360 × 760 Chrome test with a 3× CPU slowdown.
 - `npm run publish:files` rebuilds and copies the deployable files to the repository root. Commit the generated files together with the source changes. GitHub Pages serves the root of `main`.

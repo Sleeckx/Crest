@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {radiusAt,bellyX,bellyZ,footRadii} from './feet.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {PI,TAU,sin,cos,sqrt,max,min,abs,seeded,mix} from './math.js';
 
@@ -79,15 +80,14 @@ function sheet(m,n){
   g.setIndex(indices);return g;
 }
 
-export const radiusAt = y => max(0,1-abs(y)**2.23)**.48*(1-.182*y);
-export const depthAt = (x,y) => .884*sqrt(max(0,radiusAt(y)**2-(x/1.032)**2));
+export const depthAt = (x,y) => bellyZ*sqrt(max(0,radiusAt(y)**2-(x/bellyX)**2));
 export function bodyPoint(a,y,out=vec()) {
   const r=radiusAt(y);
-  return out.set(1.032*r*sin(a),y,.884*r*cos(a));
+  return out.set(bellyX*r*sin(a),y,bellyZ*r*cos(a));
 }
 function bodyNormal(a,y,out=vec()) {
   const v=(radiusAt(min(1,y+.0001))-radiusAt(max(-1,y-.0001)))/.0002;
-  return out.set(sin(a)/1.032,-v,cos(a)/.884).normalize();
+  return out.set(sin(a)/bellyX,-v,cos(a)/bellyZ).normalize();
 }
 export function pear(m=lite?36:78,n=lite?24:56) {
   const g=sheet(m,n);
@@ -235,19 +235,20 @@ export function softenedStar(radius,thickness=.065,inner=.55,compact=false) {
 
 // Short bevels make the marks feel like soft raised pads. Deform the bevel
 // to the sole curvature so the edges don't float when a foot turns.
-export function footEmblem(points){
+export function footEmblem(points,compact=false){
+  const [rx,ry,rz]=footRadii;
   const shape=new T.Shape(points.map(([x,y])=>new T.Vector2(.143*x,.122*y)));
   shape.closePath();
-  const g=new T.ExtrudeGeometry(shape,{depth:.059,bevelSegments:2,bevelSize:.0078,bevelThickness:.012,curveSegments:2});
+  const g=new T.ExtrudeGeometry(shape,{depth:.059,bevelSegments:compact?1:2,bevelSize:.0078,bevelThickness:.012,curveSegments:2});
   const {position:p,normal:n}=g.attributes,unit=vec();
   for(let i=0;i<p.count;i++){
     const x=p.getX(i),y=p.getY(i)-.038,z=p.getZ(i);
-    const depth=.275*sqrt(max(.02,1-(x/.308)**2-(y/.262)**2));
-    p.setXYZ(i,x,y,.228+.82*(depth-.275)+z);
+    const depth=rz*sqrt(max(.02,1-(x/rx)**2-(y/ry)**2));
+    p.setXYZ(i,x,y,.228+.82*(depth-rz)+z);
     // Bend the normals of the bevel with the surface. The face of a heart
     // stays smooth across triangulation seams, even in a close-up portrait.
-    const slope=.82*.275**2/depth*n.getZ(i);
-    unit.set(n.getX(i)+slope*x/.308**2,n.getY(i)+slope*y/.262**2,n.getZ(i)).normalize();
+    const slope=.82*rz**2/depth*n.getZ(i);
+    unit.set(n.getX(i)+slope*x/rx**2,n.getY(i)+slope*y/ry**2,n.getZ(i)).normalize();
     n.setXYZ(i,unit.x,unit.y,unit.z);
   }
   return g;

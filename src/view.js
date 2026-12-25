@@ -29,13 +29,14 @@ function drawShadow(c,s,game,simple=false){
   shadow(c,X+u*(.128+up*.125),Y+.041*u,(1.585+.448*up)*u,(.311+.179*up)*u,.218/(1+up*.98),ink);
   shadow(c,X+p.bend*u*.61,Y+.017*u,(1.067+.68*up)*u,(.132+.133*up)*u,.282*footprint,ink);
   shadow(c,X+p.bend*u*.73,Y+.001*u,.753*u,(.074+.225*up)*u,.295*footprint**3,ink);
-  for(const [x,y,z] of p.feet) {
-    const height=air+max(0,y-.261);
+  for(let i=0;i<2;i++) {
+    const [x,y,z]=p.feet[i],shape=p.footShape[i];
+    const height=max(0,air+y-shape.height);
     const center=X+u*(x*cos(p.spin)+z*sin(p.spin));
     const a=1/(1+height*4.33);
     const cy=Y+u*(.033*z*cos(p.spin)-.02*x*sin(p.spin));
-    shadow(c,center+.031*u,cy,(.426+.31*height)*u,(.091+.12*height)*u,.276*a,ink);
-    shadow(c,center,cy,(.227+.162*height)*u,(.042+.063*height)*u,.283*a**3,ink);
+    shadow(c,center+.031*u,cy,(1.38*shape.xRadius+.31*height)*u,(.091+.12*height)*u,.276*a,ink);
+    shadow(c,center,cy,(.74*shape.xRadius+.162*height)*u,(.042+.063*height)*u,.283*a**3,ink);
   }
   for(let i=0;i<game.treats.length;i++){
     const food=game.candyPosition(i);

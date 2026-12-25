@@ -17,6 +17,7 @@
     "check:sing": "node tools/build.mjs --test && node tests/sing.mjs",
     "check:performance": "node tools/build.mjs --test && node tests/phone-performance.mjs",
     "check:outfit": "node tools/build.mjs --test && node tests/outfit.mjs && node tests/christmas.mjs",
+    "check:feet": "node tools/build.mjs --test && node tests/feet.mjs",
     "check:nap": "node tools/build.mjs --test && node tests/nap.mjs",
     "check:pwa": "node tests/pwa.mjs",
     "check:install": "node tests/installed.mjs",

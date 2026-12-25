@@ -2,6 +2,7 @@ import * as T from 'three';
 import {instruments} from './instruments.js';
 import {apparentSize} from './pose.js';
 import {solveRig} from './rig.js';
+import {footRadii} from './feet.js';
 import {materials} from './materials.js';
 import {christmasHat} from './christmas.js';
 import {emblem,original,hornRoot,hornAngle,hornsOf,festive} from './looks.js';
@@ -157,7 +158,8 @@ export class Puppet {
     this.brows=[];this.tears=[];
     for(const s of sides) {
       const ft=group(this.root);
-      ball(ft,foot,0,0,0,.308,.262,.275);
+      ft.matrixAutoUpdate=false;
+      ball(ft,foot,0,0,0,...footRadii);
       const sole=group(ft);this.soles.push(sole);
       this.foot.push(ft);
       const hand=new Limb(this.body,arm,lite||modest?13:24,lite||modest?6:15);
@@ -192,7 +194,7 @@ export class Puppet {
     };
     const shape=compact?this.reduced:this.full;
     this.skin.geometry=shape.body;
-    this.hornStyle=null;
+    this.hornStyle=null;this.mark=null;
     for(let i=0;i<2;i++){
       this.foot[i].children[0].geometry=shape.foot;
       this.eyes[i].geometry=shape.eye;
@@ -224,8 +226,8 @@ export class Puppet {
       this.hornStyle=horns;
       const id=horns+(this.compact?'-small':'');
       if(horns!=='smooth'&&!this.hornShapes.has(id)){
-        const rows=horns==='spiral'?32:horns==='buds'?24:16;
-        this.hornShapes.set(id,plume(this.compact?rows:Math.max(rows,35),this.compact?12:24,horns));
+        const rows=horns==='spiral'?28:horns==='buds'?20:12;
+        this.hornShapes.set(id,plume(this.compact?rows:Math.max(rows,35),this.compact?10:24,horns));
       }
       this.crest.forEach((g,i)=>{
         const root=hornRoot(horns,i);
@@ -240,16 +242,27 @@ export class Puppet {
     }
     if(this.mark===print)return;
     this.mark=print;
-    if(!this.prints.has(print)){
+    // The tiny toe beans can otherwise cost more triangles than the body
+    // on a slow phone. Cache one shared mesh per print at each detail level.
+    const key=print+(this.compact?'-small':'');
+    if(!this.prints.has(key)){
       const pad=new T.Group(),mat=this.padMaterial;
-      if(print==='beans')ball(pad,mat,0,-.034,.246,.143,.111,.047);
-      else attach(pad,new T.Mesh(footEmblem(emblem(print)),mat));
-      for(let j=-1;j<=1;j++){
-        ball(pad,mat,j*.102,.119-.027*Math.abs(j),.235-.006*Math.abs(j),.034,.036,.027);
+      if(print==='beans'){
+        const center=ball(pad,mat,0,-.034,.246,.143,.111,.047);
+        if(this.compact)center.geometry=new T.SphereGeometry(1,10,6);
+      }else{
+        const points=emblem(print);
+        const outline=this.compact?points.filter((_,i)=>!(i%2)):points;
+        attach(pad,new T.Mesh(footEmblem(outline,this.compact),mat));
       }
-      this.prints.set(print,batchRigid(pad).children[0].geometry);
+      const small=this.compact?new T.SphereGeometry(1,7,4):null;
+      for(let j=-1;j<=1;j++){
+        const toe=ball(pad,mat,j*.102,.119-.027*Math.abs(j),.235-.006*Math.abs(j),.034,.036,.027);
+        if(small)toe.geometry=small;
+      }
+      this.prints.set(key,batchRigid(pad).children[0].geometry);
     }
-    const shape=this.prints.get(print);
+    const shape=this.prints.get(key);
     for(const group of [...this.soles,...this.mitts]){
       if(!group.children.length)attach(group,new T.Mesh(shape,this.padMaterial));
       const mesh=group.children[0];
@@ -285,13 +298,15 @@ export class Puppet {
     for(let i=0;i<2;i++){
       const s=sides[i];
       const f=p.feet[i],ft=this.foot[i];
-      ft.position.set(...f);ft.rotation.set(f[4],s*.185,f[3],'ZXY');
-      ft.scale.set(1+.037*p.stance,1-p.stance*.141,1-p.stance*.194);
+      const {matrix:m,height}=p.footShape[i];
+      ft.position.set(f[0],f[1],f[2]);
+      ft.matrix.set(m[0],m[1],m[2],f[0],m[3],m[4],m[5],f[1],m[6],m[7],m[8],f[2],0,0,0,1);
+      ft.matrixWorldNeedsUpdate=true;
       // The soft pads roll underneath as the feet take the body's weight.
       const sole=this.soles[i];
       sole.visible=p.stance<.644;
       sole.position.z=-.109*clamp((p.stance-.15)/.48);
-      if(contacts)joint(4+i,tmp.copy(ft.position).applyMatrix4(this.root.matrixWorld),.308);
+      if(contacts)joint(4+i,tmp.copy(ft.position).applyMatrix4(this.root.matrixWorld),height+.031);
       const arm=this.arms[i],{a,b:end,c,r0,r1}=p.arms[i];
       arm.bend(...a,...end,...c,r0,r1);
       joint(i,tmp.copy(arm.b).applyMatrix4(matrix),.18);

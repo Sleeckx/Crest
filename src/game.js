@@ -219,10 +219,12 @@ export class Game {
   // Match each actual pad in the rendered pose, including kicks and turns.
   foot(x,y){
     const p=solveRig(this.pose),px=(x-this.shownX)/this.petScale,py=(y-p.air-this.pathY)/this.petScale;
-    let closest=.369,side=0;
+    let closest=1,side=0;
     for(let i=0;i<2;i++){
       const [a,b,z]=p.feet[i],cx=a*cos(p.spin)+z*sin(p.spin);
-      const distance=hypot(cx-px,(b-py)*1.1);
+      // Keep a little touch padding around the moving, squashed silhouette.
+      const {xRadius,height}=p.footShape[i];
+      const distance=((cx-px)/(xRadius+.074))**2+((b-py)/(height+.085))**2;
       if(distance<closest){closest=distance;side=i?1:-1}
     }
     return side;
