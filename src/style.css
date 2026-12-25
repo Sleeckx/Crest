@@ -454,15 +454,20 @@ body.calm #invitation{animation:none}
 .cue img{width:clamp(31px,9vw,44px);animation:beatCue 1s .23s ease-in-out infinite}
 @keyframes tapCue{0%,100%{transform:translate(-3px,1px) rotate(-13deg)}46%{transform:translate(3px,-2px) scale(.86) rotate(2deg)}}
 @keyframes beatCue{42%{scale:1.26;rotate:7deg}61%{scale:.95}}
-#pawTrail{right:calc(var(--edge) + var(--fab)*.52);bottom:calc(var(--bottom) + var(--fab) + 4vh);width:22vw;height:14vh}
-#pawTrail i,#pawTrail b{position:absolute;display:block;color:#fffbdf;background:#fffcf0;border-radius:50%;box-shadow:0 2px 2px #c4607761;width:9px;aspect-ratio:1;animation:pawDot 1.276s ease-in-out infinite;top:7%;left:5%}
-#pawTrail i:nth-child(2){top:24%;left:46%;animation-delay:.132s}
-#pawTrail i:nth-child(3){top:50%;left:78%;animation-delay:.261s}
-#pawTrail b{background:none;box-shadow:none;width:24px;top:71%;left:84%;font-size:26px;animation-delay:.391s;text-shadow:0 2px 2px #c4607761}
-@keyframes pawDot{0%,80%,100%{opacity:.42;scale:.63}35%{opacity:1;scale:1.33}}
-#fab.beckon{animation:beatCue 1.21s .33s infinite}
-#fab.beckon:before{content:"";position:absolute;inset:-1px;border:2px solid white;border-radius:50%;animation:pawRing 1.21s .33s infinite}
-@keyframes pawRing{0%,51%{opacity:1;scale:1}100%{opacity:0;scale:1.76}}
+#pawTrail{left:0;top:0;width:1px;height:1px}
+#pawTrail i,#pawTrail b{
+  position:absolute;display:grid;place-items:center;translate:-50% -50%;
+  color:#fff9cb;background:#fffcf0;border-radius:50%;box-shadow:0 2px 2px #c4607761;
+  width:9px;aspect-ratio:1;animation:pawDot .74s ease-in-out both;
+}
+#pawTrail i:nth-child(2){animation-delay:.126s}
+#pawTrail i:nth-child(3){animation-delay:.252s}
+#pawTrail b{background:none;box-shadow:none;width:24px;font-size:26px;animation-delay:.378s;text-shadow:0 2px 2px #c4607761}
+@keyframes pawDot{0%,100%{opacity:0;scale:.26}32%{opacity:1;scale:1.26}63%{opacity:.9;scale:.92}}
+#fab.beckon{animation:invitePaw .841s .407s ease-in-out}
+#fab.beckon:before{content:"";position:absolute;inset:-1px;border:2px solid white;border-radius:50%;animation:pawRing .76s .581s both}
+@keyframes invitePaw{0%,100%{transform:none}32%{transform:translateY(-4px) scale(1.13) rotate(6deg)}60%{transform:translateY(1px) scale(.98)}}
+@keyframes pawRing{0%{opacity:0;scale:1}28%{opacity:1;scale:1.15}100%{opacity:0;scale:1.62}}
 @media(max-height:540px) and (orientation:landscape){
  #dock{column-gap:70px}#dock .tile span{font-size:12px;padding:4px 6px}
  #welcome{translate:-50% -48%}.cue{padding:5px 8px}.cue span,.cue img{width:23px}

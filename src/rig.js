@@ -17,16 +17,29 @@ export const pointOn=(arm,t)=>arm.a.map((v,k)=>mix(v,arm.b[k],t)+arm.c[k]*4*t*(1
 export function forearm(p,i) {
   const s=i===0?-1:1, b=p.hands[i].slice();
   const reach=ramp(.71,1.255,abs(b[0]));
-  const a=[s*(.793+.081*reach),-.249+.142*reach,.386-.028*reach];
+  // A soft shoulder rolls with the reach. On a high wave the shoulder
+  // rises on the flank instead of stretching the forearm like elastic.
+  const roll=ramp(-.205,.346,b[1])*ramp(.68,1.08,abs(b[0]));
+  const a=[s*(.793+.081*reach+.03*roll),-.249+.142*reach+.173*roll,.386-.028*reach+.021*roll];
   // Paws travel outside the line of headwear on overhead reaches.
   const clearance=p.hat==='phones'?1.457:p.hat==='plain'?1.21:1.346;
   const raised=ramp(.015,.429,b[1])*ramp(.718,1.032,abs(b[0]));
   b[0]=s*mix(abs(b[0]),max(clearance,abs(b[0])),raised);
   if(p.hat==='glasses'&&b[2]>.838&&abs(b[0])<.77)
     b[2]+=.142*ramp(-.397,-.081,b[1])*(1-ramp(1.11,1.284,b[2]));
+  // Keep the paws clear of headwear and limit vertical extension. When
+  // reaching in front of the belly the elbow follows the paw inwards.
+  const across=b[0]-a[0];
+  if(b[1]>.165&&abs(b[0])>.71){
+    const high=sqrt(max(.104,.659**2-across*across))/max(1,p.height);
+    b[1]=min(b[1],a[1]+high);
+  }
+  const inward=clamp((abs(across)-.49)*1.12);
+  a[0]-=s*inward*.286;
+  a[2]+=inward*.228;
   const lift=max(0,(b[1]-a[1])*.436),cover=clamp((b[2]-.51)/.51);
-  const c=[s*(.096+p.elbows[i]+.014*reach),-.021-lift*.248,.067*cover];
-  return {a,b,c,r0:.148,r1:.172+p.paws[i]*.026};
+  const c=[s*(.087+p.elbows[i]+.01*reach-.034*roll),-.021-lift*.186,.067*cover];
+  return {a,b,c,r0:.155,r1:.177+p.paws[i]*.022};
 }
 export function armRadius(p,arm,t){
   const reach=4*t*(1-t);
@@ -68,11 +81,20 @@ export function solveRig(p) {
   }
   for(let i=0;i<2;i++){
     const arm=forearm(p,i),foot=p.feet[i];
-    if(p.guitar)arm.c[2]+=.463*p.instrumentScale;
-    if(p.hits)arm.c[2]+=.183*p.instrumentScale;
+    if(p.guitar){
+      // Drop the picking shoulder towards the strings as the pick sweeps
+      // downwards. Both paws still land exactly on the moving instrument.
+      const dip=clamp((arm.a[1]-arm.b[1]-.12)*.57)*p.instrumentScale;
+      arm.a[1]-=dip*.58;
+      arm.a[2]+=.146*p.instrumentScale;
+      arm.c[2]+=.31*p.instrumentScale;
+    }
+    if(p.hits)arm.c[2]+=.156*p.instrumentScale;
     if(p.striking){
       arm.b[2]=mix(arm.b[2],1.22,p.striking);
-      arm.c[2]+=.371*p.striking;
+      arm.a[1]-=.158*p.striking;
+      arm.a[2]+=.12*p.striking;
+      arm.c[2]+=.254*p.striking;
     }
     let needed=footClearance(p,arm,i);
     if(needed>.056) {

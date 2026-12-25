@@ -7,7 +7,7 @@ Tap Crest to say hello. Rub a belly for a purr, tickle a foot for giggles, or op
 ## Install on your phone
 
 1. Open the link in the latest Chrome on Android and play with Crest.
-2. Tap **Install** when Crest asks to live on your phone. You can also use **Paw → Settings → Install Crest** or Chrome’s **⋮ → Add to Home screen → Install**.
+2. Tap **Install** when Crest asks to live on your phone. You can also use **Paw → Install Crest** or Chrome’s **⋮ → Add to Home screen → Install**.
 3. Check for **Ready offline** in Crest’s settings before going offline.
 
 Chrome and the installed app share your save in the same browser profile. Your pet’s name, treats, friendship progress, outfits, stickers, best scores and settings stay on the device. Clearing site data removes your save and offline files.
@@ -30,6 +30,6 @@ Use Node.js 24 and run `npm ci`, then `npm test`. The unbundled game lives in `s
 - `npm run check:updates` tests release changes and interrupted updates. `npm run check:portugal` checks translated menus at three phone sizes. `npm run check:performance` measures frame times in a 360 × 760 Chrome test with a 3× CPU slowdown.
 - `npm run publish:files` rebuilds and copies the deployable files to the repository root. Commit the generated files together with the source changes. GitHub Pages serves the root of `main`.
 
-The app identity is scoped to `/Crest/`. The hosted game checks for updates on launch, when reconnecting and periodically while open. Its service worker verifies each release in a separate cache before replacing the previous one. Crest offers **Reload** in a quiet moment. Choose **Later** to keep playing and reload from Settings or on the next launch. Downloaded HTML files remain standalone copies.
+The app identity is scoped to `/Crest/`. The hosted game checks for updates on launch, when reconnecting and periodically while open. Its service worker verifies each release in a separate cache before replacing the previous one. Crest asks you to **Reload** once the new game is ready. Both the install and reload requests wait until you finish playing, dancing or napping. You can tap away or choose **Later** for a longer break. Crest will ask again. Open the paw menu to install or reload at any time in the garden. A verified update is used automatically on the next launch. Downloaded HTML files remain standalone copies.
 
 If an early install keeps opening the old game, [check for an update](https://sleeckx.github.io/Crest/update.html) in the same Chrome profile while online. This keeps local progress and opens the game.

@@ -243,3 +243,43 @@ test('fetching and independent play are interruptible without trapping the pet a
     tap(toy.x,toy.y);assert.equal(g.mode,toy.game);
   }
 });
+
+test('Crest steps closer, leads the menu gesture with a glance and walks back on each phone',()=>{
+  for(const [w,h] of phones){
+    const {g,s,frame,events}=create(null,w,h);
+    g.showPaw=true;g.begin('idle');g.nextEmote=g.nextAsk=100;
+    let nearest=0;
+    for(let i=0;i<254;i++){
+      frame();
+      const p=solveRig(g.pose);
+      nearest=Math.min(nearest,g.pathY);
+      for(const [j,arm] of p.arms.entries()){
+        const pt=projectPoint(p,...arm.b);
+        const x=g.shownX+pt.x*g.petScale,y=g.pathY+pt.y*g.petScale;
+        assert.ok(Math.abs(x)+.18*g.petScale<s.half,'paw stays inside the phone');
+        assert.ok(footClearance(p,arm,j)<.006);
+        assert.ok(g.hit(x,y));
+      }
+      if(i===65){
+        assert.ok(p.gazeY<-.8&&p.gazeX>.6);
+        assert.ok(p.hands[1][0]<.46);
+      }
+      if(i===103)assert.ok(g.petScale>1.1&&p.hands[1][0]>1);
+    }
+    assert.ok(nearest<-.4);
+    assert.equal(g.petScale,1);assert.equal(g.pathY,0);
+    assert.equal(events.filter(a=>a[0]==='step').length,4);
+  }
+});
+test('touching a projected foot or lifting interrupts a step without suspending gravity',()=>{
+  for(const time of [.5,.96,1.52,2.088,3.35]){
+    const {g,step}=create(null,360,760);
+    g.showPaw=true;g.begin('idle');step(time);
+    const ft=solveRig(g.pose).feet[0],x=g.shownX+ft[0]*g.petScale,y=g.pathY+ft[1]*g.petScale;
+    assert.equal(g.foot(x,y),-1);
+    g.down(x,y);assert.ok(g.touch?.pad);
+    g.drag(x+.09,y);step(.08);assert.equal(g.name,'tickling');
+    g.drag(x,y+1.013);step(.28);assert.equal(g.name,'lift');assert.ok(g.air>.73);
+    g.up(x,y+1.013);step(1.46);assert.equal(g.air,0);assert.equal(g.name,'idle');
+  }
+});

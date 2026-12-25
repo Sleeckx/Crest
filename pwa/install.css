@@ -14,8 +14,8 @@
 #takeHome{
   position:absolute;translate:-50% 0;
   background:linear-gradient(165deg,#fffefb,#fff3e7);
-  width:min(calc(100vw - 32px),299px);
-  display:grid;gap:10px;padding:13px;
+  width:min(calc(100vw - 28px),323px);
+  display:grid;gap:13px;padding:15px;
   border:2px solid #fff;border-radius:28px;
   box-shadow:inset 0 -3px 0 #fbe0d9,0 4px 1px #e58b9b69,0 8px 19px #9935521c;
   text-align:left;color:#155563;font-size:clamp(17px,4.9vw,20px);line-height:1.12;
@@ -28,17 +28,11 @@
 #takeHome::after{left:49%;bottom:-26px;width:6px;height:6px}
 .homeAsk{gap:12px;padding:0 4px}
 .homeChoice{gap:10px;justify-content:center}
-.homeChoice button{min-height:44px;font-size:17px;font-weight:600;border-radius:22px;padding:6px 12px;flex:1}
-.homeYes{background:linear-gradient(#1b8c88,#11767b);box-shadow:0 3px 0 #0f565d;color:white}
+.homeChoice button{min-height:46px;font-size:17px;font-weight:600;border-radius:22px;padding:7px;flex:1}
 .homeLater{background:#ffe5e8;color:#8a4058}
 .homeChoice button:active{scale:.95;box-shadow:none}
 body.calm #takeHome{animation:none}
 #homeHow{display:block;text-align:center;padding:0 4px 3px}
-@media (max-height:620px){
-  #takeHome{gap:6px;padding:8px 10px 10px;font-size:16px}
-  .homeAsk img{width:36px;height:36px}
-  .homeChoice button{font-size:16px}
-}
 #takeHome[data-kind=update] .homeAsk img{
   object-fit:contain;box-shadow:none;rotate:-9deg;
   filter:drop-shadow(0 3px 2px #99425a33);
@@ -53,4 +47,57 @@ body.calm #takeHome{animation:none}
 .updateWaiting #hud [data-do=settings]::after{
   content:"";position:absolute;top:-2px;right:-2px;
   width:12px;height:12px;border:2px solid #fffaf3;border-radius:50%;background:#ff678a;
+}
+/* Keep the action in reach even between spoken invitations. */
+#homeQuick{
+  position:absolute;left:50%;bottom:calc(var(--bottom) + clamp(15px,2.7vh,31px));
+  transform:translateX(-50%);align-items:center;justify-content:center;gap:8px;
+  min-height:var(--fab);padding:8px 13px 8px 16px;width:max-content;
+  max-width:calc(100vw - 2*var(--edge) - 2*var(--fab) - 24px);
+  display:flex;pointer-events:auto;font-weight:600;font-size:clamp(15px,4.2vw,18px);
+  border-radius:28px;color:#11625f;line-height:1.04;background:#fffdf5;
+  border:2px solid #fff;box-shadow:0 4px 0 #db839989,inset 0 -2px 0 #ffe2db;
+}
+#homeQuick svg,.homeYes svg{width:20px;flex:none}
+#homeQuick svg:last-child{width:15px}
+body.immersed #homeQuick,body.sleeping #homeQuick,body.performing #homeQuick,#dockWrap.hidden #homeQuick{display:none}
+body.homeAvailable:not(.sleeping,.performing) #guide{visibility:hidden}
+body.updateWaiting #homeQuick,.homeYes{
+  color:#fff;background:linear-gradient(165deg,#138780,#08686f);box-shadow:0 3px 0 #07555c;
+}
+body.updateWaiting #homeQuick{border-color:#edfff8}
+body.homeAvailable:not(.sleeping,.performing) #fab[aria-expanded=false]::after{
+  position:absolute;content:"!";display:grid;place-items:center;
+  top:-5px;right:-4px;width:19px;height:19px;border-radius:50%;
+  border:2px solid #fffdf6;background:#ce3568;color:white;font-size:16px;line-height:1;font-weight:700;
+  box-shadow:0 1px 3px #97305369;transform-origin:50% 80%;
+}
+body.updateWaiting:not(.sleeping,.performing) #fab[aria-expanded=false]::after{
+  background:#067375;animation:homeBadge 4.1s 1.1s infinite;
+}
+.homeAsk img{animation:homeIcon .6s .31s var(--spring) both}
+.homeAsk b{font-size:clamp(18px,5.15vw,21px);line-height:1.14;text-wrap:balance}
+.homeChoice .homeYes{flex:1.34;display:flex;align-items:center;justify-content:center;gap:7px;animation:homeNudge 6.9s .51s 3}
+.homeChoice:has(.homeYes[hidden]) .homeLater{flex:none;padding-inline:30px}
+#takeHome:has(#homeHow:not([hidden])) .homeChoice{order:1}
+@keyframes homeIcon{0%{transform:rotate(-18deg) scale(.71)}65%{transform:rotate(8deg) scale(1.11)}100%{transform:none}}
+@keyframes homeNudge{0%,12%,100%{transform:none}4%,9%{transform:translateY(-3px) scale(1.045)}7%{transform:translateY(0)}}
+@keyframes homeBadge{0%,15%,100%{transform:none}5%{transform:rotate(-11deg) scale(1.13)}10%{transform:rotate(9deg) scale(1.08)}}
+body.calm #fab::after{animation:none!important}
+@media (prefers-reduced-motion: reduce){
+  #takeHome,#takeHome *,body #fab::after{animation:none!important}
+}
+@media (max-height:620px),(max-width:349px){
+  #takeHome{gap:8px;padding:9px}
+  .homeAsk img{width:36px;height:36px}
+  .homeAsk b{font-size:17px}
+  .homeChoice button{font-size:16px;min-height:44px}
+  .homeYes svg{width:17px}
+}
+@media (max-height:530px){
+  .homeAsk b{font-size:16px}
+  #homeHow{font-size:14px}
+}
+@media (max-height:540px) and (orientation:landscape){
+  #homeQuick{bottom:calc(var(--bottom) + 10px)}
 }

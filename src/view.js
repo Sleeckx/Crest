@@ -12,7 +12,7 @@ function film(canvas,w,h,dpr){
   const c=canvas.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);return c;
 }
 function drawShadow(c,s,game,simple=false){
-  const u=s.u,p=game.pose,X=s.px(game.shownX),Y=s.floor;
+  const u=s.u*game.petScale,p=game.pose,X=s.px(game.shownX),Y=s.py(game.pathY);
   const air=max(0,p.air);
   const ink=p.night>.548?'#282257':'#833155';
   // Three penumbrae, each following its own contact point.
@@ -213,7 +213,7 @@ export class Scene {
     const toy=companionToy(g);
     if(!simple&&toy&&!toy.held&&toy.size>.02)shadow(bg,s.px(toy.x),s.floor+.062*u,toy.size*u*.744,u*.117,.278/(1+toy.y*.526));
     const x=s.px(g.shownX);
-    this.pet.place(x,s.py(p.air),u);this.pet.draw(p);
+    this.pet.place(x,s.py(p.air+g.pathY),u);this.pet.draw(p);
     const c=this.fg;
     if(this.fgDirty)c.clearRect(0,0,w,h);
     this.fgDirty=!!(g.gameActive||toy||g.treats.length||g.ball||g.bubbles.length||g.fx.list.length);
@@ -241,7 +241,7 @@ export class Scene {
     const {w,h,u}=this.stage,g=this.game;
     const extra=min(2.55,2400/max(w,h));
     const c=document.createElement('canvas'),ctx=film(c,w,h,extra);
-    const x=this.stage.px(g.shownX),y=this.stage.py(g.pose.air);
+    const x=this.stage.px(g.shownX),y=this.stage.py(g.pose.air+g.pathY);
     ctx.drawImage(this.day,0,0,w,h);
     if(this.dark&&this.night>.001){
       ctx.globalAlpha=this.night;ctx.drawImage(this.dark,0,0,w,h);ctx.globalAlpha=1;

@@ -20,6 +20,8 @@ Restoring the 3D scene…|De 3D-wereld wordt hersteld…|A repor o cenário 3D�
 Take a photo|Foto maken|Tirar uma fotografia
 Settings|Instellingen|Definições
 Can I live on your phone?|Mag ik op je telefoon wonen?|Posso viver no teu telemóvel?
+Take me home! Can we play offline?|Neem me mee! Spelen we offline?|Leva-me contigo! Jogamos sem Internet?
+My update is ready! Reload with me?|Mijn update is klaar! Samen herladen?|A minha atualização está pronta! Recarregamos?
 Install Crest|Crest installeren|Instalar o Crest
 Install|Installeren|Instalar
 Later|Later|Mais tarde

@@ -1,3 +1,4 @@
+import {watchOffers,advanceOffer} from './offer-clock.mjs';
 import {chromium} from 'playwright';
 import fs from 'node:fs/promises';
 import {resolve} from 'node:path';
@@ -40,7 +41,7 @@ try {
     page.on('requestfailed',r=>{if(r.url().startsWith('http'))console.log('req failure',r.failure()?.errorText,r.url().slice(0,120))});
     page.on('response',r=>{if(r.status()>=400)console.log('http',r.status(),r.url().slice(0,120))});
   }
-  const p=await ctx.newPage();watch(p);
+  const p=await ctx.newPage();watch(p);await watchOffers(p);
   const cdp=await ctx.newCDPSession(p);
   await cdp.send('Page.enable');
   await p.addInitScript(()=>{window.receivedInstall=false;window.addEventListener('beforeinstallprompt',()=>window.receivedInstall=true)});
@@ -88,7 +89,23 @@ try {
   }
   await p.tap('.homeLater');
   assert.equal(await p.locator('#takeHome').isVisible(),false);
-  await gear(p);
+  assert.equal((await advanceOffer(p,65)).showing,false);
+  const repeat=await advanceOffer(p,26);
+  assert.ok(repeat.showing&&repeat.gesture&&!repeat.update);
+  assert.equal(repeat.spoken,'home');
+  assert.equal(repeat.label,'Take me home! Can we play offline?');
+  assert.ok(await p.locator('.homeYes').isVisible());
+  await p.tap('#fab');
+  assert.equal(await p.textContent('#homeQuick span'),'Install Crest');
+  await p.waitForTimeout(330);
+  await p.screenshot({path:'check-results/install-quick.png'});
+  if(!await p.evaluate(()=>window.receivedInstall)){
+    await p.tap('#homeQuick');
+    assert.match(await p.innerText('#homeHow'),/Add to Home screen/);
+    await p.tap('.homeLater');
+    await p.tap('#fab');
+  }
+  await tap(p,'settings');
   await p.waitForSelector('#offlineStatus[data-state=ready]');
   assert.equal(await p.innerText('#offlineStatus'),'Ready offline');
   await p.screenshot({path:'check-results/pwa-settings.png'});

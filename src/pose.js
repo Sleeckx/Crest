@@ -2,9 +2,10 @@ import {PI,TAU,sin,cos,abs,min,max,clamp,mix,ease,ramp,rise,bell,damp,rand,Sprin
 import {beatStroke,guitarTarget,localGuitar,kit,beatIntro} from './jam.js';
 import {trip,soloPlay} from './companion.js';
 const sides=[-1,1];
+export const apparentSize=pose=>1+.115*pose.near;
 export function neutral() {
   return {
-    height:1,width:1,bodyY:.977,turn:0,tilt:0,pitch:0,
+    near:0,height:1,width:1,bodyY:.977,turn:0,tilt:0,pitch:0,
     open:1,arch:1,wink:0,gazeX:0,gazeY:0,glint:1,blush:.62,cheek:0,
     mouth:.51,smile:1,wide:1,tongue:0,pout:0,sad:0,tear:0,air:0,stance:0,spin:0,
     plumes:[0,0,0],bend:0,feet:sides.map(s=>[s*.858,.258,.679,-s*.28,0]),
@@ -145,7 +146,7 @@ function jamPose(p,state,t){
     if(song==='techno'){
       const point=rise(b%8,1.446,1.784,4.379,4.892);
       const left=Math.floor(b/8)%2;
-      hand(p,left,1.103,.506+.215*dance,.54,point,.99,.043);
+      hand(p,left,1.076,.36+.128*dance,.588,point,.99,.011);
       hand(p,1-left,.267,-.261,.915,point);
       p.turn+=dance*point*.22;p.bend+=point*.087*dance;
       p.air+=.086*point*(1-bounce);
@@ -201,7 +202,7 @@ function jamPose(p,state,t){
 
 function beckon(p,state) {
   const local=state.introTime%10.8;
-  const t=state.inviting?local-3.777:state.pawTime;
+  const time=state.pawTime;
   const look=state.inviting?rise(local,1.917,2.369,3.241,3.71):0;
   if(look>.001){
     const bop=bell(local,2.599,.151)+bell(local,3.278,.145);
@@ -212,19 +213,58 @@ function beckon(p,state) {
     squeeze(p,.084*bop-.047*look);
     pair(p,.221,-.29+.066*bop,.979,look);
   }
-  if(t<0||t>2.76)return;
-  const w=rise(t,.08,.51,1.956,2.461);
-  const eager=bell(t,.694,.152)+bell(t,1.306,.176);
-  p.gazeX=mix(p.gazeX,.94,w);p.gazeY=mix(p.gazeY,-.963,w);
-  p.turn+=.231*w;p.pitch+=.139*w;p.tilt-=.168*w;
-  p.open+=.107*w;p.glint+=.199*w;
-  hand(p,1,1.221+.117*eager,-.232-.145*eager,.794,w,.92,.043);
-  hand(p,0,.26,-.321,.944,w);
-  p.mouth+=.178*w+.092*eager;
-  p.bend+=.075*w;squeeze(p,.034*eager);
+  if(!(time>=0&&time<=4.05))return;
+  // Two short steps bring Crest closer along the garden path. The feet roll
+  // under the body to walk, then out again for the little seated wave.
+  const forward=ramp(.22,.91,time),back=ramp(3.025,3.8,time);
+  const out=rise(time,.026,.29,.813,1.176),returning=rise(time,2.77,3.064,3.722,4.047);
+  const walk=out+returning;
+  p.near=(forward-back)*(state.calm?.21:1);
+  if(walk>.001){
+    const stride=(forward+back)*TAU;
+    stand(p,walk,stride,.88*walk);
+    if(returning>0)for(const foot of p.feet)foot[2]-=.398*cos(stride)*Math.sign(foot[0])*walk;
+    for(let i=0;i<2;i++){
+      const swing=cos(stride)*sides[i]*(out-returning);
+      hand(p,i,.755-.055*swing,-.382-.082*swing,.659+.214*swing,walk);
+    }
+    const land=bell(time,1.147,.124)+bell(time,3.936,.107);
+    squeeze(p,.092*land+.041*bell(time,.102,.069));
+    p.bend+=.055*walk*sin(stride);
+    p.turn+=.074*walk*cos(stride);
+    p.mouth+=.157*walk;
+    p.glint+=.133*walk;
+  }
+  const t=time-.772;
+  if(t<0||t>2.5)return;
+  // Eyes first, then the shoulder. Trace one small arc with the paw,
+  // glance back for a response, and settle with the other paw on the tummy.
+  const glance=rise(t,.015,.29,1.14,1.57),lean=rise(t,.16,.68,1.18,1.91);
+  const reach=rise(t,.32,.82,1.12,1.81);
+  const lift=bell(t,.56,.181),dip=bell(t,.966,.151),curl=bell(t,1.297,.143);
+  const settle=bell(t,1.82,.217),check=rise(t,1.19,1.68,2.14,2.57);
+  const room=clamp((state.stage.half-state.x-1.37)/.48);
+  p.gazeX=mix(p.gazeX,.64,glance);p.gazeY=mix(p.gazeY,-.87,glance);
+  p.turn=mix(p.turn,.139,lean);p.pitch=mix(p.pitch,.09,lean);
+  p.tilt=mix(p.tilt,-.105-.031*dip,lean)+.103*check;
+  p.bend+=(.047*room-.023)*lean-.034*settle;
+  p.open+=.069*check;p.glint+=.19*check;
+  p.mouth+=.119*lean+.207*check-.094*lift;
+  p.blush+=.157*check;
+  // Roll the near foot away just before the wrist comes past it.
+  p.feet[1][3]-=.177*lean;
+  p.feet[1][0]-=.067*lean;
+  p.feet[0][3]+=.071*settle;
+  hand(p,0,.26,-.317+.055*lean,.931,lean);
+  hand(p,1,.969+.132*room+.04*dip-.045*curl,
+    -.124+.196*lift-.083*dip+.117*curl,.697+.111*curl,reach,1,-.019);
+  p.hands[1][1]+=.039*lift+.051*settle;
+  p.hands[1][2]+=.091*lift+.092*settle;
+  squeeze(p,.049*bell(t,.328,.135)-.036*lift+.029*dip+.031*settle);
+  if(t>1.46)smile(p,rise(t,1.48,1.708,1.926,2.142),.769);
 }
 
-const scalarKeys=['stance','height','width','bodyY','turn','tilt','pitch','open','arch','wink','gazeX','gazeY','glint','blush','cheek','mouth','smile','pout','sad','tear','wide','tongue','air','spin','bend','beat'];
+const scalarKeys=['near','stance','height','width','bodyY','turn','tilt','pitch','open','arch','wink','gazeX','gazeY','glint','blush','cheek','mouth','smile','pout','sad','tear','wide','tongue','air','spin','bend','beat'];
 export function blend(a,b,t){
   if(t>=1)return b;
   const out={...b};
@@ -253,7 +293,7 @@ export class Animator {
     const mood=state.feelings;
     this.bored=damp(this.bored,mood?.bored||0,4.87,dt);
     this.lonely=damp(this.lonely,mood?.lonely||0,4.87,dt);
-    const lively=name==='solo'||name==='fetch'||name==='invite';
+    const lively=a.home||name==='solo'||name==='fetch'||name==='invite';
     const lonely=this.lonely,bored=lively?this.bored*.127:this.bored,reunion=mood?.reunion||0;
     const gaze=state.focus;
     const focusWeight=gaze?.weight||0;
@@ -378,7 +418,8 @@ export class Animator {
           p.turn+=.057*k*o.side;p.tilt-=.184*k*o.side;
           p.mouth=mix(p.mouth,.459,o.blow);p.wide-=.594*o.blow;p.smile-=.931*o.blow;
           squeeze(p,.042*o.blow-.052*k);
-          hand(p,paw,1.272,.675,.47,k,1);
+          p.bodyY+=.118*k;
+          hand(p,paw,1.151,.477,.494,k,1);
           smile(p,bell(t,2.458,.165)+bell(t,4.832,.197),.76);
         }else{
           const k=o.catch;
@@ -439,7 +480,8 @@ export class Animator {
           pair(p,1.105,.438+.104*pulse,.576,cheer,.98);
         }
         if(extend>0){
-          let up=clamp(lift-.069*stance,-.58,.686);
+          let up=clamp(lift-.069*stance,-.558,.531);
+          p.bodyY+=max(0,lift-.535)*extend*.73;
           if(aim<.724&&up>.04)up=mix(up,-.24,ramp(.723,.36,aim));
           const out=max(aim,.185);
           const behind=1-ramp(.46,1.266,out);
@@ -522,18 +564,26 @@ export class Animator {
         const j=side<0?0:1,ph=sin((t-.358)*TAU*2.446);
         p.tilt+=side*(.164*w-.086*bell(t,.136,.112));p.turn-=side*.126*w;
         p.bend-=side*.055*w;
-        hand(p,j,1.2+.148*ph,.408-.076*ph,.388,w,1,-.01);
+        hand(p,j,1.131+.101*ph,.314-.067*ph,.482,w,1,-.015);
         hand(p,1-j,.252,-.316,.926,w);
         squeeze(p,.09*bell(t,.151,.117)-.032*w+.025*ph*w);
         p.mouth+=.301*w;p.blush+=.23*w;
         p.feet[j][1]+=.087*w*(.59+.4*ph);
-        if(a.update){
-          // Look up at the thought bubble, then back at the player.
-          const point=rise(t,.29,.67,1.3,1.7);
-          p.gazeY+=.81*point;p.pitch-=.094*point;
-          hand(p,j,1.19,.79,.42,point,1,.05);
-          p.glint+=.39*point;
-          p.mouth+=.102*ph*w;
+        if(a.home){
+          // A little hop, point up at the button, then tuck both paws under
+          // the chin. Keep the raised paw outside the silhouette of the face.
+          const hop=arc(t,.215,.37),point=rise(t,.255,.5,.92,1.22);
+          const please=rise(t,.91,1.24,1.77,2.01);
+          p.air+=.107*hop;
+          squeeze(p,.049*bell(t,.616,.093)-.027*hop);
+          p.gazeY+=.9*point;p.pitch-=.126*point;
+          p.bodyY+=.075*point;
+          p.tilt+=side*(.064*point-.24*please);
+          hand(p,j,1.096,.451+.044*ph,.54,point,1,.012);
+          pair(p,.229,-.288+.041*sin(14*t),.974,please,.37,.018);
+          p.glint+=.43*point+.56*please;p.open+=.081*please;
+          p.blush+=.21*please;
+          p.mouth+=.102*ph*w-.208*please;p.wide-=.152*please;
         }
         break;
       }
@@ -792,7 +842,7 @@ export class Animator {
         p.pitch-=.089*w;
         // Sweep the paws out before reaching up, clear of the cheeks and bow.
         const reach=rise(t,.208,.74,2.42,3.027);
-        pair(p,1.353,.594*w-.259*(1-w),.414,reach,1,.028);
+        pair(p,1.322,.476*w-.259*(1-w),.472,reach,1,.01);
         p.turn*=1-.76*reach;
         p.tilt*=1-.183*w;
         p.arch=-1;p.open*=1-rise(t,.079,.35,2.35,2.8);
@@ -889,7 +939,7 @@ export class Animator {
         break;
       }
     }
-    if(name==='idle'||name==='hi')beckon(p,state);
+    if(name==='idle'||(name==='hi'&&!a.home&&state.inviting))beckon(p,state);
     const speech=state.sound?.mouth?.();
     if(Number.isFinite(speech?.level)&&name!=='tickling'&&name!=='tickle'&&name!=='cuddle'&&name!=='press'){
       p.mouth=mix(p.mouth,.102+.759*speech.level,.878);

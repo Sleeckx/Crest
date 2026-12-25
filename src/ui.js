@@ -1,3 +1,4 @@
+import {solveRig,projectPoint} from './rig.js';
 import {phrases} from './chirp.js';
 import {songs,labels} from './jam.js';
 import {lang,tr,selectLanguage,guideEntries} from './lang.js';
@@ -22,6 +23,7 @@ const glyphs={
   music:'<path d="M9 17V6l12-2v11M9 9l12-2"/><ellipse cx="6" cy="17.5" rx="3" ry="2.5"/><ellipse cx="18" cy="15.5" rx="3" ry="2.5"/>',
   motion:'<path d="M3 9h12a3.5 3.5 0 1 0-3.1-5M2 13h16a3 3 0 1 1-2.9 3.8M4 17h4a2.5 2.5 0 1 1-2.5 2.6"/>',
   arrow:'<path d="m9 5 7 7-7 7"/>',
+  reload:'<path d="M20 5v6h-6M20 11a8 8 0 1 0-1.6 6.2"/>',
   download:'<path d="M12 3v11m-5-4 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/>',
   tap:'<path d="M6.7 10.1a5.6 5.6 0 1 1 10.41-1.85M10.2 14V7a1.61 1.61 0 0 1 3.22 0v5.1-1.16a1.57 1.57 0 0 1 3.14-.02v1.87-1.17a1.49 1.49 0 0 1 2.98 0v1.9-.81a1.45 1.45 0 0 1 2.9.14v3.38c0 3.4-2.1 5.95-5.67 5.95h-2.56c-2.48 0-3.75-.61-5.12-2.18l-3.82-4.81a1.59 1.59 0 0 1 2.31-2.15l2.62 2.27Z" transform="translate(-1 -.4)" />',
   sun:'<circle cx="12" cy="12" r="4.57"/><path d="M12 2v1.85M2 12h1.85M12 22v-1.85M22 12h-1.85M4.93 4.9l1.32 1.3m13 13-1.32-1.3M4.93 19.1l1.32-1.3m13-13-1.32 1.3"/>',
@@ -100,14 +102,33 @@ export class UI {
     this.game.inviting=false;
     this.install?.greet();
     this.welcome.hidden=true;
-    if(this.game.pawTime>=0)this.game.pawTime=-1;
+    if(this.game.pawTime>=0){
+      if(this.game.name==='idle')this.game.begin('idle');
+      this.game.pawTime=-1;
+    }
+  }
+  pointToMenu(){
+    const g=this.game,stage=g.stage,pose=solveRig(g.pose);
+    const hand=projectPoint(pose,...pose.arms[1].b);
+    const fab=$('#fab');
+    // Read the unscaled button once per gesture. Android's bottom inset,
+    // a shifted pet and a short screen all change the curve.
+    const x=stage.px(g.shownX+hand.x*g.petScale),y=stage.py(hand.y*g.petScale+pose.air+g.pathY);
+    const dx=fab.offsetLeft+fab.offsetWidth*.5-x;
+    const dy=fab.offsetTop+fab.offsetHeight*.5-y;
+    this.trail.style.transform='translate('+x+'px,'+y+'px)';
+    for(const [i,dot] of [...this.trail.children].entries()){
+      const t=.19+i*.205;
+      const bend=Math.min(19,stage.w-x-18)*Math.sin(t*Math.PI);
+      dot.style.left=(dx*t+bend)+'px';dot.style.top=(dy*t)+'px';
+    }
   }
   prompt(){
     this.install?.step();
     const g=this.game;
     if(this.install?.speaking()){
-      this.welcome.hidden=this.trail.hidden=true;
-      $('#fab').classList.remove('beckon');
+      if(!this.welcome.hidden)this.welcome.hidden=true;
+      if(!this.trail.hidden){this.trail.hidden=true;$('#fab').classList.remove('beckon')}
       return;
     }
     if(!g.inviting&&!g.showPaw&&this.welcome.hidden&&this.trail.hidden)return;
@@ -118,9 +139,10 @@ export class UI {
       this.welcome.style.left=g.stage.px(g.shownX)+'px';
       this.welcome.style.top=g.stage.py(2.612+g.pose.air)-30+'px';
     }
-    const a=g.inviting?t-3.777:g.pawTime;
-    const point=(g.showPaw||g.inviting)&&a>.253&&a<2.64&&g.name==='idle'&&!this.showing&&!this.open;
+    const a=g.pawTime;
+    const point=(g.showPaw||g.inviting)&&a>1.562&&a<3.19&&g.name==='idle'&&!this.showing&&!this.open;
     if(this.trail.hidden===point){
+      if(point)this.pointToMenu();
       this.trail.hidden=!point;
       $('#fab').classList.toggle('beckon',point);
     }
@@ -167,7 +189,11 @@ export class UI {
   controls(show){
     if(show&&['fetch','invite','solo','call'].includes(this.game.name))this.game.attend();
     this.showing=show;
-    if(show){this.game.showPaw=false;this.game.pawTime=-1;this.game.inviting=false}this.prompt();
+    if(show){
+      if(this.game.pawTime>=0&&this.game.name==='idle')this.game.begin('idle');
+      this.game.showPaw=false;this.game.pawTime=-1;this.game.inviting=false;
+    }
+    this.prompt();
     document.body.classList.toggle('immersed',!show);
     $('#hud').inert=!show||!!this.page;
     $('#dockWrap').inert=!show||!!this.page;

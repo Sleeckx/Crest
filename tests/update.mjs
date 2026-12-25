@@ -1,4 +1,5 @@
 // Serve a series of real, separately verified game releases on one origin.
+import {watchOffers,advanceOffer} from './offer-clock.mjs';
 import {chromium} from 'playwright';
 import {readFile,readdir,mkdir} from 'node:fs/promises';
 import {createServer} from 'node:http';
@@ -68,6 +69,7 @@ const waitForDownload=async()=>{
 };
 async function launch(){
   const page=await ctx.newPage();
+  await watchOffers(page);
   page.on('pageerror',e=>errors.push(String(e.message)));
   await page.addInitScript(()=>sessionStorage.setItem('test.loads',String(1+Number(sessionStorage.getItem('test.loads')))));
   await page.goto(url,{waitUntil:'commit'});
@@ -107,10 +109,23 @@ try {
   assert.equal(await page.textContent('.homeYes'),'Recarregar');
   await page.waitForTimeout(665);
   await page.screenshot({path:'check-results/update-pt.png'});
+  await page.tap('#fab');
+  assert.equal(await page.textContent('#homeQuick span'),'Recarregar');
+  assert.equal(await page.getAttribute('#fab','aria-description'),'Atualização pronta');
+  await page.waitForTimeout(360);
+  await page.screenshot({path:'check-results/update-quick.png'});
+  await page.tap('#fab');
+  assert.equal((await advanceOffer(page,9)).showing,false);
+  const reminder=await advanceOffer(page,12);
+  assert.ok(reminder.showing&&reminder.update&&reminder.gesture);
+  assert.equal(reminder.spoken,'update');
+  assert.equal(reminder.label,'A minha atualização está pronta! Recarregamos?');
   await page.tap('.homeYes');
   await page.waitForSelector('meta[name=crest-release][content="'+release.revision+'"]',{state:'attached'});
   await ready(page);await waitForInstall(page);
   assert.equal(await count(page),2);
+  assert.ok(await page.locator('#homeQuick').isHidden());
+  assert.equal(await page.getAttribute('#fab','aria-description'),null);
   assert.equal(await page.textContent('#name'),'Fofinho');
   assert.equal(await page.textContent('#candies'),'24');
   console.log('Launch found a new release. Crest offered it to an installed user in pt-PT. One tap reloaded.');
@@ -130,6 +145,10 @@ try {
   if(await page.getAttribute('#fab','aria-expanded')==='true')await page.tap('#fab');
   await page.waitForSelector('#takeHome[data-kind=update]:visible');
   await page.tap('.homeLater');
+  assert.equal((await advanceOffer(page,40)).showing,false);
+  assert.ok((await advanceOffer(page,21)).showing);
+  assert.equal(await page.getAttribute('#takeHome','data-kind'),'update');
+  await page.tap('.homeLater');
   assert.equal(await count(page),1);
   await page.tap('#fab');await page.tap('[data-do=settings]');
   await page.waitForSelector('#reloadCrest:visible');
@@ -139,7 +158,7 @@ try {
   await page.selectOption('#language','en');
   assert.equal(await page.textContent('#reloadCrest b'),'Update ready');
   await page.screenshot({path:'check-results/update-settings.png'});
-  console.log('Later left the update available from Settings, localized in all three languages.');
+  console.log('Repeated after tap-away and Later. Reload available in the paw menu and Settings in all three languages.');
   await ctx.setOffline(true);
   await page.close();page=await launch();await ready(page);
   assert.equal(await revision(page),release.revision);

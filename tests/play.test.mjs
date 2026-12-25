@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {Game} from '../src/game.js';
 import {normalize} from '../src/memory.js';
 import {Stage} from '../src/layout.js';
-import {solveRig,footClearance,projectPoint,armRadius} from '../src/rig.js';
+import {solveRig,footClearance,projectPoint,armRadius,pointOn} from '../src/rig.js';
 
 function setup(width=390,height=746,hz=60){
   const events=[];
@@ -242,3 +242,28 @@ for(const song of ['techno','rock','drumset','dance']){
     g.act('dance');assert.equal(g.jam,null);assert.equal(g.name,'proud');
   });
 }
+
+test('overhead gestures keep round, short paws even with headwear and a tilted phone',()=>{
+  for(const hat of ['plain','bow','phones','star','glasses']){
+    const {g}=setup(360,740);
+    g.memory.hat=hat;
+    for(const action of ['hi','wave','stretch','cheer','dance']){
+      if(action==='hi')g.begin('hi',{home:true,side:1,auto:true});
+      else g.act(action,{song:'techno'});
+      for(let i=0;i<(action==='dance'?310:190);i++){
+        g.tiltX=Math.sin(i/41);g.tiltY=.85*Math.cos(i/73);
+        g.step(1/60);
+        const p=solveRig(g.pose);
+        for(const [j,arm] of p.arms.entries()){
+          let length=0,from=projectPoint(p,...arm.a);
+          for(let k=1;k<=8;k++){
+            const to=projectPoint(p,...pointOn(arm,k/8));
+            length+=Math.hypot(to.x-from.x,to.y-from.y);from=to;
+          }
+          assert.ok(length<.82,hat+' '+action+' arm length '+length);
+          assert.ok(footClearance(p,arm,j,32)<.007);
+        }
+      }
+    }
+  }
+});

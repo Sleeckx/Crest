@@ -1,6 +1,6 @@
 import {tr} from './lang.js';
 import {Jam} from './jam.js';
-import {Animator,lengths} from './pose.js';
+import {Animator,lengths,apparentSize} from './pose.js';
 import {Play,games} from './play.js';
 import {Personality} from './personality.js';
 import {tripOffset,soloPlay,selectedToy} from './companion.js';
@@ -32,7 +32,14 @@ export class Game {
   get dancing(){return this.name==='dance'}
   get busy(){return this.mode!=='home'||['approach','eat','lift','fall','press','cuddle','tickling'].includes(this.name)}
   get gameActive(){return this.mode!=='home'}
-  get shownX(){return this.x+(this.name==='fetch'?tripOffset(this.action,this.stage):this.returnX)}
+  // Match the projected size and feet of the approaching pet in the scene,
+  // shadows and touch targets. The underlying floor and gravity never move.
+  get petScale(){return apparentSize(this.pose)}
+  get pathY(){return this.pose.near?-this.pose.near*clamp(this.stage.front-.3,.2,.746):0}
+  get shownX(){
+    const x=this.x+(this.name==='fetch'?tripOffset(this.action,this.stage):this.returnX);
+    return this.pose.near?mix(x,this.stage.safe(x,1.73),this.pose.near):x;
+  }
   buzz(n=1){this.events.buzz?.(n)}
   announce(msg){this.events.announce?.(msg)}
   hint(msg,icon){this.events.hint?.(msg,icon)}
@@ -178,7 +185,7 @@ export class Game {
   }
   // Match each actual pad in the rendered pose, including kicks and turns.
   foot(x,y){
-    const p=solveRig(this.pose),px=x-this.shownX,py=y-p.air;
+    const p=solveRig(this.pose),px=(x-this.shownX)/this.petScale,py=(y-p.air-this.pathY)/this.petScale;
     let closest=.369,side=0;
     for(let i=0;i<2;i++){
       const [a,b,z]=p.feet[i],cx=a*cos(p.spin)+z*sin(p.spin);
@@ -188,7 +195,7 @@ export class Game {
     return side;
   }
   hit(x,y) {
-    const px=x-this.shownX,py=y-this.pose.air;
+    const px=(x-this.shownX)/this.petScale,py=(y-this.pose.air-this.pathY)/this.petScale;
     const body=(px/1.065)**2+((py-this.pose.bodyY)/1.045)**2<1;
     const crown=py>1.632&&py<2.538&&abs(px)<.77;
     const foot=py<.582&&py>-.095&&abs(px)<1.17;
@@ -227,8 +234,9 @@ export class Game {
       this.fx.spawn('heart',x,y,2,.61);this.animator.jiggle(.8);this.sound.pop(1.48);return;
     }
     const foot=this.foot(x,y);
-    const pad=!!foot||(y-this.pose.air<.478&&abs(x-this.shownX)>.435);
-    const head=y-this.pose.air>1.47;
+    const height=(y-this.pose.air-this.pathY)/this.petScale;
+    const pad=!!foot||(height<.478&&abs(x-this.shownX)>.435*this.petScale);
+    const head=height>1.47;
     this.touch={x,y,px:x,py:y,first:this.firstTap,dx:x-this.x,time:this.clock,side:foot||(x>this.shownX?1:-1),pad,head,
       laughAt:0,lastLaugh:-5,laughs:0,lastRub:0,
       turns:0,lastDir:0,turnX:x,speed:0,stroke:0,rhythm:0,cooAt:rand(1.75,3.8),
@@ -507,16 +515,27 @@ export class Game {
   step(dt) {
     if(!dt)return;
     this.clock+=dt;
-    if(this.inviting)this.introTime+=dt;
-    if(this.showPaw){
-      if(this.name==='idle'&&!this.touch&&this.air===0&&!this.events.panel?.()){
-        this.pawTime=this.pawTime<0?0:this.pawTime+dt;
-        if(this.pawTime>2.76){this.pawTime=-1;this.showPaw=false}
+    const panel=!!this.events.panel?.();
+    const available=!panel&&!this.events.controlsVisible?.();
+    if(this.inviting&&available)this.introTime+=dt;
+    if(this.showPaw||this.inviting){
+      const previous=this.pawTime;
+      const intro=this.introTime%10.8-3.777;
+      if(this.name==='idle'&&!this.touch&&!this.air&&available&&!this.action.pending&&!this.feelings.bored){
+        if(this.inviting)this.pawTime=intro>=0&&intro<4.05?intro:-1;
+        else this.pawTime=previous<0?0:previous+dt;
+        if(this.pawTime>=4.05){this.pawTime=-1;this.showPaw=false}
+        if(this.pawTime>=0){
+          this.nextEmote=max(this.nextEmote,this.clock+.42);
+          this.nextAsk=max(this.nextAsk,this.clock+.54);
+          for(const cue of [.554,.918,3.392,3.794]){
+            if(previous<cue&&this.pawTime>=cue&&!this.calm)this.sound.step(.295);
+          }
+        }
       }else this.pawTime=-1;
     }
     this.returnX=damp(this.returnX,0,9.3,dt);
     if(abs(this.returnX)<.0001)this.returnX=0;
-    const panel=!!this.events.panel?.();
     this.feelings.step(dt,panel||this.busy||this.dancing||this.asleep);
     const a=this.action,old=a.time;
     const mt=a.name==='dance'?this.sound.danceTime():null;

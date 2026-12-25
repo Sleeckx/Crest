@@ -1,0 +1,45 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {Invitations} from '../pwa/invitations.js';
+
+test('installation requests wait for first contact, come back later, and stay off after install',()=>{
+  const reminder=new Invitations();
+  assert.equal(reminder.due(450,true),'');
+  reminder.greet(450);
+  assert.equal(reminder.due(451,true),'');
+  assert.equal(reminder.due(455,false),'');
+  assert.equal(reminder.due(455,true),'install');
+  assert.equal(reminder.asked('install'),1);
+  reminder.postpone('install',456);
+  assert.equal(reminder.due(490,true),'');
+  assert.equal(reminder.due(491,true),'install');
+  assert.equal(reminder.asked('install'),2);
+  reminder.postpone('install',492,true);
+  reminder.greet(512);
+  assert.equal(reminder.due(581,true),'');
+  assert.equal(reminder.due(582,true),'install');
+  assert.equal(reminder.due(2000,false),'');
+});
+test('only a distinct release can interrupt Later and an update always wins over an install',()=>{
+  const reminder=new Invitations();
+  reminder.greet(0,32);
+  assert.equal(reminder.due(31,true),'');
+  reminder.release('one');
+  assert.equal(reminder.due(32,false),'update');
+  assert.equal(reminder.asked('update'),1);
+  reminder.postpone('update',33);
+  assert.equal(reminder.due(52,true),'');
+  assert.equal(reminder.due(53,true),'update');
+  assert.equal(reminder.asked('update'),2);
+  reminder.postpone('update',55,true);
+  reminder.release('one');
+  assert.equal(reminder.due(105,true),'');
+  assert.equal(reminder.due(115,true),'update');
+  reminder.postpone('update',117,true);
+  reminder.release('two');
+  assert.equal(reminder.due(119,true),'update');
+  assert.equal(reminder.asked('update'),1);
+  reminder.release('');
+  assert.equal(reminder.due(121,false),'');
+  assert.equal(reminder.due(121,true),'install');
+});

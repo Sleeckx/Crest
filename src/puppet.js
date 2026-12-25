@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {instruments} from './instruments.js';
+import {apparentSize} from './pose.js';
 import {solveRig} from './rig.js';
 import {materials} from './materials.js';
 import {meshDetail,attach,ball,batchRigid,pear,plume,down,Limb,depthAt,facePatch,softenedStar} from './geometry.js';
@@ -200,6 +201,7 @@ export class Puppet {
     U.dew.value=p.tear;
     U.gaze.value.set(p.gazeX*.24,p.gazeY*.25);
     this.root.rotation.y=p.spin;
+    this.root.scale.setScalar(apparentSize(p));
     body.position.set(p.bend,p.bodyY,0);
     body.scale.set(p.width,p.height,1+(p.width-1)*.52);
     body.rotation.set(p.pitch,p.turn,p.tilt,'YXZ');
