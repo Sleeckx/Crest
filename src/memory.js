@@ -1,3 +1,4 @@
+import {appearance,styleKeys,holiday} from './looks.js';
 import {clamp} from './math.js';
 
 export const treats=['sweet','berry','donut','cookie'];
@@ -29,7 +30,7 @@ export function normalize(raw={},prefersCalm=false,phone=false){
   const bool=(k,d)=>typeof raw[k]==='boolean'?raw[k]:d;
   return {
     name:tidyName(raw.name),lang:raw.lang==='pt'?'pt-PT':['en','nl','pt-PT'].includes(raw.lang)?raw.lang:'auto',awake:bool('awake',true),
-    hat:wardrobe.includes(raw.hat)?raw.hat:'plain',
+    hat:wardrobe.includes(raw.hat)?raw.hat:'plain',...appearance(raw),...holiday(raw),
     snack:treats.includes(raw.snack)?raw.snack:'sweet',
     candies:count(raw.candies),stars:count(raw.stars),cuddles:count(raw.cuddles),
     dances:count(raw.dances),volley:count(raw.volley),bubbles:count(raw.bubbles),
@@ -52,7 +53,7 @@ export function bond(s){
 // in either window and only publish preferences that changed here.
 const saves=new WeakMap();
 const totals=['candies','stars','cuddles','dances','bubbles','flies','cups','bounce','snacks','pairs'];
-const choices=['name','hat','snack','lang','music','motion','haptics','awake','calm','light'];
+const choices=['name','hat','festive','season',...styleKeys,'snack','lang','music','motion','haptics','awake','calm','light'];
 function remember(m,text){
   saves.set(m,{text,base:{...m,tricks:[...m.tricks]}});
 }
@@ -92,6 +93,7 @@ export function syncMemory(m){
 export function saveMemory(memory){
   try{
     syncMemory(memory);
+    if(memory.season)Object.assign(memory,holiday(memory));
     const text=JSON.stringify({...memory,lastSeen:Date.now()});
     localStorage.setItem(key,text);
     remember(memory,text);

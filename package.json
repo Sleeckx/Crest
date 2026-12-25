@@ -16,6 +16,7 @@
     "check:tickles": "node tools/build.mjs --test && node tests/tickles.mjs",
     "check:sing": "node tools/build.mjs --test && node tests/sing.mjs",
     "check:performance": "node tools/build.mjs --test && node tests/phone-performance.mjs",
+    "check:outfit": "node tools/build.mjs --test && node tests/outfit.mjs && node tests/christmas.mjs",
     "check:pwa": "node tests/pwa.mjs",
     "check:install": "node tests/installed.mjs",
     "publish:files": "npm run pages && node tools/publish-files.mjs",

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {saveMemory,readMemory,key,syncMemory} from '../src/memory.js';
+import {christmasYear,festive,holiday,hornsOf,hatOf} from '../src/looks.js';
+import {saveMemory,readMemory,key,syncMemory,normalize} from '../src/memory.js';
 function setup(t){
   const values=new Map();
   let writes=0;
@@ -52,4 +53,46 @@ test('malformed snapshots and old progress cannot erase the current score',t=>{
   values.set(key,JSON.stringify({stars:13,volley:6}));
   assert(syncMemory(tab));
   assert.equal(tab.stars,40);assert.equal(tab.volley,9);
+});
+
+test('coat, horns and paw markings survive changes from another window',t=>{
+  const {values}=setup(t);
+  const tab=readMemory();tab.stars=18;saveMemory(tab);
+  const app=readMemory();
+  app.coat='wisteria';app.padColor='mint';app.print='heart';
+  app.horns='smooth';app.hat='bow';app.hornColor='rose';saveMemory(app);
+  tab.stars+=2;saveMemory(tab);
+  const final=readMemory();
+  assert.equal(final.stars,20);assert.equal(final.coat,'wisteria');
+  assert.equal(final.hat,'bow');assert.equal(final.horns,'smooth');
+  assert.equal(final.hornColor,'rose');assert.equal(final.print,'heart');
+  assert.equal(final.padColor,'mint');
+  values.set(key,JSON.stringify({coat:'bad',horns:'toString',print:'__proto__',feetColor:'ocean',padColor:null,stars:20}));
+  const safe=readMemory();
+  assert.equal(safe.coat,'lagoon');assert.equal(safe.horns,'classic');
+  assert.equal(safe.print,'beans');assert.equal(safe.padColor,'rose');
+  assert.equal(safe.stars,20);assert(!('feetColor' in safe));
+});
+test('Christmas is available 6 December through 6 January in local time only',()=>{
+  for(const year of [2025,2026,2027,2028]){
+    const around=(m,d,hour,minute=0,second=0)=>christmasYear(new Date(m===0?year+1:year,m,d,hour,minute,second));
+    assert.equal(around(11,5,23,59,59),0);
+    assert.equal(around(11,6,0),year);
+    assert.equal(around(11,31,23,59,59),year);
+    assert.equal(around(0,1,0),year);
+    assert.equal(around(0,6,23,59,59),year);
+    assert.equal(around(0,7,0),0);
+    for(let i=1;i<=10;i++)assert.equal(around(i,15,12),0);
+  }
+  for(const piece of festive.slice(1)){
+    const choice={festive:piece,season:2026};
+    assert.deepEqual(holiday(choice,2026),choice);
+    for(const season of [0,2025,2027])assert.deepEqual(holiday(choice,season),{festive:'everyday',season:0});
+  }
+  assert.equal(holiday({festive:'bad',season:2026},2026).season,0);
+  const old=normalize({coat:'ocean',horns:'buds',hat:'glasses',season:2024,festive:'elf'});
+  assert.equal(old.season,0);
+  assert.equal(hatOf(old),'glasses');assert.equal(hornsOf(old),'buds');
+  assert.equal(hornsOf({...old,festive:'santa'}),'smooth');
+  assert.equal(hornsOf({...old,festive:'holly'}),'buds');
 });

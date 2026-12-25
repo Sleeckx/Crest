@@ -71,7 +71,7 @@ try {
   assert.ok(!(await data()).loops.includes('home'));
   assert.equal(await el('[data-option="effects"]').count(),0);
   await tap('help');await shot('help');await close();
-  await tap('outfit');await pick('bow');await shot('outfits');await el('#tray .dismiss').tap();
+  await tap('outfit');await el('[data-look-tab=hat]').tap();await pick('bow');await shot('outfits');await el('#tray .dismiss').tap();
   await tap('tricks');await shot('tricktray');await checkUI('tricks');await pick('stretch');
   await page.waitForFunction(()=>__crest.game.action.time>1.3);
   assert.equal((await data()).action,'stretch');

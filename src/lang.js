@@ -54,6 +54,51 @@ Play|Spelen|Brincar
 Tricks|Trucjes|Truques
 Nap|Slapen|Dormir
 Dress up|Verkleden|Vestir
+Body|Lijfje|Corpo
+Horns|Hoorns|Chifres
+Pads|Zooltjes|Patinhas
+Extras|Extra’s|Extras
+Christmas|Kerst|Natal
+Everyday|Gewoon|Dia a dia
+Santa hat|Kerstmuts|Gorro do Pai Natal
+Reindeer|Rendier|Rena
+Elf hat|Elfenmuts|Gorro de duende
+Holly|Hulst|Azevinho
+Snowflakes|Sneeuwvlokken|Flocos de neve
+6 Dec – 6 Jan|6 dec – 6 jan|6 dez – 6 jan
+Reset look|Oorspronkelijk uiterlijk|Aspeto original
+Surprise me|Verras me|Surpreende-me
+Horn color|Kleur van de hoorns|Cor dos chifres
+Pad color|Kleur van de zooltjes|Cor das almofadinhas
+Body color|Kleur van het lijfje|Cor do corpo
+Lagoon|Lagune|Lagoa
+Ocean|Oceaan|Oceano
+Lilac|Lila|Lilás
+Blossom|Bloesem|Flor de cerejeira
+Apricot|Abrikoos|Alperce
+Honey|Honing|Mel
+Pistachio|Pistache|Pistácio
+Marshmallow|Marshmallow|Marshmallow
+Cocoa|Cacao|Cacau
+Twilight|Schemering|Crepúsculo
+Mint|Munt|Menta
+Vanilla|Vanille|Baunilha
+Rose|Roze|Rosa
+Cherry|Kers|Cereja
+Classic|Klassiek|Clássico
+No horns|Geen hoorns|Sem chifres
+Twin horns|Twee hoorns|Dois chifres
+Unicorn|Eenhoorn|Unicórnio
+Antennae|Voelsprieten|Antenas
+Bunny|Konijn|Coelho
+Beans|Boontjes|Feijões
+Heart|Hart|Coração
+Star|Ster|Estrela
+Flower|Bloem|Flor
+Moon|Maan|Lua
+Spark|Vonkje|Faísca
+Save icon|Icoon opslaan|Guardar ícone
+Crest’s icon|Icoon van Crest|Ícone do Crest
 Dance|Dansen|Dançar
 Wake|Wekken|Acordar
 Stop|Stoppen|Parar
@@ -240,7 +285,7 @@ treat eaten|hapje gegeten|doce comido
 Yum! One treat eaten.|Lekker! Eén hapje gegeten.|Que bom! Já comi um doce.
 Crest needs WebGL 2. Open in the latest Chrome with graphics acceleration enabled.|Crest heeft WebGL 2 nodig. Open de nieuwste versie van Chrome met grafische versnelling ingeschakeld.|O Crest precisa do WebGL 2. Abre o jogo na versão mais recente do Chrome com a aceleração gráfica ativada.
 Crest couldn’t start. Reopen this page in the latest Chrome.|Crest kon niet starten. Open deze pagina opnieuw in de nieuwste versie van Chrome.|Não foi possível iniciar o Crest. Volta a abrir esta página na versão mais recente do Chrome.
-Meet Crest, a tiny teal pet who loves candy, belly rubs and dancing.|Maak kennis met Crest, een klein blauwgroen vriendje dat dol is op snoepjes, buikknuffels en dansen.|Conhece o Crest, um bichinho verde-azulado que adora doces, festinhas na barriga e dançar.
+Meet Crest, a tiny pet who loves candy, belly rubs and dancing.|Maak kennis met Crest, een klein vriendje dat dol is op snoepjes, buikknuffels en dansen.|Conhece o Crest, um bichinho que adora doces, festinhas na barriga e dançar.
 `.trim().split('\n')){
   const [en,nl,pt]=line.split('|');strings[en]=[nl,pt];
 }

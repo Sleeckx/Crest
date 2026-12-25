@@ -1,4 +1,5 @@
 import {tr} from './lang.js';
+import {hornRoot,hornAngle,hornsOf,hatOf,coversHorns} from './looks.js';
 import {Laughter} from './chirp.js';
 import {Jam,playlists} from './jam.js';
 import {Animator,lengths,apparentSize} from './pose.js';
@@ -24,9 +25,10 @@ export class Game {
     this.nextEmote=6;this.idleSince=0;this.touch=null;this.pointer=null;
     this.nextAsk=rand(14,22);this.lastGame=null;this.returnX=0;
     this.pose=this.animator.current;
+    this.pose.hat=this.hat;this.pose.look=memory;
     this.begin(memory.calm?'idle':'hi',{side:-1,auto:true});
   }
-  get hat(){return this.memory.hat}
+  get hat(){return hatOf(this.memory)}
   get calm(){return this.memory.calm}
   get name(){return this.action.name}
   get asleep(){return this.name==='nap'}
@@ -72,6 +74,7 @@ export class Game {
       this.sound.hush?.();
       this.animator=new Animator();
       this.pose=this.animator.current;
+      this.pose.hat=this.hat;this.pose.look=this.memory;
     }
     const greet=!this.calm&&!this.events.panel?.();
     this.feelings.reunion=greet?.95:0;
@@ -207,7 +210,7 @@ export class Game {
   hit(x,y) {
     const px=(x-this.shownX)/this.petScale,py=(y-this.pose.air-this.pathY)/this.petScale;
     const body=(px/1.065)**2+((py-this.pose.bodyY)/1.045)**2<1;
-    const crown=py>1.632&&py<2.538&&abs(px)<.77;
+    const crown=(hornsOf(this.memory)==='classic'||coversHorns(this.hat))&&py>1.632&&py<2.538&&abs(px)<.77;
     const foot=py<.582&&py>-.095&&abs(px)<1.17;
     if(body||crown||foot||this.foot(x,y))return true;
     const p=solveRig(this.pose);
@@ -218,9 +221,11 @@ export class Game {
       }
     }
     for(let s=-1;s<=1;s++){
-      const angle=-s*.498+p.plumes[s+1],height=s?.718:.741;
+      const style=hornsOf(this.memory),root=hornRoot(style,s+1);
+      if(!root)continue;
+      const [x,y,height]=root,angle=hornAngle(style,p,s+1);
       for(const q of [.32,.64,.91]) {
-        const c=projectPoint(p,s*.358-sin(angle)*height*q,(s?.638:.756)+cos(angle)*height*q,-.148);
+        const c=projectPoint(p,s*x-sin(angle)*height*q,y+cos(angle)*height*q,-.148);
         if(hypot(c.x-px,c.y-py)<.192)return true;
       }
     }

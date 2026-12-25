@@ -3,7 +3,9 @@ import {instruments} from './instruments.js';
 import {apparentSize} from './pose.js';
 import {solveRig} from './rig.js';
 import {materials} from './materials.js';
-import {meshDetail,attach,ball,batchRigid,pear,plume,down,Limb,depthAt,facePatch,softenedStar} from './geometry.js';
+import {christmasHat} from './christmas.js';
+import {emblem,original,hornRoot,hornAngle,hornsOf,festive} from './looks.js';
+import {meshDetail,attach,ball,batchRigid,pear,plume,footEmblem,down,Limb,depthAt,facePatch,softenedStar} from './geometry.js';
 import {PI,TAU,sin,cos,min,max,clamp,mix} from './math.js';
 
 const sides=[-1,1];
@@ -132,16 +134,22 @@ export class Puppet {
     this.camera.position.z=7;
     this.canvas=canvas;
     this.materials=materials();
-    const {toy}=this.materials;
+    const {toy,tint}=this.materials;
     this.root=group(this.scene);
     this.body=group(this.root);
-    this.skin=attach(this.body,new T.Mesh(pear(),toy('lagoon','BODY')));
-    this.fleece=attach(this.body,new T.Mesh(down(lite?1850:30500),toy('lagoon','BODY FLAKE')));
+    this.skin=attach(this.body,new T.Mesh(pear(),tint('coat',toy('lagoon','BODY'))));
+    this.fleece=attach(this.body,new T.Mesh(down(lite?1850:30500),tint('coat',toy('lagoon','BODY FLAKE'))));
     this.fleece.renderOrder=1;
     const spike=plume();
+    this.hornShapes=new Map([['classic',spike]]);
+    const horn=tint('hornColor',toy('vanilla','CREST',.82,.38));
+    const arm=tint('coat',toy('lagoon','LIMB'));
+    const foot=arm;
+    this.padMaterial=tint('padColor',toy('rose','PAD',.51,.61));
+    this.prints=new Map();
     this.crest=[-1,0,1].map(s=>{
       const g=group(this.body,s*.358,s?.638:.756,-.092);
-      const m=attach(g,new T.Mesh(spike,toy('vanilla','CREST',.82,.38)));
+      const m=attach(g,new T.Mesh(spike,horn));
       m.scale.set(s?.97:1.04,s?.718:.741,1);
       return g;
     });
@@ -149,19 +157,13 @@ export class Puppet {
     this.brows=[];this.tears=[];
     for(const s of sides) {
       const ft=group(this.root);
-      ball(ft,toy('fin','LIMB'),0,0,0,.308,.262,.275);
+      ball(ft,foot,0,0,0,.308,.262,.275);
       const sole=group(ft);this.soles.push(sole);
-      ball(sole,toy('rose','',.57,.57),0,-.034,.246,.143,.111,.047);
-      for(let j=-1;j<=1;j++){
-        ball(sole,toy('rose','',.5,.6),j*.102,.109-.027*Math.abs(j),.24-.006*Math.abs(j),.034,.036,.027);
-      }
-      batchRigid(sole);this.foot.push(ft);
-      const hand=new Limb(this.body,toy('lagoon','LIMB'),lite||modest?13:24,lite||modest?6:15);
+      this.foot.push(ft);
+      const hand=new Limb(this.body,arm,lite||modest?13:24,lite||modest?6:15);
       this.arms.push(hand);
       const pad=group(this.body);
-      ball(pad,toy('rose'),0,-.022,0,.075,.061,.026);
-      for(let i=-1;i<=1;i++)ball(pad,toy('rose'),i*.052,.052-.015*Math.abs(i),-.002,.02,.021,.015);
-      this.mitts.push(batchRigid(pad));
+      this.mitts.push(pad);
       const eye=ball(this.body,toy('ink','EYE'),0,.164,0,.169,.19,.106);
       eye.rotation.y=s*.225;
       this.eyes.push(eye);
@@ -177,7 +179,7 @@ export class Puppet {
     this.hats=accessories(this.body,toy);
     this.band=instruments(this.root,toy,this.body);
     this.lastHat='';
-    this.full={body:this.skin.geometry,spike,foot:this.foot[0].children[0].geometry,eye:this.eyes[0].geometry};
+    this.full={body:this.skin.geometry,foot:this.foot[0].children[0].geometry,eye:this.eyes[0].geometry};
     this.compact=false;
   }
   detail(compact){
@@ -185,12 +187,12 @@ export class Puppet {
     this.compact=compact;
     this.materials.detail(compact);
     if(compact&&!this.reduced)this.reduced={
-      body:pear(28,18),spike:plume(12,10),
+      body:pear(28,18),
       foot:new T.SphereGeometry(1,14,9),eye:new T.SphereGeometry(1,15,12)
     };
     const shape=compact?this.reduced:this.full;
     this.skin.geometry=shape.body;
-    for(const tuft of this.crest)tuft.children[0].geometry=shape.spike;
+    this.hornStyle=null;
     for(let i=0;i<2;i++){
       this.foot[i].children[0].geometry=shape.foot;
       this.eyes[i].geometry=shape.eye;
@@ -215,7 +217,50 @@ export class Puppet {
     this.lastUnit=unit;this.lastX=x;this.lastY=y;
     this.canvas.style.transform='translate3d('+(x-1.92*unit)+'px,'+(y-3.26*unit)+'px,0)';
   }
+  dress(look=original){
+    this.materials.dress(look);
+    const horns=hornsOf(look),print=look.print;
+    if(this.hornStyle!==horns){
+      this.hornStyle=horns;
+      const id=horns+(this.compact?'-small':'');
+      if(horns!=='smooth'&&!this.hornShapes.has(id)){
+        const rows=horns==='spiral'?32:horns==='buds'?24:16;
+        this.hornShapes.set(id,plume(this.compact?rows:Math.max(rows,35),this.compact?12:24,horns));
+      }
+      this.crest.forEach((g,i)=>{
+        const root=hornRoot(horns,i);
+        g.visible=!!root;
+        if(!root)return;
+        const [x,y,length,width]=root;
+        g.position.set((i-1)*x,y,-.092);
+        const spike=g.children[0];
+        spike.geometry=this.hornShapes.get(id);
+        spike.scale.set(width,length,1);
+      });
+    }
+    if(this.mark===print)return;
+    this.mark=print;
+    if(!this.prints.has(print)){
+      const pad=new T.Group(),mat=this.padMaterial;
+      if(print==='beans')ball(pad,mat,0,-.034,.246,.143,.111,.047);
+      else attach(pad,new T.Mesh(footEmblem(emblem(print)),mat));
+      for(let j=-1;j<=1;j++){
+        ball(pad,mat,j*.102,.119-.027*Math.abs(j),.235-.006*Math.abs(j),.034,.036,.027);
+      }
+      this.prints.set(print,batchRigid(pad).children[0].geometry);
+    }
+    const shape=this.prints.get(print);
+    for(const group of [...this.soles,...this.mitts]){
+      if(!group.children.length)attach(group,new T.Mesh(shape,this.padMaterial));
+      const mesh=group.children[0];
+      mesh.geometry=shape;
+      if(this.mitts.includes(group)){
+        mesh.scale.setScalar(.52);mesh.position.z=-.131;
+      }
+    }
+  }
   pose(p) {
+    this.dress(p.look);
     if(!p.arms)solveRig(p);
     const body=this.body,{global:U}=this.materials;
     U.blush.value=p.blush;U.dusk.value=p.night;U.air.value=p.air;U.glint.value=p.glint;
@@ -232,8 +277,7 @@ export class Puppet {
     U.center.value.setFromMatrixPosition(matrix);
     const contacts=!U.simple.value;
     this.crest.forEach((g,i)=>{
-      const s=i-1;
-      g.rotation.set(.046+p.beat*.11,0,-s*.498+p.plumes[i]);
+      if(g.visible)g.rotation.set(.046+p.beat*.11,0,hornAngle(this.hornStyle,p,i));
     });
     const joint=(idx,v,r)=>{
       U.joints.value[idx].set(v.x,v.y,v.z,r);
@@ -291,8 +335,15 @@ export class Puppet {
       }
     }
     if(this.lastHat!==p.hat){
+      if(!this.hats[p.hat]&&festive.includes(p.hat)){
+        this.hats[p.hat]=christmasHat(p.hat,this.body,this.materials.toy);
+      }
       for(const [name,obj] of Object.entries(this.hats))obj.visible=name===p.hat;
       this.lastHat=p.hat;
+    }
+    // A soft hat follows Crest's head a fraction of a beat late.
+    if(p.hat==='santa'||p.hat==='elf'){
+      this.hats[p.hat].rotation.z=(p.hat==='elf'?.114:-.074)+p.plumes[1]*.135;
     }
     this.band(p);this.drawMouth(p,this.level);
   }

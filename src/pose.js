@@ -347,7 +347,7 @@ export class Animator {
     p.tilt=sway*.043-.063*lookX-.15*tiltX;
     p.bend=-.045*tiltX;
     p.mouth=.475+.052*sin(t0*2.48+.38);
-    p.hat=state.hat;
+    p.hat=state.hat;p.look=state.memory;
     squeeze(p,-.021*breath);
     // Feelings change the resting pose, even between little gestures.
     if(bored>.002) {

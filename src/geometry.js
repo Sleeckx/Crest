@@ -125,8 +125,17 @@ export function down(strands=26000) {
   return g;
 }
 
-export function plume(rows=lite?15:38,sides=lite?16:32){
-  const profile=[
+export function plume(rows=lite?15:38,sides=lite?16:32,style='classic'){
+  const profile=style==='buds'?[
+    [0,0],[.11,.102],[.4,.052],[.565,.046],[.594,.066],[.643,.118],
+    [.72,.15],[.793,.163],[.891,.141],[.952,.107],[.988,.06],[1,0]
+  ]:style==='bunny'?[
+    [0,0],[.12,.097],[.33,.153],[.62,.177],[.81,.16],[.944,.095],[.99,.042],[1,0]
+  ]:style==='twin'?[
+    [0,0],[.16,.19],[.32,.224],[.55,.191],[.77,.124],[.905,.086],[.985,.044],[1,0]
+  ]:style==='spiral'?[
+    [0,0],[.139,.166],[.318,.186],[.42,.171],[.69,.105],[.857,.073],[.98,.039],[1,0]
+  ]:[
     [0,0],[.062,.137],[.19,.225],[.34,.216],[.65,.161],[.81,.131],
     [.908,.101],[.965,.065],[.992,.033],[1,0]
   ];
@@ -135,7 +144,11 @@ export function plume(rows=lite?15:38,sides=lite?16:32){
   const g=new T.LatheGeometry(points,sides);
   // A soft backward curl with a slightly flatter profile front to back.
   const q=g.attributes.position;
-  for(let i=0;i<q.count;i++)q.setZ(i,q.getZ(i)*.78-.089*q.getY(i)**2);
+  for(let i=0;i<q.count;i++){
+    const y=q.getY(i),x=q.getX(i),z=q.getZ(i);
+    const twist=style==='spiral'?1+.11*sin(y*TAU*4.15+Math.atan2(z,x)):1;
+    q.setXYZ(i,x*twist,y,z*(style==='bunny'?.534:.78)*twist-.089*y**2);
+  }
   g.computeVertexNormals();
   return g;
 }
@@ -218,4 +231,24 @@ export function softenedStar(radius,thickness=.065,inner=.55,compact=false) {
   s.closePath();
   const g=new T.ExtrudeGeometry(s,{depth:thickness,bevelSegments:compact?2:5,bevelSize:radius*.104,bevelThickness:radius*.11,curveSegments:compact?3:5});
   g.center();return g;
+}
+
+// Short bevels make the marks feel like soft raised pads. Deform the bevel
+// to the sole curvature so the edges don't float when a foot turns.
+export function footEmblem(points){
+  const shape=new T.Shape(points.map(([x,y])=>new T.Vector2(.143*x,.122*y)));
+  shape.closePath();
+  const g=new T.ExtrudeGeometry(shape,{depth:.059,bevelSegments:2,bevelSize:.0078,bevelThickness:.012,curveSegments:2});
+  const {position:p,normal:n}=g.attributes,unit=vec();
+  for(let i=0;i<p.count;i++){
+    const x=p.getX(i),y=p.getY(i)-.038,z=p.getZ(i);
+    const depth=.275*sqrt(max(.02,1-(x/.308)**2-(y/.262)**2));
+    p.setXYZ(i,x,y,.228+.82*(depth-.275)+z);
+    // Bend the normals of the bevel with the surface. The face of a heart
+    // stays smooth across triangulation seams, even in a close-up portrait.
+    const slope=.82*.275**2/depth*n.getZ(i);
+    unit.set(n.getX(i)+slope*x/.308**2,n.getY(i)+slope*y/.262**2,n.getZ(i)).normalize();
+    n.setXYZ(i,unit.x,unit.y,unit.z);
+  }
+  return g;
 }

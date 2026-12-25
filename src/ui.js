@@ -1,4 +1,5 @@
 import {solveRig,projectPoint} from './rig.js';
+import {Outfit} from './outfit.js';
 import {phrases} from './chirp.js';
 import {playlists,labels} from './jam.js';
 import {vowels} from './singing.js';
@@ -97,6 +98,7 @@ export class UI {
     for(const i of document.querySelectorAll('[data-art]'))i.src=toyData[i.dataset.art];
     this.install=window.crestInstall?.connect(this,tr,icon);
     if(!this.install)document.querySelector('link[rel=icon]').href=toyData.crest;
+    this.outfit=new Outfit(this,icon);
     this.saved=true;
     this.setLanguage(this.m.lang);this.controls(false);
     document.addEventListener('click',e=>this.click(e));
@@ -177,7 +179,7 @@ export class UI {
   setLanguage(value,persist=true){
     this.m.lang=value;selectLanguage(value);
     document.title=tr('Crest · Pocket Pet');
-    $('meta[name=description]').content=tr('Meet Crest, a tiny teal pet who loves candy, belly rubs and dancing.');
+    $('meta[name=description]').content=tr('Meet Crest, a tiny pet who loves candy, belly rubs and dancing.');
     $('#stopSong').textContent=tr('Stop');
     this.player.setAttribute('aria-label',tr('Music'));
     for(const [key,label] of [['previousSong','Previous song'],['nextSong','Next song'],['endPerformance','Stop']]){
@@ -248,6 +250,7 @@ export class UI {
   announce(t){$('#status').textContent=t}
   updateMemory(persist=true) {
     if(persist)this.saved=saveMemory(this.m);
+    this.outfit.sync();
     $('#name').textContent=this.m.name;
     const scale=clamp(5.5/Array.from(this.m.name).length,.42,1);
     $('#profile').style.setProperty('--name-scale',scale);
@@ -351,6 +354,7 @@ export class UI {
   }
   close(refocus=true) {
     const trigger=this.trigger;
+    if(this.tray==='outfit')this.outfit.refreshIcon();
     this.page=this.tray='';this.trigger=null;
     this.curtain.hidden=this.trayEl.hidden=true;
     this.photo=null;this.content.replaceChildren();$('#choices').replaceChildren();
@@ -369,24 +373,21 @@ export class UI {
     $('#dockWrap').classList.add('hidden');
     document.body.classList.add('selecting');
     const choices=$('#choices');
+    if(key==='outfit'){
+      this.outfit.show();
+      if(this.trigger?.matches(':focus-visible'))choices.querySelector('.lookTabs [aria-pressed=true]').focus({preventScroll:true});
+      return;
+    }
     choices.innerHTML=trayOptions[key].map(id=>{
       if(playlists[key])return '<button class="tile choice song" data-choice="'+id+'" aria-pressed="'+(playing===id)+'">'+songIcon(id)+'<span>'+tr(labels[id])+'</span></button>';
-      const art=key==='tricks'?'pose-'+id:key==='outfit'?'wear-'+id:pictures[id]||id;
-      return tile(id,art,true,key==='outfit'&&this.m.hat===id);
+      const art=key==='tricks'?'pose-'+id:pictures[id]||id;
+      return tile(id,art,true);
     }).join('');
     this.resize();
     if(this.trigger?.matches(':focus-visible'))choices.querySelector('button').focus({preventScroll:true});
   }
   choose(id){
     const mode=this.tray;
-    if(mode==='outfit'){
-      this.audio.sparkle(.96);this.game.feelings.notice('dress');
-      this.m.hat=id;this.updateMemory();
-      this.game.fx.spawn('twinkle',this.game.x,1.966,9);
-      this.game.begin('proud');this.game.buzz();
-      for(const b of $('#choices').children)b.setAttribute('aria-pressed',String(b.dataset.choice===id));
-      return;
-    }
     this.close(false);
     if(mode!=='play')this.tuck();
     if(playlists[mode]&&this.game.jam?.song!==id){
@@ -469,8 +470,9 @@ export class UI {
   }
   profile(){
     this.navigate('profile','Best friends');
+    this.outfit.refreshIcon(true);
     const m=this.m,{level,progress,goal,pct}=bond(m);
-    this.content.innerHTML='<div class="bond">'+img('wear-'+m.hat)+'<div class="bondText"><b>'+tr('Friendship level {0}',level)+'</b><div class="bar"><span style="width:'+pct+'%"></span></div><small>'+progress+' / '+goal+' '+tr('hearts')+'</small><small>'+m.candies+' '+tr(m.candies===1?'treat eaten':'treats eaten')+'</small></div></div>'+
+    this.content.innerHTML='<div class="bond"><a class="portrait" download="Crest.png" aria-label="'+tr('Save icon')+'" href="'+this.outfit.art.toDataURL('image/png')+'"><img alt="" src="'+this.outfit.small+'"><span>'+icon('download')+'</span></a><div class="bondText"><b>'+tr('Friendship level {0}',level)+'</b><div class="bar"><span style="width:'+pct+'%"></span></div><small>'+progress+' / '+goal+' '+tr('hearts')+'</small><small>'+m.candies+' '+tr(m.candies===1?'treat eaten':'treats eaten')+'</small></div></div>'+
       '<label for="nickname">'+tr('Pet name')+'</label><form class="form-row"><input id="nickname" maxlength="12" autocomplete="off" placeholder="Crest"><button type="submit" class="primary">'+tr('Save')+'</button></form>'+
       '<h3>'+tr('Sticker book')+'</h3><ul class="collection">'+milestones.map(([pic,name,unlock,desc])=>'<li class="'+(unlock(m)?'on':'off')+'">'+img(pic)+'<b>'+tr(name)+'</b><small>'+tr(unlock(m)?'Collected':desc)+'</small></li>').join('')+'</ul>'+
       '<button class="line" data-do="help"><span class="glyph">'+icon('help')+'</span><span class="label">'+tr('How to play')+'</span><span class="arrow">'+icon('arrow')+'</span></button>';
@@ -514,6 +516,9 @@ export class UI {
       this.audio.say('found',.27,1.041);return;
     }
     if(key!=='toggle')this.game.attend();
+    if(this.tray==='outfit'&&(el.dataset.look||el.dataset.lookTab||el.dataset.lookTool)){
+      this.outfit.tap(el);return;
+    }
     if(!el.dataset.choice)this.audio.pop(.97,.062,.088);
     if(el.dataset.option){this.changeSetting(el.dataset.option);return}
     if(el.dataset.choice){this.choose(el.dataset.choice);return}
@@ -557,6 +562,7 @@ export class UI {
     if(key==='nap'){this.game.act(key);this.tuck();return}
     if(trayOptions[key]){
       if(key==='outfit'||key==='tricks'){
+        if(key==='outfit')this.outfit.tab='coat';
         if(this.game.performing)this.game.act(this.game.name);
         if(this.game.treats.length)this.game.act('idle');
       }

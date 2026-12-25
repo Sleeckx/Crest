@@ -20,6 +20,58 @@ if (window.isSecureContext && /^https?:$/.test(location.protocol) && window.top 
     view?.refresh();
   }
   const workers=navigator.serviceWorker;
+  // Use embedded images in the manifest. Android can request launcher icons
+  // outside our worker, where a private URL would not resolve.
+  const iconStore='crest-portrait:'+base,iconURL=new URL('user-icon.json',base).href;
+  const manifestLink=document.querySelector('link[rel=manifest]');
+  const standard='./icon-192.png';
+  let iconSrc=standard,queue=Promise.resolve(),pendingManifest=false;
+  function refreshManifest(){
+    if(!workers?.controller){pendingManifest=true;return}
+    pendingManifest=false;
+    // A changed URL tells Chrome to re-read the manifest. Keep its explicit
+    // app id and scope stable across every wardrobe and release change.
+    manifestLink.href='./manifest.webmanifest'+(iconSrc===standard?'':'?portrait='+Date.now().toString(36));
+  }
+  workers?.addEventListener('controllerchange',()=>{if(pendingManifest)refreshManifest()});
+  function displayPortrait(source){
+    iconSrc=source||standard;
+    document.querySelector('link[rel=icon]').href=iconSrc;
+    for(const img of document.querySelectorAll('#getCrest img,#takeHome[data-kind=install] img'))img.src=iconSrc;
+  }
+  function portrait(photo,key,small,iconCanvas,season){
+    const wasCustom=iconSrc!==standard;
+    displayPortrait(small);
+    queue=queue.then(async()=>{
+      if(!photo){
+        if(await caches.delete(iconStore)||wasCustom)refreshManifest();
+        return;
+      }
+      const previous=await caches.match(iconURL,{cacheName:iconStore});
+      if(previous&&(await previous.json()).key===key){
+        // Another window may have refreshed the cache while we were
+        // choosing colours. This document must also pick up its manifest.
+        refreshManifest();
+        return;
+      }
+      const large=iconCanvas(photo,512).toDataURL('image/jpeg',.965);
+      const mask=iconCanvas(photo,512,true).toDataURL('image/jpeg',.965);
+      const cache=await caches.open(iconStore);
+      await cache.put(iconURL,new Response(JSON.stringify({key,small,large,mask,season})));
+      refreshManifest();
+    }).catch(()=>{}); // Saving a local icon must never interrupt the game.
+  }
+  async function restorePortrait(key){
+    try{
+      const cached=await caches.match(iconURL,{cacheName:iconStore});
+      if(!cached)return false;
+      const saved=await cached.json();
+      if(saved.key!==key||!saved.small?.startsWith('data:image/png;base64,'))return false;
+      if(view?.ui.outfit.key!==key)return false;
+      displayPortrait(saved.small);
+      return true;
+    }catch{return false}
+  }
   const revision=document.querySelector('meta[name=crest-release]').content;
   let update='',checking=false,hiddenAt=0,candidate=null;
   // A returning player can start playing from cache immediately. Keep the
@@ -247,6 +299,7 @@ if (window.isSecureContext && /^https?:$/.test(location.protocol) && window.top 
       if(reloadButton)reloadButton.hidden=!update;
       const holder=document.getElementById('getCrest');
       if(holder){
+        holder.querySelector('img').src=iconSrc;
         const label=holder.querySelector('b');
         label.textContent=tr(installed?'Crest is installed':'Install Crest');
         holder.disabled=installed||prompting;
@@ -290,7 +343,7 @@ if (window.isSecureContext && /^https?:$/.test(location.protocol) && window.top 
         if(game.name!=='idle'&&!game.busy&&!game.performing&&!game.asleep)game.begin('idle');
         bubble.dataset.kind='install';
         question='Can I live on your phone?';
-        bubble.querySelector('img').src='./icon-192.png';
+        bubble.querySelector('img').src=iconSrc;
         bubble.hidden=false;
         refresh();
         how.hidden=false;
@@ -357,7 +410,7 @@ if (window.isSecureContext && /^https?:$/.test(location.protocol) && window.top 
       const repeat=invitations.asked(kind)>1;
       question=fresh?(repeat?'My update is ready! Reload with me?':updateQuestion):
         (repeat?'Take me home! Can we play offline?':'Can I live on your phone?');
-      bubble.querySelector('img').src=fresh?ui.scene.art.tricks.src:'./icon-192.png';
+      bubble.querySelector('img').src=fresh?ui.scene.art.tricks.src:iconSrc;
       how.hidden=true;yes.hidden=false;
       bubble.dataset.kind=kind;
       bubble.dataset.release=update;
@@ -370,7 +423,7 @@ if (window.isSecureContext && /^https?:$/.test(location.protocol) && window.top 
       ui.announce(tr(question));
     }
     const speaking=()=>!bubble.hidden;
-    view={settings,refresh,greet,step,instructions,celebrate,speaking,reserved,postponeInstall};
+    view={ui,portrait,restorePortrait,settings,refresh,greet,step,instructions,celebrate,speaking,reserved,postponeInstall};
     return view;
   }};
 }

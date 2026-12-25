@@ -32,6 +32,28 @@ self.addEventListener('activate',event=>{
 self.addEventListener('message',event=>{
   if(event.data?.type==='crest:check')event.source?.postMessage({type:'crest:release',revision});
 });
+// The site stays identical for every player. Only the local, controlled
+// browser sees its portrait. The verified release cache stays unmodified.
+const manifest=new URL('manifest.webmanifest',root).href;
+async function personalized(response){
+  try{
+    const saved=await caches.match(new URL('user-icon.json',root).href,{cacheName:'crest-portrait:'+root});
+    if(!saved)return response;
+    const {small,large,mask,season}=await saved.json();
+    if(season){
+      const today=new Date();
+      if(!(today>=new Date(season,11,6)&&today<new Date(season+1,0,7)))return response;
+    }
+    const files=[small,large,mask];
+    if(!files.every((src,i)=>typeof src==='string'&&src.length<450000&&
+      src.startsWith(i?'data:image/jpeg;base64,':'data:image/png;base64,')))return response;
+    const data=await response.clone().json();
+    data.icons=data.icons.map((icon,i)=>({...icon,src:files[i],type:i?'image/jpeg':'image/png'}));
+    return new Response(JSON.stringify(data),{headers:{
+      'Content-Type':'application/manifest+json','Cache-Control':'no-store'
+    }});
+  }catch{return response}
+}
 self.addEventListener('fetch',event=>{
   if(event.request.method!=='GET')return;
   const url = new URL(event.request.url);
@@ -40,12 +62,13 @@ self.addEventListener('fetch',event=>{
   if(!urls.has(key))return;
   event.respondWith((async()=>{
     const cache=await caches.open(cacheName);
-    const response=await cache.match(key);
-    if(response)return response;
-    const fresh=await fetch(requestFor(key));
-    if (fresh.ok) {
-      try { await cache.put(key,fresh.clone()) } catch {}
+    let response=await cache.match(key);
+    if(!response){
+      response=await fetch(requestFor(key));
+      if(response.ok){
+        try { await cache.put(key,response.clone()) } catch {}
+      }
     }
-    return fresh;
+    return key===manifest?personalized(response):response;
   })());
 });

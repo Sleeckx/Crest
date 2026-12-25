@@ -1,10 +1,10 @@
 import * as T from 'three';
 import {seeded} from './math.js';
+import {palette,original} from './looks.js';
 
 // Colours are specified in display space, including the two bounce lights.
 const palettes = {
   lagoon: ['#054958','#108992','#32bab6','#82efd7'],
-  fin:    ['#074657','#14848d','#30bbb6','#86ead6'],
   vanilla:['#de8969','#ffcca0','#fff0b9','#fffde0'],
   rose:   ['#c44166','#fa7594','#ff9fb2','#ffdfd3'],
   berry:  ['#951e51','#e6386a','#ff718b','#ffc8c1'],
@@ -13,6 +13,11 @@ const palettes = {
   white:  ['#b988a6','#ecbed1','#fff1e9','#fffef9'],
   sky:    ['#254d98','#458ad5','#70d7ff','#ddffff'],
   dew:    ['#3089c7','#70c6fb','#b4faff','#ffffff'],
+  cranberry:['#780d2b','#bf1536','#f53644','#ff988a'],
+  pine:   ['#065251','#0a866a','#11b281','#91f2ba'],
+  leaf:   ['#0e5c4c','#38a64e','#7dda66','#defca1'],
+  ginger: ['#6c2e34','#ac6046','#d78c59','#ffcf98'],
+  snow:   ['#926b96','#d7bfd0','#fffdf0','#ffffff'],
   night:  ['#1a1539','#302858','#504b80','#7873af'],
   ink:    ['#07152b','#102039','#24314b','#3d5267']
 };
@@ -270,7 +275,26 @@ export function materials() {
     center:{value:new T.Vector3()},gaze:{value:new T.Vector2()},glint:{value:1},
     dusk:{value:0},tint:{value:new T.Vector3()},blush:{value:.67},air:{value:0},dew:{value:0}
   };
-  const shared=new Map();
+  const shared=new Map(),dyes=new Map();
+  // Reuse material programs across the whole wardrobe. Only repaint a
+  // swatch on a change, never while animating the pet.
+  function tint(key,material){
+    if(!dyes.has(key))dyes.set(key,{materials:[]});
+    dyes.get(key).materials.push(material);
+    return material;
+  }
+  function dress(look=original){
+    for(const [key,dye] of dyes){
+      const name=look[key];
+      if(dye.name===name)continue;
+      dye.name=name;
+      const tones=palette[name].map(rgb);
+      for(const m of dye.materials){
+        const {low,mid,high,shine}=m.uniforms;
+        low.value=tones[0];mid.value=tones[1];high.value=tones[2];shine.value=tones[3];
+      }
+    }
+  }
   let fast=false;
   function setLighting(mat){
     const light=mat.defines.PAINT||fast&&!mat.defines.EYE&&!mat.defines.FLAKE;
@@ -298,5 +322,5 @@ export function materials() {
     shared.set(key,mat);
     return mat;
   }
-  return {toy,global,detail};
+  return {toy,global,detail,dress,tint};
 }

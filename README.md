@@ -16,6 +16,10 @@ Use **Settings → Download HTML** for a single-file copy with its own separate 
 
 The interface follows the phone's language and supports English, Nederlands and Português (Portugal). Other languages default to English. You can change this in Settings. Time away from the game never makes Crest lonely.
 
+Use **Paw → Dress up** for ten body colours, horn shapes (including no horns), coloured paw prints and accessories. The feet always match the coat. Pick the dice to try a surprise look or the curved arrow to return to the original. The tree opens five Christmas accessories from 6 December through 6 January, using local time. At midnight on 7 January, Crest returns to the regular horns and accessories you picked.
+
+Tap Crest’s name and then the portrait to save a square PNG. The installed version also offers that portrait to Chrome as its launcher icon. Android decides when to refresh an existing icon and may ask you to confirm a change. The portrait is rendered on the device and stays separate from the shared release files.
+
 Choose **Paw → Sing** for Milu Pop, Space Funk or Star Swing. Crest sings in a little alien language. Hold a syllable to sing a long note, then slide to another to join them. Pause after two or more notes to hear Crest sing the rhythm back. The pitches follow the backing chords, including across long holds and replies. A quiet instrumental line doubles the melody an octave lower. Singing uses touch and never needs microphone access. Choose **Paw → Dance** for Candy Pop, Techno, Hard Rock or a drum solo. You can join in by tapping or swiping during any song.
 
 The arrows beside the song title switch tracks in the current mode. Tap the title to pick a specific song, or the square to stop. Music is optional. Sound effects begin with the first interaction.
@@ -29,6 +33,7 @@ Use Node.js 24 and run `npm ci`, then `npm test`. The unbundled game lives in `s
 - `npm run build` writes the standalone game to `dist/Crest.html`.
 - `npm run pages` also builds the installable version under `build/pages/`.
 - After building, set `CHROME` to a recent Chrome for Testing executable. Run `npm run check:pwa` to test the phone layout, cache, offline play and HTML download. Run `npm run check:install` for a full install and offline restart with an isolated Chrome profile. Both use a temporary local server by default.
+- `npm run check:outfit` verifies live colours, matching feet, horn shapes, saved looks, custom portraits and both Christmas date boundaries.
 - `npm run check:updates` tests release changes and interrupted updates. `npm run check:sing` tests both playlists, playback controls and interactive vocals offline. `npm run check:tickles` checks repeated foot tickles, laughs and lift sounds in Chrome. `npm run check:portugal` checks translated menus at three phone sizes. `npm run check:performance` measures frame times in a 360 × 760 Chrome test with a 3× CPU slowdown.
 - `npm run publish:files` rebuilds and copies the deployable files to the repository root. Commit the generated files together with the source changes. GitHub Pages serves the root of `main`.
 

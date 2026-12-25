@@ -15,7 +15,8 @@ async function bundle(){
     if(entry.endsWith('.mp3')) sounds[entry.slice(0,-4)]=await data('public/sounds/'+entry,'audio/mpeg');
   }
   for(const entry of await readdir('public')) {
-    if(entry.endsWith('.webp')) art[entry.slice(0,-5)]=await data('public/'+entry,'image/webp');
+    // The wardrobe previews now use the live model.
+    if(entry.endsWith('.webp')&&!entry.startsWith('wear-')) art[entry.slice(0,-5)]=await data('public/'+entry,'image/webp');
   }
   // An all-local document also works from file:// and inside the Android WebView.
   const js = (await build({

@@ -44,10 +44,16 @@ try {
   const p=await ctx.newPage();watch(p);await watchOffers(p);
   const cdp=await ctx.newCDPSession(p);
   await cdp.send('Page.enable');
+  await cdp.send('Network.enable',{maxTotalBufferSize:64000000,maxResourceBufferSize:24000000});
   await p.addInitScript(()=>{window.receivedInstall=false;window.addEventListener('beforeinstallprompt',()=>window.receivedInstall=true)});
   const first=await p.goto(url,{timeout:85000});
   assert.equal(first.status(),200);
-  assert.equal(hash(await first.body()),hash(await fs.readFile(dir+'index.html')));
+  // A large HTML response may leave the DevTools inspector cache once
+  // embedded images and audio decode. Check the original on the HTTP wire.
+  const source=await ctx.request.get(url,{timeout:85000});
+  assert.equal(source.status(),200);
+  assert.equal(hash(await source.body()),hash(await fs.readFile(dir+'index.html')));
+  await source.dispose();
   const ready=async p=>await p.locator('body[data-ready=true]').waitFor();
   await ready(p);
   console.log('Chrome',browser.version(),await status(p));

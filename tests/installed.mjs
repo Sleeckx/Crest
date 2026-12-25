@@ -1,5 +1,6 @@
 import {chromium} from 'playwright';
 import fs from 'node:fs/promises';
+import sharp from 'sharp';
 import {resolve} from 'node:path';
 import assert from 'node:assert/strict';
 const chrome=process.env.CHROME||'/usr/bin/chromium';
@@ -48,9 +49,55 @@ try {
   const data=await p.evaluate(()=>JSON.parse(localStorage.getItem('crest.memories.v1')));
   assert.equal(data.name,'Bibi');
   console.log('Browser saved nickname and progress',data.name,data.stars,data.candies,'offered native install',await p.evaluate(()=>window.receivedInstall));
+  const hasMenu=async page=>{if(await page.getAttribute('#fab','aria-expanded')==='false')await page.tap('#fab')};
+  async function dress(page,color){
+    await hasMenu(page);await page.tap('[data-do=outfit]');
+    const path=await page.getAttribute('link[rel=manifest]','href');
+    if(color){
+      await page.tap('[data-look=coat][data-choice='+color+']');
+      await page.tap('[data-look-tab=horns]');
+      await page.tap('[data-look=horns][data-choice=buds]');
+      await page.tap('[data-look-tab=print]');
+      await page.tap('[data-look=print][data-choice=heart]');
+    }else await page.tap('[data-look-tool=reset]');
+    await page.tap('#tray .dismiss');
+    await page.waitForFunction(path=>document.querySelector('link[rel=manifest]').getAttribute('href')!==path,path,{timeout:8500}).catch(async e=>{
+      console.log(await page.evaluate(async()=>{
+        const pet=JSON.parse(localStorage.getItem('crest.memories.v1'));
+        const cache=await caches.match(new URL('user-icon.json',document.baseURI));
+        return [pet.coat,pet.horns,pet.print,document.hidden,document.querySelector('link[rel=manifest]').href,cache?(await cache.json()).key:'no image'];
+      }));throw e;
+    });
+    await page.waitForTimeout(500);
+    const client=await context.newCDPSession(page);
+    const response=await client.send('Page.getAppManifest');
+    const manifest=JSON.parse(response.data);
+    console.log('Chrome read icons',manifest.icons.map(icon=>[icon.type,icon.src.length]),response.errors.length);
+    assert.deepEqual(response.errors,[]);
+    assert.equal((await client.send('Page.getAppId')).appId,manifestId);
+    assert.deepEqual((await client.send('Page.getInstallabilityErrors')).installabilityErrors,[]);
+    for(const [i,icon] of manifest.icons.entries()){
+      assert.equal(icon.src.startsWith('data:image/'),!!color);
+      if(!color)continue;
+      const image=sharp(Buffer.from(icon.src.split(',')[1],'base64'));
+      assert.equal((await image.metadata()).width,i?512:192);
+      if(i===0)assert.ok(await page.getAttribute('link[rel=icon]','href')===icon.src);
+    }
+    await client.detach();
+  }
+  await dress(p,'wisteria');
   const result=await browserSession.send('PWA.install',{manifestId,installUrlOrBundleUrl:url});
   installed=true;
   console.log('Installed successfully',result,await browserSession.send('PWA.getOsAppState',{manifestId}));
+  const paths=await fs.readdir(home+'/profile/Default/Web Applications',{recursive:true});
+  const iconPath=paths.find(f=>f.endsWith('/Icons/192.png'))||paths.find(f=>f.endsWith('/Icons/128.png'));
+  if(iconPath){
+    const art=await fs.readFile(home+'/profile/Default/Web Applications/'+iconPath);
+    await fs.writeFile('check-results/installed-icon.png',art);
+    const [r,g,b]=await sharp(art).resize(96,96).extract({left:48,top:35,width:1,height:1}).removeAlpha().raw().toBuffer();
+    console.log('Installed icon sample RGB',r,g,b);
+    assert.ok(r>g+15&&b>r+15,'Chrome used the lilac pet as its actual launcher icon');
+  }
   await browserSession.send('PWA.changeAppUserSettings',{manifestId,displayMode:'standalone'});
   await context.setOffline(true);
   const windows=new Set(context.pages());
@@ -84,7 +131,9 @@ try {
   console.log('Verified offline installed app with shared local progress.');
   await app.tap('[data-option=music]');
   await app.tap('#dialog .dismiss');
-  const hasMenu=async page=>{if(await page.getAttribute('#fab','aria-expanded')==='false')await page.tap('#fab')};
+  assert.equal(await app.evaluate(()=>JSON.parse(localStorage.getItem('crest.memories.v1')).coat),'wisteria');
+  await dress(app,'apricot');
+  await dress(app,null);
   await hasMenu(app);await app.tap('#profile');
   await app.fill('#nickname','Mimi');
   await app.tap('form button');

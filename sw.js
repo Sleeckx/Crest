@@ -1,11 +1,11 @@
 // Crest. All gameplay, textures, fonts and sounds are in the HTML.
 // Atomically cache one complete release, checking its bytes before activation.
 const prefix = 'crest:' + self.registration.scope + '|';
-const cacheName = prefix + '7d4f5cd34673d6ec198a';
-const revision = '2a14aeec736435da3c6b';
+const cacheName = prefix + '084929af7eca9dcb4c9c';
+const revision = 'eaf6f89694bd5fad16eb';
 const files = {
-  "index.html": "sha256-Y0qwI3CBm2ofWO4FhdCWFg0npJjGmDdjdauLgpjAWDw=",
-  "manifest.webmanifest": "sha256-jjzkQM7/VNXrY0WjBqwYLxdDpskZ+t9kQ6/O83tXztU=",
+  "index.html": "sha256-2dy0vHyiUpjdhwj8+XqhWhHDypfjisudGTOd8wQyNcM=",
+  "manifest.webmanifest": "sha256-PU8vmMFw+FwRF50lobQcjNLD18wro1zZuz5StATkX1k=",
   "icon-192.png": "sha256-wiF1SDMsfCoVkit/lMq7uOhEYSPOG7sN0NXzUOB7L4Y=",
   "icon-512.png": "sha256-mSl6nlpUvyZUWJok0UfYrdwgKRko67uMtd7J0Ge6vOI=",
   "icon-maskable-512.png": "sha256-/L1CsW5lu2AcPpWmFgpFb1G1/G5uNxkthfs4rA2DGZY="
@@ -38,6 +38,28 @@ self.addEventListener('activate',event=>{
 self.addEventListener('message',event=>{
   if(event.data?.type==='crest:check')event.source?.postMessage({type:'crest:release',revision});
 });
+// The site stays identical for every player. Only the local, controlled
+// browser sees its portrait. The verified release cache stays unmodified.
+const manifest=new URL('manifest.webmanifest',root).href;
+async function personalized(response){
+  try{
+    const saved=await caches.match(new URL('user-icon.json',root).href,{cacheName:'crest-portrait:'+root});
+    if(!saved)return response;
+    const {small,large,mask,season}=await saved.json();
+    if(season){
+      const today=new Date();
+      if(!(today>=new Date(season,11,6)&&today<new Date(season+1,0,7)))return response;
+    }
+    const files=[small,large,mask];
+    if(!files.every((src,i)=>typeof src==='string'&&src.length<450000&&
+      src.startsWith(i?'data:image/jpeg;base64,':'data:image/png;base64,')))return response;
+    const data=await response.clone().json();
+    data.icons=data.icons.map((icon,i)=>({...icon,src:files[i],type:i?'image/jpeg':'image/png'}));
+    return new Response(JSON.stringify(data),{headers:{
+      'Content-Type':'application/manifest+json','Cache-Control':'no-store'
+    }});
+  }catch{return response}
+}
 self.addEventListener('fetch',event=>{
   if(event.request.method!=='GET')return;
   const url = new URL(event.request.url);
@@ -46,12 +68,13 @@ self.addEventListener('fetch',event=>{
   if(!urls.has(key))return;
   event.respondWith((async()=>{
     const cache=await caches.open(cacheName);
-    const response=await cache.match(key);
-    if(response)return response;
-    const fresh=await fetch(requestFor(key));
-    if (fresh.ok) {
-      try { await cache.put(key,fresh.clone()) } catch {}
+    let response=await cache.match(key);
+    if(!response){
+      response=await fetch(requestFor(key));
+      if(response.ok){
+        try { await cache.put(key,response.clone()) } catch {}
+      }
     }
-    return fresh;
+    return key===manifest?personalized(response):response;
   })());
 });

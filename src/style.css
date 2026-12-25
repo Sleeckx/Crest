@@ -114,7 +114,6 @@ body.sleeping .tile[aria-pressed=true]{background:#fff5be}
 .choice img[src=""]{display:none}
 #tray[data-tray="tricks"] .tile{--tile:min(9vw,11.1vh,98px);font-size:min(1.48vw,1.95vh,17px)}
 #tray[data-tray="play"] .tile{--tile:clamp(94px,13.67vh,135px)}
-#tray[data-tray="outfit"] .tile{--tile:min(13.3vw,11.5vh,116px)}
 @keyframes slide{from{transform:translate(-50%,24px);opacity:0}to{transform:translate(-50%,0);opacity:1}}
 #curtain{position:absolute;inset:0;display:grid;place-items:center;background:#45213e45;backdrop-filter:blur(7px);padding:calc(var(--top) + 18px) calc(var(--right) + 14px) calc(var(--bottom) + 18px) calc(var(--left) + 14px);animation:fade .19s}
 @keyframes fade{from{opacity:0}to{opacity:1}}
@@ -196,8 +195,6 @@ body.lost #lost{display:flex}
   .tile{font-size:clamp(13px,2.43vw,18px)}
   #tray[data-tray="tricks"] #choices{display:grid;grid-template-columns:repeat(5,1fr)}
   #tray[data-tray="tricks"] .tile{--tile:min(16.45vw,10.2vh);--tileH:calc(1.15*var(--tile));font-size:clamp(11px,2.32vw,15px)}
-  #tray[data-tray="outfit"] #choices{display:grid;grid-template-columns:repeat(3,1fr)}
-  #tray[data-tray="outfit"] .tile{--tile:min(23.62vw,10.11vh);--tileH:calc(1.1*var(--tile));font-size:clamp(13px,3.36vw,17px)}
   #tray[data-tray="feed"] .tile{--tile:min(20.8vw,11.49vh);--tileH:calc(1.156*var(--tile));font-size:clamp(13px,3.57vw,17px)}
   .score{font-size:15px;height:29px}
   .score img{width:22px;height:22px}
@@ -436,7 +433,6 @@ body.calm #invitation{animation:none}
 @media(max-width:360px){.language .glyph{display:none}.language select{max-width:73%}}
 :lang(pt) .tile[data-choice="phones"] span{font-size:clamp(10.5px,2.85vw,15px);letter-spacing:-.036em}
 @media (orientation:portrait){
-  :lang(pt) #tray[data-tray="outfit"] .tile{width:min(27vw,122px)}
 }
 .vocab img{width:37px;height:37px}.vocab .line{padding:9px 5px}
 .vocab .line:active{background:#ffe5ed;border-radius:15px}
@@ -532,4 +528,95 @@ body:not(.immersed) #duet,body.selecting #duet{display:none}
 }
 @media(max-height:516px) and (orientation:portrait){
   #dock{top:51%;--rail:40px}
+}
+
+/* Dress up keeps the garden live above a compact, thumb-sized palette. */
+#tray[data-tray=outfit]{
+  --sheet:min(424px,calc(100vw - var(--left) - var(--right) - 22px));
+  width:var(--sheet);display:grid;grid-template-columns:100%;gap:8px;
+  padding:10px 12px 12px;border:2px solid #fffef9;border-radius:30px;
+  background:linear-gradient(145deg,#fffefa,#fff5ef 83%);box-shadow:inset 0 -3px #ffe4df,0 5px #df799280,0 15px 32px #8127471f;
+  bottom:calc(var(--bottom) + clamp(13px,2.4dvh,26px))
+}
+#tray[data-tray=outfit] .trayHead{
+  padding:0;background:transparent;box-shadow:none;justify-content:space-between;margin:0;
+  height:39px;gap:4px;padding-left:5px
+}
+#tray[data-tray=outfit] h2{font-size:clamp(21px,6.3vw,26px);font-weight:650;letter-spacing:-.03em}
+#tray[data-tray=outfit] .dismiss{--button:38px;flex-shrink:0}
+#tray[data-tray=outfit] #choices{width:100%;display:flex;flex-direction:column;justify-content:flex-start;gap:10px}
+.lookTools{position:absolute;display:flex;gap:5px;right:60px;top:10px}
+.lookTools button,.portrait span{display:grid;place-items:center;background:#fce7e5;color:#8b4e60;border-radius:50%;width:39px;height:39px}
+.lookTools button:last-child{background:#d7f4ed;color:#136d73}
+.lookTools svg{width:53%}
+.lookTabs{display:grid;grid-template-columns:repeat(4,1fr);align-items:center;background:#fae6e2;padding:4px;border-radius:23px}
+.lookTabs button{color:#874b5a;height:36px;font-size:clamp(13px,3.98vw,17px);font-weight:570;letter-spacing:-.03em;border-radius:21px}
+.lookTabs [aria-pressed=true]{color:white;background:#16787b;box-shadow:0 2px 3px #135a6930,inset 0 -2px #0e656a}
+.lookOptions{
+  --cell:clamp(41px,min(13.45vw,6.86dvh),58px);
+  display:flex;flex-direction:column;gap:3px;justify-content:center;min-height:calc(var(--cell)*2 + 5px)
+}
+.paints,.examples{display:grid;width:100%;align-items:center;justify-items:center;gap:0;grid-template-columns:repeat(8,1fr)}
+.examples{grid-template-columns:repeat(6,1fr);gap:3px}
+.paints button,.examples button{width:100%;height:var(--cell);display:grid;place-items:center;position:relative}
+.paints.coat{grid-template-columns:repeat(5,1fr);row-gap:5px}
+.paints i{
+  display:block;height:min(calc(var(--cell) - 9px),7.25vw,32px);aspect-ratio:1;border-radius:50%;
+  background:radial-gradient(circle at 34% 20%,var(--shine),var(--light) 25%,var(--mid) 68%,var(--deep) 110%);
+  box-shadow:inset 0 1px 3px #fff9,inset 0 -3px 4px #72335017,0 2px 2px #7f294a40,0 0 0 .8px #96435b29;
+  transition:transform .19s var(--spring)
+}
+.paints.coat i{height:calc(var(--cell) - 8px)}
+.paints [aria-pressed=true] i{outline:2.5px solid #127679;outline-offset:2px;transform:scale(.97)}
+.paints [aria-pressed=true]::after{
+  content:"";width:10px;height:5px;border:solid #fff;border-width:0 0 2.5px 2.5px;transform:rotate(-45deg) translate(1px,-1px);
+  position:absolute;filter:drop-shadow(0 1px 1.3px #462143b0)
+}
+.paints [disabled]{opacity:.24;pointer-events:none}
+.examples button{border-radius:29%;background:#ffeae7;border:2px solid transparent;height:calc(var(--cell) + 10px)}
+.examples button[aria-pressed=true]{border-color:#17797c;background:#ddf6f1;box-shadow:0 2px 0 #91c9c4}
+.examples button img{position:absolute;width:105%;height:100%;max-width:none;filter:drop-shadow(0 2px 1px #96234023)}
+.examples.hat{grid-template-columns:repeat(3,1fr);gap:5px 8px}
+.examples.hat button{
+  display:flex;align-items:center;justify-content:center;flex-direction:row;
+  border-radius:17px;height:var(--cell)
+}
+.examples.hat button img{width:90%;height:100%}
+.lookTools button:active,.lookTabs button:active,.examples button:active,.paints button:active{scale:.93}
+.description{display:flex;align-items:center;justify-content:center;gap:12px;min-height:31px;color:#764254;font-size:clamp(14px,4.2vw,17px)}
+.portrait{display:block;position:relative;flex-shrink:0}
+.portrait img{width:83px;height:83px;border-radius:29%;box-shadow:0 3px 0 #ecabb8}
+.portrait span{position:absolute;width:29px;height:29px;bottom:-6px;right:-5px;color:#fff;background:#15787a;border:2px solid white}
+.portrait svg{width:16px}
+@media (max-width:355px) and (orientation:portrait){
+  #tray[data-tray=outfit]{padding:8px 9px 10px;gap:6px}
+  .lookTools{top:8px;right:57px}
+  #tray[data-tray=outfit] #choices{gap:7px}
+  .lookTabs button{font-size:12.4px}
+  .examples{gap:2px}
+}
+@media (max-height:550px) and (orientation:landscape){
+  #tray[data-tray=outfit]{width:calc(100vw - 32px);max-width:672px;grid-template-columns:100%;padding:5px 15px 8px;gap:1px}
+  #tray[data-tray=outfit] .trayHead{height:31px;justify-content:flex-end}
+  #tray[data-tray=outfit] #choices{display:grid;grid-template-columns:35% 65%;grid-template-rows:1fr;gap:0}
+  #tray[data-tray=outfit] h2{position:absolute;left:22px;font-size:18px}
+  .lookTools{top:4px;right:60px}
+  .lookTools button,#tray[data-tray=outfit] .dismiss{width:31px;height:31px}
+  .lookTabs{grid-template-columns:repeat(3,1fr);align-self:center;background:transparent;gap:2px;margin-right:8px}
+  .lookTabs button{font-size:12px;height:32px}
+  .description{position:absolute;left:32%;top:6px;min-height:26px;font-size:14px}
+  .lookOptions{--cell:33px;padding:0 3px}
+  .paints i{max-height:23px}
+  .examples button{height:35px}
+}
+.lookTabs.december{grid-template-columns:repeat(4,1fr) min(12vw,53px)}
+.lookTabs button[data-look-tab=festive]{display:grid;place-items:center}
+.lookTabs button[data-look-tab=festive][aria-pressed=true]{background:#ce3651;box-shadow:0 2px 3px #be45742a,inset 0 -2px #a3364c}
+.examples.festive{grid-template-columns:repeat(3,1fr);gap:5px 8px}
+.examples.festive button{height:var(--cell);border-radius:16px;background:linear-gradient(160deg,#fff1ed,#ffdfdf)}
+.examples.festive button[aria-pressed=true]{border-color:#17797c;background:#ddf6f1}
+.examples.festive button img{width:93%}
+.description small{color:#ab324e;background:#ffe5e1;padding:4px 8px;border-radius:20px;font-size:clamp(11px,3.3vw,14px)}
+@media(orientation:landscape) and (max-height:550px){
+  .lookTabs.december{grid-template-columns:repeat(3,1fr)}
 }
