@@ -39,3 +39,18 @@ body.calm #takeHome{animation:none}
   .homeAsk img{width:36px;height:36px}
   .homeChoice button{font-size:16px}
 }
+#takeHome[data-kind=update] .homeAsk img{
+  object-fit:contain;box-shadow:none;rotate:-9deg;
+  filter:drop-shadow(0 3px 2px #99425a33);
+}
+#takeHome[data-kind=update]{width:min(calc(100vw - 32px),316px)}
+#reloadCrest{
+  padding:10px 12px;margin:2px 0 10px;
+  background:#d5f6ea;color:#12545c;border-radius:20px;box-shadow:0 3px #aee4d9;
+}
+#reloadCrest .glyph,#reloadCrest .arrow,#reloadCrest small{color:#196b69}
+.updateWaiting #hud [data-do=settings]{position:relative}
+.updateWaiting #hud [data-do=settings]::after{
+  content:"";position:absolute;top:-2px;right:-2px;
+  width:12px;height:12px;border:2px solid #fffaf3;border-radius:50%;background:#ff678a;
+}

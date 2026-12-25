@@ -14,7 +14,11 @@ Chrome and the installed app share your save in the same browser profile. Your p
 
 Use **Settings → Download HTML** for a single-file copy with its own separate save. All game art, audio and fonts are included.
 
-The interface follows the phone's language and supports English, Nederlands and Português. Music is optional. Sound effects begin with the first interaction. Tilt, vibration and screen wake lock depend on device and browser permissions. Crest needs WebGL 2.
+The interface follows the phone's language and supports English, Nederlands and Português (Portugal). Other languages default to English. You can change this in Settings. Time away from the game never makes Crest lonely.
+
+Choose **Paw → Dance** to start a song. While Crest dances, open **Paw → Music** and tap another song to switch. The current song is highlighted. **Stop** ends the performance. Music is optional. Sound effects begin with the first interaction.
+
+Crest adjusts rendering detail to the frame rate during play. Tilt, vibration and screen wake lock depend on device and browser permissions. Crest needs WebGL 2.
 
 ## Development
 
@@ -23,6 +27,7 @@ Use Node.js 24 and run `npm ci`, then `npm test`. The unbundled game lives in `s
 - `npm run build` writes the standalone game to `dist/Crest.html`.
 - `npm run pages` also builds the installable version under `build/pages/`.
 - After building, set `CHROME` to a recent Chrome for Testing executable. Run `npm run check:pwa` to test the phone layout, cache, offline play and HTML download. Run `npm run check:install` for a full install and offline restart with an isolated Chrome profile. Both use a temporary local server by default.
+- `npm run check:updates` tests release changes and interrupted updates. `npm run check:portugal` checks translated menus at three phone sizes. `npm run check:performance` measures frame times in a 360 × 760 Chrome test with a 3× CPU slowdown.
 - `npm run publish:files` rebuilds and copies the deployable files to the repository root. Commit the generated files together with the source changes. GitHub Pages serves the root of `main`.
 
-The app identity is scoped to `/Crest/`. The service worker installs each release into a separate cache and verifies the files before replacing the previous one. Existing sessions can keep playing during updates. Reopen the game after the new version finishes downloading.
+The app identity is scoped to `/Crest/`. The hosted game checks for updates on launch, when reconnecting and periodically while open. Its service worker verifies each release in a separate cache before replacing the previous one. Crest offers **Reload** in a quiet moment. Choose **Later** to keep playing and reload from Settings or on the next launch. Downloaded HTML files remain standalone copies.

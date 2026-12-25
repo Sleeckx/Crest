@@ -129,9 +129,33 @@ test('all animated head tips and the raised paw respond to touch',()=>{
     assert.ok(g.hit(g.x+hand.x,hand.y+p.air));
   }
 });
-test('time away and gestures never reset friendship or deduct points',()=>{
+test('opening a long-absent save or resuming never adds lonely time',()=>{
   const {g,step}=setup();
-  g.memory.stars=98;g.memory.candies=12;g.away(3600);
+  const memory=normalize({lastSeen:Date.now()-86400000,candies:8,stars:33});
+  const fresh=new Game(g.stage,memory,g.sound,g.fx);
+  assert.equal(fresh.feelings.alone,0);
+  assert.equal(fresh.name,'hi');
+  assert.ok(fresh.feelings.reunion>0);
+  g.resume(3600);
+  step(.5);
+  assert.equal(g.name,'hi');
+  assert.equal(g.feelings.bored,0);
+  assert.equal(g.pose.sad,0);
+  g.feelings.away(150);g.begin('call',{auto:true});
+  step(.8);assert.ok(g.pose.sad>.5);
+  g.resume(45);step(.1);
+  assert.equal(g.feelings.lonely,0);
+  assert.equal(g.pose.sad,0);assert.equal(g.pose.tear,0);
+  assert.ok(g.feelings.reunion>.5);
+  g.startGame('ball');const b=g.ball;
+  g.resume(300);assert.equal(g.ball,b);assert.equal(g.mode,'ball');
+  g.endGame();g.act('dance',{song:'rock'});const jam=g.jam;
+  g.resume(300);assert.equal(g.jam,jam);assert.equal(g.name,'dance');
+  g.act('nap');g.resume(300);assert.equal(g.name,'nap');
+});
+test('idle time in the garden and gestures never deduct points',()=>{
+  const {g,step}=setup();
+  g.memory.stars=98;g.memory.candies=12;g.feelings.away(3600);
   step(3);assert.equal(g.feelings.lonely,1);
   assert.equal(g.memory.stars,98);assert.equal(g.memory.candies,12);
   g.down(g.x,1.18);g.up(g.x,1.18);

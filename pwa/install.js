@@ -16,21 +16,60 @@ if (window.isSecureContext && /^https?:$/.test(location.protocol) && window.top 
     offline = value;
     view?.refresh();
   }
+  const workers=navigator.serviceWorker;
+  const revision=document.querySelector('meta[name=crest-release]').content;
+  let update='',announced='',checking=false,hiddenAt=0;
+  function checkRelease(){
+    workers.controller?.postMessage({type:'crest:check'});
+  }
+  workers?.addEventListener('controllerchange',checkRelease);
+  workers?.addEventListener('message',event=>{
+    if(event.source!==workers.controller||event.data?.type!=='crest:release')return;
+    const next=event.data.revision;
+    if(!next)return;
+    const available=next===revision?'':next;
+    if(update===available)return;
+    update=available;
+    view?.refresh();
+  });
   async function prepare(){
+    if(checking)return;
+    checking=true;
     try {
-      const reg = await navigator.serviceWorker.register('./sw.js', {scope:'./',updateViaCache:'none'});
-      if (!reg.active && reg.installing) {
+      const previous=await workers.getRegistration(base);
+      if(previous?.scope===base&&previous.active){
+        setStatus('ready');
+        checkRelease();
+        // The game starts from the local cache while Chrome checks sw.js.
+        // An offline launch still has the last verified game.
+        if(navigator.onLine&&!previous.installing)await previous.update();
+        return;
+      }
+      const reg=await workers.register('./sw.js',{scope:'./',updateViaCache:'none'});
+      if(!reg.active&&reg.installing){
         const worker=reg.installing;
         worker.addEventListener('statechange',()=>{
-          if(worker.state==='redundant' && !reg.active) setStatus('retry');
+          if(worker.state==='redundant'&&!reg.active)setStatus('retry');
         });
       }
-      const ready = await navigator.serviceWorker.ready;
-      if (ready.scope === base) setStatus('ready');
-    } catch { setStatus('retry') }
+      const ready=await workers.ready;
+      if(ready.scope===base)setStatus('ready');
+    }catch{
+      if(offline!=='ready')setStatus('retry');
+    }finally{checking=false}
   }
-  window.addEventListener('online',()=>{ if (offline==='retry') prepare() });
-  window.addEventListener('load',prepare,{once:true});
+  window.addEventListener('online',prepare);
+  // Start the check in the head, before parsing the embedded game and sounds.
+  prepare();
+  document.addEventListener('visibilitychange',()=>{
+    if(document.hidden){hiddenAt=Date.now();return}
+    if(hiddenAt&&Date.now()-hiddenAt>30000){
+      // Android can reuse the previous window when the home icon is tapped.
+      prepare();
+    }
+    hiddenAt=0;
+  });
+  setInterval(()=>{if(!document.hidden&&navigator.onLine)prepare()},10*60*1000);
   window.addEventListener('beforeinstallprompt', event=>{
     event.preventDefault();
     deferred=event;
@@ -122,7 +161,14 @@ if (window.isSecureContext && /^https?:$/.test(location.protocol) && window.top 
     scene.insertBefore(bubble,document.getElementById('tray'));
     const later=bubble.querySelector('.homeLater'),yes=bubble.querySelector('.homeYes'),how=bubble.querySelector('small');
     const help='Open Chrome’s ⋮ menu, tap Add to Home screen, then Install.';
+    const updateQuestion='I found an update! Try it with me?';
+    const isUpdate=()=>bubble.dataset.kind==='update';
     let next=Infinity,until=0;
+    function reload(){
+      if(!update)return;
+      ui.updateMemory();
+      location.reload();
+    }
     function hide(){
       if(bubble.hidden)return;
       bubble.hidden=true;
@@ -131,19 +177,23 @@ if (window.isSecureContext && /^https?:$/.test(location.protocol) && window.top 
       if(bubble.contains(document.activeElement))document.getElementById('touch').focus({preventScroll:true});
     }
     function dismiss(){
+      if(isUpdate()){hide();return}
       offer=false;
       save(Date.now()+7*86400000);
       hide();
     }
     later.addEventListener('click',dismiss);
-    yes.addEventListener('click',install);
+    yes.addEventListener('click',()=>isUpdate()?reload():install());
     window.addEventListener('keydown',event=>{ if(event.key==='Escape'&&!bubble.hidden)dismiss() });
     window.addEventListener('pointerdown',event=>{
       if(!bubble.hidden&&!bubble.contains(event.target))hide();
     },{capture:true,passive:true});
 
     function refresh(){
-      if(installed)hide();
+      document.body.classList.toggle('updateWaiting',!!update);
+      if(isUpdate()?!update:installed||update)hide();
+      const reloadButton=document.getElementById('reloadCrest');
+      if(reloadButton)reloadButton.hidden=!update;
       const holder=document.getElementById('getCrest');
       if(holder){
         const label=holder.querySelector('b');
@@ -156,10 +206,10 @@ if (window.isSecureContext && /^https?:$/.test(location.protocol) && window.top 
         if(installed||deferred)document.getElementById('installGuide').hidden=true;
       }
       if(!bubble.hidden){
-        bubble.querySelector('b').textContent=tr('Can I live on your phone?');
+        bubble.querySelector('b').textContent=tr(isUpdate()?updateQuestion:'Can I live on your phone?');
         later.textContent=tr('Later');
-        yes.textContent=tr('Install');
-        if(deferred){how.hidden=true;yes.hidden=false}
+        yes.textContent=tr(isUpdate()?'Reload':'Install');
+        if(deferred||isUpdate()){how.hidden=true;yes.hidden=false}
       }
     }
 
@@ -170,6 +220,9 @@ if (window.isSecureContext && /^https?:$/.test(location.protocol) && window.top 
         '<div id="installGuide" role="status" hidden></div>');
       content.querySelector('.fine').insertAdjacentHTML('beforebegin','<button class="line" id="saveCrest"><span class="glyph">'+icon('download')+
         '</span><span class="label">'+tr('Download HTML')+'<small>'+tr('One file to play offline')+'</small></span></button>');
+      content.insertAdjacentHTML('afterbegin','<button class="line" id="reloadCrest" hidden><span class="glyph">'+icon('tilt')+
+        '</span><span class="label"><b>'+tr('Update ready')+'</b><small>'+tr('Reload to play the new version')+'</small></span><span class="arrow">'+icon('arrow')+'</span></button>');
+      content.querySelector('#reloadCrest').addEventListener('click',reload);
       content.querySelector('#getCrest').addEventListener('click',install);
       content.querySelector('#saveCrest').addEventListener('click',event=>download(event.currentTarget,tr));
       refresh();
@@ -213,22 +266,35 @@ if (window.isSecureContext && /^https?:$/.test(location.protocol) && window.top 
           !(game.name==='idle'||(game.name==='hi'&&game.action.home)))hide();
         return;
       }
-      if(!offer || installed || game.clock<next || prompting || document.hidden || !navigator.onLine || ui.showing || ui.open || game.touch ||
-        game.gameActive || game.name!=='idle' || game.action.pending || game.treats.length || game.air || game.feelings.lonely>.2 ||
-        game.action.time<.44 || !ui.tip.hidden || game.stage.h<430 || game.stage.h<game.stage.w)return;
-      offer=false;
-      save(Date.now()+86400000);
+      const fresh=!!update&&announced!==update;
+      // A new release takes priority over an installation invitation. Wait
+      // for a quiet moment without interrupting play, music, or a nap.
+      if(!fresh&&(update||!offer||installed||game.clock<next||!navigator.onLine))return;
+      if(prompting||document.hidden||ui.showing||ui.open||game.touch||game.gameActive||
+        game.name!=='idle'||game.action.pending||game.treats.length||game.air||game.feelings.lonely>.2||
+        game.action.time<.44||!ui.tip.hidden||game.stage.h<430||game.stage.h<game.stage.w)return;
+      if(fresh){
+        announced=update;
+        bubble.querySelector('img').src=ui.scene.art.tricks.src;
+      }else{
+        offer=false;
+        save(Date.now()+86400000);
+        bubble.querySelector('img').src='./icon-192.png';
+      }
+      bubble.dataset.kind=fresh?'update':'install';
       bubble.hidden=false;
-      until=game.clock+13;
+      until=game.clock+(fresh?20:13);
       game.nextAsk=Math.max(game.nextAsk,until+4);
-      if(!game.calm)game.begin('hi',{auto:true,side:game.x>0?-1:1,home:true});
+      if(!game.calm)game.begin('hi',{auto:true,side:game.x>0?-1:1,home:true,update:fresh});
+      if(fresh)game.fx.spawn('twinkle',game.x,1.94,6,.8);
       game.nextEmote=until+1;
-      game.sound.say('home',.33,1.032,.22);
+      game.sound.say(fresh?'update':'home',.33,1.032,.22);
       refresh();
       place();
-      ui.announce(tr('Can I live on your phone?'));
+      ui.announce(tr(fresh?updateQuestion:'Can I live on your phone?'));
     }
-    view={hide,settings,refresh,greet,step,instructions,celebrate};
+    const speaking=()=>!bubble.hidden;
+    view={hide,settings,refresh,greet,step,instructions,celebrate,speaking};
     return view;
   }};
 }

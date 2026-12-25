@@ -28,7 +28,7 @@ export function normalize(raw={},prefersCalm=false,phone=false){
   if(!raw||typeof raw!=='object')raw={};
   const bool=(k,d)=>typeof raw[k]==='boolean'?raw[k]:d;
   return {
-    name:tidyName(raw.name),lang:['en','nl','pt'].includes(raw.lang)?raw.lang:'auto',awake:bool('awake',true),
+    name:tidyName(raw.name),lang:raw.lang==='pt'?'pt-PT':['en','nl','pt-PT'].includes(raw.lang)?raw.lang:'auto',awake:bool('awake',true),
     hat:wardrobe.includes(raw.hat)?raw.hat:'plain',
     snack:treats.includes(raw.snack)?raw.snack:'sweet',
     candies:count(raw.candies),stars:count(raw.stars),cuddles:count(raw.cuddles),

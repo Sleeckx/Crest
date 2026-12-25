@@ -99,7 +99,21 @@ try {
   await page.touchscreen.tap(200,302);await shot('dancing');await tap('settings');
   await option('music').tap();await close();
   await page.waitForFunction(()=>__crest.audio.loops.has('dance'));
-  await tap('dance');assert.ok(!(await data()).loops.includes('dance'));
+  for(const song of ['rock','drumset','techno','dance']){
+    const previous=await page.evaluate(()=>__crest.game.jam.song);
+    await tap('dance');
+    assert.ok((await data()).loops.includes(previous));
+    assert.equal(await el('#choices [aria-pressed=true]').getAttribute('data-choice'),previous);
+    if(song==='rock'){await shot('switch-song');await checkUI('song picker')}
+    await pick(song);
+    await page.waitForFunction(song=>__crest.audio.loops.has(song),song);
+    assert.deepEqual((await data()).loops,[song]);
+    assert.equal(await page.evaluate(()=>__crest.game.jam.song),song);
+  }
+  await tap('dance');await pick('dance');
+  assert.deepEqual((await data()).loops,['dance']);
+  await tap('dance');await tap('stopSong');
+  assert.ok(!(await data()).loops.includes('dance'));
   console.log('Feed, reload, music switching, nap and dance OK');
   await tap('play');await pick('bubbles');await shot('bubbles');
   let pts=await point('bubble');assert.equal(pts.length,2);
@@ -140,7 +154,7 @@ try {
   await option('motion').tap();assert.equal(await option('motion').getAttribute('aria-checked'),'false');
   await option('calm').tap();await close();
   assert.equal(await page.evaluate(()=>__crest.game.calm),true);
-  await page.evaluate(()=>{__crest.game.begin('idle');__crest.game.away(250)});await page.waitForTimeout(1400);
+  await page.evaluate(()=>{__crest.game.begin('idle');__crest.game.feelings.away(250)});await page.waitForTimeout(1400);
   await shot('quiet');
   await page.evaluate(()=>{const g=__crest.game;g.begin('reach',{side:1});});
   await page.waitForTimeout(1120);await shot('miss');
@@ -153,6 +167,8 @@ try {
     await page.waitForFunction(w=>__crest.stage.w===w,w);
     await checkUI('home '+w);
     if(w===320||w===390||w===430)await shot('home-'+w);
+    // Each viewport starts with the same closed rail, independent of screenshot time.
+    await page.evaluate(()=>__crest.ui.controls(false));
     await tap('tricks');await shot('tricks-'+w);await checkUI('tricks '+w);await el('#tray .dismiss').tap();
   }
   console.log('7 viewport sizes checked');

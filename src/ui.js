@@ -105,6 +105,11 @@ export class UI {
   prompt(){
     this.install?.step();
     const g=this.game;
+    if(this.install?.speaking()){
+      this.welcome.hidden=this.trail.hidden=true;
+      $('#fab').classList.remove('beckon');
+      return;
+    }
     if(!g.inviting&&!g.showPaw&&this.welcome.hidden&&this.trail.hidden)return;
     const t=g.introTime%10.8;
     const tap=g.inviting&&(g.name==='hi'||g.name==='idle')&&t>1.174&&t<3.86&&!this.showing&&!this.open;
@@ -123,6 +128,9 @@ export class UI {
   setLanguage(value,persist=true){
     this.m.lang=value;selectLanguage(value);
     document.title=tr('Crest · Pocket Pet');
+    $('meta[name=description]').content=tr('Meet Crest, a tiny teal pet who loves candy, belly rubs and dancing.');
+    $('#stopSong').textContent=tr('Stop');
+    this.install?.refresh();
     $('#world').setAttribute('aria-label',tr("Crest's candy garden"));
     $('#touch').setAttribute('aria-label',tr('Tap to play. Rub to pet, drag up to lift.'));
     $('#dock').setAttribute('aria-label',tr('Activities'));
@@ -186,7 +194,7 @@ export class UI {
     const scale=clamp(5.5/Array.from(this.m.name).length,.42,1);
     $('#profile').style.setProperty('--name-scale',scale);
     $('#name').style.fontSize=scale+'em';
-    $('#profile').setAttribute('aria-label',this.m.name+' · '+this.m.candies+' '+tr('treats eaten')+' · '+tr('Friendship level {0}',bond(this.m).level)+'. '+tr('Open profile'));
+    $('#profile').setAttribute('aria-label',this.m.name+' · '+this.m.candies+' '+tr(this.m.candies===1?'treat eaten':'treats eaten')+' · '+tr('Friendship level {0}',bond(this.m).level)+'. '+tr('Open profile'));
     $('#level').textContent=tr('Lv.')+' '+bond(this.m).level;
     $('#candies').textContent=this.m.candies.toLocaleString(lang);
     $('#candyCard').title=tr('Treats eaten');
@@ -218,7 +226,7 @@ export class UI {
     document.body.classList.toggle('sleeping',g.asleep);
     for(const id of ['dance','nap']){
       const btn=this.dock.querySelector('[data-do="'+id+'"]'),active=g.name===id;
-      btn.setAttribute('aria-pressed',String(active));btn.querySelector('span').textContent=tr(active?(id==='nap'?'Wake':'Stop'):words[id]);
+      btn.setAttribute('aria-pressed',String(active));btn.querySelector('span').textContent=tr(active?(id==='nap'?'Wake':'Music'):words[id]);
       btn.title=btn.querySelector('span').textContent;btn.setAttribute('aria-label',btn.title);
     }
     document.body.classList.toggle('performing',g.dancing);
@@ -283,12 +291,14 @@ export class UI {
   }
   openTray(key){
     this.tray=key;this.trayEl.dataset.tray=key;this.trayEl.hidden=false;
-    $('#trayLabel').textContent=tr(trayTitles[key]);
+    const playing=key==='dance'&&this.game.dancing?this.game.jam.song:null;
+    $('#trayLabel').textContent=tr(playing?'Music':trayTitles[key]);
+    $('#stopSong').hidden=!playing;
     $('#dockWrap').classList.add('hidden');
     document.body.classList.add('selecting');
     const choices=$('#choices');
     choices.innerHTML=trayOptions[key].map(id=>{
-      if(key==='dance')return '<button class="tile choice song" data-choice="'+id+'">'+songIcon(id)+'<span>'+tr(labels[id])+'</span></button>';
+      if(key==='dance')return '<button class="tile choice song" data-choice="'+id+'" aria-pressed="'+(playing===id)+'">'+songIcon(id)+'<span>'+tr(labels[id])+'</span></button>';
       const art=key==='tricks'?'pose-'+id:key==='outfit'?'wear-'+id:pictures[id]||id;
       return tile(id,art,true,key==='outfit'&&this.m.hat===id);
     }).join('');
@@ -307,7 +317,7 @@ export class UI {
     }
     this.close(false);
     if(mode!=='play')this.tuck();
-    if(mode==='dance')this.game.act('dance',{song:id});
+    if(mode==='dance'&&this.game.jam?.song!==id)this.game.act('dance',{song:id});
     if(mode==='tricks')this.game.act(id);
     if(mode==='feed'){
       this.m.snack=id;this.updateMemory();
@@ -357,7 +367,7 @@ export class UI {
     this.navigate('settings','Settings');
     const hardware=this.senses;
     this.content.innerHTML='<label class="line language" for="language"><span class="glyph">'+icon('globe')+'</span><span class="label">'+tr('Language')+'</span><select id="language">'+
-      ['auto','en','nl','pt'].map((code,i)=>'<option value="'+code+'" '+(this.m.lang===code?'selected':'')+'>'+[tr('Automatic'),'English','Nederlands','Português'][i]+'</option>').join('')+'</select></label>'+
+      ['auto','en','nl','pt-PT'].map((code,i)=>'<option value="'+code+'" '+(this.m.lang===code?'selected':'')+'>'+[tr('Automatic'),'English','Nederlands','Português (Portugal)'][i]+'</option>').join('')+'</select></label>'+
       settings.filter(([id])=>id!=='light'||hardware.nativeInfo.light).map(([id,label,desc,ico])=>{
       const off=id==='motion'&&!hardware.hasMotion||id==='haptics'&&!hardware.hasHaptics||id==='awake'&&!this.awake.api;
       return '<button class="setting" data-option="'+id+'" role="switch" '+(off?'disabled':'')+' aria-label="'+tr(label)+'"><span class="glyph">'+icon(ico)+'</span><span class="label">'+tr(label)+'<small>' +tr(off?'Unavailable on this device':desc)+'</small></span><i class="switch"></i></button>'+
@@ -384,7 +394,7 @@ export class UI {
   profile(){
     this.navigate('profile','Best friends');
     const m=this.m,{level,progress,goal,pct}=bond(m);
-    this.content.innerHTML='<div class="bond">'+img('wear-'+m.hat)+'<div class="bondText"><b>'+tr('Friendship level {0}',level)+'</b><div class="bar"><span style="width:'+pct+'%"></span></div><small>'+progress+' / '+goal+' '+tr('hearts')+'</small><small>'+m.candies+' '+tr('treats eaten')+'</small></div></div>'+
+    this.content.innerHTML='<div class="bond">'+img('wear-'+m.hat)+'<div class="bondText"><b>'+tr('Friendship level {0}',level)+'</b><div class="bar"><span style="width:'+pct+'%"></span></div><small>'+progress+' / '+goal+' '+tr('hearts')+'</small><small>'+m.candies+' '+tr(m.candies===1?'treat eaten':'treats eaten')+'</small></div></div>'+
       '<label for="nickname">'+tr('Pet name')+'</label><form class="form-row"><input id="nickname" maxlength="12" autocomplete="off" placeholder="Crest"><button type="submit" class="primary">'+tr('Save')+'</button></form>'+
       '<h3>'+tr('Sticker book')+'</h3><ul class="collection">'+milestones.map(([pic,name,unlock,desc])=>'<li class="'+(unlock(m)?'on':'off')+'">'+img(pic)+'<b>'+tr(name)+'</b><small>'+tr(unlock(m)?'Collected':desc)+'</small></li>').join('')+'</ul>'+
       '<button class="line" data-do="help"><span class="glyph">'+icon('help')+'</span><span class="label">'+tr('How to play')+'</span><span class="arrow">'+icon('arrow')+'</span></button>';
@@ -457,7 +467,11 @@ export class UI {
     if(key==='photo'){this.takePhoto();return}
     if(['settings','profile','help','phrases'].includes(key)){this[key]();return}
     if(this.game.asleep&&key!=='nap')this.game.act('wake');
-    if(key==='dance'&&this.game.dancing||key==='nap'){this.game.act(key);this.tuck();return}
+    if(key==='stopSong'){
+      if(this.game.dancing)this.game.act('dance');
+      this.tuck();return;
+    }
+    if(key==='nap'){this.game.act(key);this.tuck();return}
     if(trayOptions[key]){
       if(key==='outfit'||key==='tricks'){
         if(this.game.dancing)this.game.act('dance');

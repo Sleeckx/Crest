@@ -9,12 +9,15 @@ await mkdir(dir,{recursive:true});
 const read=path=>readFile(path,'utf8');
 const src=await read('dist/Crest.html');
 const script=(await build({entryPoints:['pwa/install.js'],bundle:true,format:'iife',target:'chrome159',charset:'utf8',minify:true,write:false})).outputFiles[0].text;
+const style=await read('pwa/install.css');
+const revision=createHash('sha256').update(src).update(script).update(style).digest('hex').slice(0,20);
 const hosted=[
   '<!-- crest:host -->',
   '<link rel="manifest" href="./manifest.webmanifest">',
   '<meta name="mobile-web-app-capable" content="yes">',
   '<meta name="application-name" content="Crest">',
-  '<style>'+await read('pwa/install.css')+'</style>',
+  '<meta name="crest-release" content="'+revision+'">',
+  '<style>'+style+'</style>',
   '<script>'+script+'</script>',
   '<!-- /crest:host -->'
 ].join('\n');
@@ -30,7 +33,8 @@ const entries={};
 for(const file of ['index.html',...assets]){
   entries[file]='sha256-'+createHash('sha256').update(await readFile(dir+file)).digest('base64');
 }
-const worker=(await read('pwa/sw.js')).replace('__RELEASE_FILES__',JSON.stringify(entries,null,2));
+const worker=(await read('pwa/sw.js')).replace('__APP_REVISION__',revision)
+  .replace('__RELEASE_FILES__',JSON.stringify(entries,null,2));
 const id=createHash('sha256').update(worker).digest('hex').slice(0,20);
 await writeFile(dir+'sw.js',worker.replace('__BUILD_ID__',id));
 console.log('Built installable site',dir,'release',id);

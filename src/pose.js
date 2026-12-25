@@ -312,7 +312,8 @@ export class Animator {
       this.nextBlink=t0+(Math.random()<.13?.324:rand(2,5.1));
     }
     const blink=rise(t0-this.blink,0,.067,.099,.206);
-    const base=structuredPose(p);
+    const duration=lengths[name]??Infinity;
+    const base=calm||t>duration-.19?structuredPose(p):null;
     switch(name) {
       case 'fetch': {
         const {walk,stride,leaving,returning,stand:w,carry}=trip(t);
@@ -526,6 +527,14 @@ export class Animator {
         squeeze(p,.09*bell(t,.151,.117)-.032*w+.025*ph*w);
         p.mouth+=.301*w;p.blush+=.23*w;
         p.feet[j][1]+=.087*w*(.59+.4*ph);
+        if(a.update){
+          // Look up at the thought bubble, then back at the player.
+          const point=rise(t,.29,.67,1.3,1.7);
+          p.gazeY+=.81*point;p.pitch-=.094*point;
+          hand(p,j,1.19,.79,.42,point,1,.05);
+          p.glint+=.39*point;
+          p.mouth+=.102*ph*w;
+        }
         break;
       }
       case 'wink':
@@ -892,8 +901,7 @@ export class Animator {
     // Sample a bit of the outgoing pose to keep interrupts continuous.
     const transition=name==='land'?.042:name==='eat'?.09:name==='fall'?.076:name==='cuddle'||name==='tickling'?.086:name==='nap'?.34:.156;
     if(this.previousId!==id){this.previousId=id;this.from=this.current}
-    const duration=lengths[name]??Infinity;
-    let q=Number.isFinite(duration)?blend(base,p,1-ramp(duration-.19,duration,t)):p;
+    let q=t>duration-.19?blend(base,p,1-ramp(duration-.19,duration,t)):p;
     q=blend(this.from,q,ramp(0,transition,t));
     const air=q.air;
     if(calm) {

@@ -2,6 +2,7 @@
 // Atomically cache one complete release, checking its bytes before activation.
 const prefix = 'crest:' + self.registration.scope + '|';
 const cacheName = prefix + '__BUILD_ID__';
+const revision = '__APP_REVISION__';
 const files = __RELEASE_FILES__;
 const root = self.registration.scope;
 const index = new URL('index.html',root).href;
@@ -10,7 +11,13 @@ const requestFor = url => new Request(url, {cache:'reload',integrity:urls.get(ur
 self.addEventListener('install',event=>{
   event.waitUntil((async()=>{
     const cache=await caches.open(cacheName);
-    await cache.addAll(Array.from(urls.keys(),requestFor));
+    try {
+      await cache.addAll(Array.from(urls.keys(),requestFor));
+    } catch (error) {
+      // An interrupted download must never replace a complete release.
+      await caches.delete(cacheName);
+      throw error;
+    }
     await self.skipWaiting();
   })());
 });
@@ -22,6 +29,9 @@ self.addEventListener('activate',event=>{
     await self.clients.claim();
   })());
 });
+self.addEventListener('message',event=>{
+  if(event.data?.type==='crest:check')event.source?.postMessage({type:'crest:release',revision});
+});
 self.addEventListener('fetch',event=>{
   if(event.request.method!=='GET')return;
   const url = new URL(event.request.url);
@@ -32,7 +42,7 @@ self.addEventListener('fetch',event=>{
     const cache=await caches.open(cacheName);
     const response=await cache.match(key);
     if(response)return response;
-    const fresh=await fetch(key,{cache:'no-cache'});
+    const fresh=await fetch(requestFor(key));
     if (fresh.ok) {
       try { await cache.put(key,fresh.clone()) } catch {}
     }

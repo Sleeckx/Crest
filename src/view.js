@@ -1,3 +1,4 @@
+import {RenderQuality,modestDevice} from './quality.js';
 import {Puppet} from './puppet.js';
 import {solveRig} from './rig.js';
 import {PI,TAU,sin,cos,min,max,ramp,mix,clamp} from './math.js';
@@ -88,16 +89,19 @@ function danceLights(c,g,s){
     const bg=c.createLinearGradient(0,0,0,s.h);
     bg.addColorStop(0,'#2c165fe0');bg.addColorStop(.58,'#671773ac');bg.addColorStop(1,'#291772cf');
     c.fillStyle=bg;c.fillRect(0,0,s.w,s.h);
-    c.globalCompositeOperation='screen';
+    // Add each beam colour in three passes. 'screen' reads the full
+    // destination for every stroke on some Android canvas implementations.
+    c.globalCompositeOperation='lighter';
     for(const dir of [-1,1]){
       const x=s.cx+dir*s.w*.458,y=s.floor-.27*s.u;
+      c.beginPath();
       for(let i=-2;i<=2;i++){
         const end=x-dir*s.w*(.426+i*.227+.351*sin(t*1.28+dir*.521+i*.466)+.29*g.flourish);
-        const col=dir>0?'#29ffe9':'#ff73da';
-        for(const [width,alpha] of [[.096,.071],[.031,.277],[.009,.798]]){
-          c.strokeStyle=col;c.lineWidth=s.u*width;c.globalAlpha=e*alpha;
-          c.beginPath();c.moveTo(x,y);c.lineTo(end,0);c.stroke();
-        }
+        c.moveTo(x,y);c.lineTo(end,0);
+      }
+      c.strokeStyle=dir>0?'#29ffe9':'#ff73da';
+      for(const [width,alpha] of [[.096,.059],[.031,.221],[.009,.72]]){
+        c.lineWidth=s.u*width;c.globalAlpha=e*alpha;c.stroke();
       }
       shadow(c,x,y,.81*s.u,.164*s.u,.71,dir>0?'#70fff1':'#ff8bdf');
     }
@@ -119,25 +123,16 @@ function danceLights(c,g,s){
   c.restore();
 }
 
-function softwareGL() {
-  const temp=document.createElement('canvas'),gl=temp.getContext('webgl2');
-  if(!gl)return null;
-  let sw=false;
-  const ext=gl.getExtension('WEBGL_debug_renderer_info');
-  if(ext)sw=/swiftshader|llvmpipe|softpipe|software|basic render/i.test(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL));
-  gl.getExtension('WEBGL_lose_context')?.loseContext();
-  return sw;
-}
-
 export class Scene {
   constructor(stage,game,art) {
     this.stage=stage;this.art=art;this.game=game;
     this.sky=document.querySelector('#sky');
     this.glass=document.querySelector('#pet');
     this.fxCanvas=document.querySelector('#fg');this.bgCanvas=document.querySelector('#bg');
-    this.lite=softwareGL();
-    if(this.lite===null)throw new Error('WebGL 2 is unavailable. Use the latest Chrome with graphics acceleration enabled.');
-    this.pet=new Puppet(this.glass,{lite:this.lite});
+    const modest=modestDevice(navigator);
+    this.pet=new Puppet(this.glass,{modest});
+    this.lite=this.pet.lite;
+    this.quality=new RenderQuality(this.lite||navigator.deviceMemory<=2?2:modest?1:0);
     this.glass.addEventListener('webglcontextlost',event=>{
       event.preventDefault();
       document.body.classList.add('lost');
@@ -150,15 +145,28 @@ export class Scene {
     });
     this.night=0;
   }
+  fitPet(){
+    const {pet,fibres}=this.quality.settings;
+    const {u}=this.stage;
+    const resolution=this.lite?min(1.47,164/u,pet):min(pet,max(1.28,this.dpr));
+    this.pet.resize(u,resolution,fibres);
+  }
+  fitLayers(){
+    // Keep scene coordinates and the static landscape independent of quality.
+    const {w,h}=this.stage,{background,foreground}=this.quality.settings;
+    this.bg=film(this.bgCanvas,w,h,min(this.dpr,background));
+    this.fg=film(this.fxCanvas,w,h,min(this.dpr,foreground));
+    this.fgDirty=false;
+    this.fitPet();
+  }
   resize(){
-    const {w,h,u}=this.stage;
-    const dpr=min(window.devicePixelRatio||1,2.3,Math.sqrt(2950000/(w*h)));
-    this.dpr=dpr;
-    this.bg=film(this.bgCanvas,w,h,dpr);this.fg=film(this.fxCanvas,w,h,dpr);
-    const day=landscape(this.stage,this.art,dpr,false);
+    const {w,h}=this.stage;
+    this.dpr=min(window.devicePixelRatio||1,2.3,Math.sqrt(2950000/(w*h)));
+    this.fitLayers();
+    const day=landscape(this.stage,this.art,this.dpr,false);
     day.className='skyday';this.day=day;
     this.dark=null;this.night=0;this.sky.replaceChildren(day);
-    this.pet.resize(u,this.lite?min(1.47,164/u):min(2.56,max(1.28,dpr)));
+    this.quality.reset();
     this.draw();
   }
   draw(){
@@ -182,7 +190,10 @@ export class Scene {
     if(toy&&!toy.held&&toy.size>.02)shadow(bg,s.px(toy.x),s.floor+.062*u,toy.size*u*.744,u*.117,.278/(1+toy.y*.526));
     const x=s.px(g.shownX);
     this.pet.place(x,s.py(p.air),u);this.pet.draw(p);
-    const c=this.fg;c.clearRect(0,0,w,h);
+    const c=this.fg;
+    if(this.fgDirty)c.clearRect(0,0,w,h);
+    this.fgDirty=!!(g.gameActive||toy||g.treats.length||g.ball||g.bubbles.length||g.fx.list.length);
+    if(!this.fgDirty)return;
     if(g.gameActive)playView(c,g,s,this.art);
     if(toy&&toy.size>.005){
       const x=s.px(toy.x),y=s.py(toy.y),size=toy.size*u;
@@ -216,7 +227,9 @@ export class Scene {
     this.pet.draw(g.pose);
     ctx.drawImage(this.glass,x-1.92*u,y-3.26*u,3.84*u,3.84*u);
     ctx.drawImage(this.fxCanvas,0,0,w,h);
-    this.pet.resize(u,this.lite?min(1.47,164/u):min(2.56,max(1.28,this.dpr)));
+    this.fitPet();
+    this.pet.draw(g.pose);
+    this.quality.reset();
     return c;
   }
 }

@@ -24,8 +24,8 @@ export class Sound {
         const noise=c.createBuffer(1,c.sampleRate*.5,c.sampleRate);
         const f=noise.getChannelData(0);for(let i=0;i<f.length;i++)f[i]=Math.random()*2-1;
         this.noise=noise;
-        // Decode short sounds first. Only the active music track needs PCM in memory.
-        for(const name of Object.keys(samples))if(!tracks.includes(name))this.buffer(name);
+        // Decode the most common greeting and touch sounds first. The rest are lazy.
+        for(const name of ['mi','lu','pu','bi','purr','giggle'])this.buffer(name);
         this.setScene(this.mode,true);
       }catch{this.ctx=null;return}
     }
@@ -57,7 +57,7 @@ export class Sound {
     this.mode=mode;
     const track=mode==='dance'?this.song:mode==='nap'?'moon':'home';
     const levels={dance:.252,rock:.236,techno:.234,drumset:.263,home:.118,moon:.069};
-    for(const id of tracks)this.loop(id,this.music&&track===id,levels[id],mode==='dance'?time:0);
+    this.loop(track,this.music,levels[track],mode==='dance'?time:0);
     this.loop('purr',mode==='purr',.52);
   }
   suspend(value){
@@ -139,26 +139,40 @@ export class Sound {
     try{src.stop(t+fade+.02)}catch{}
   }
   async loop(name,wanted,volume,offset=0){
-    const d=[wanted,volume,offset];
-    this.desired.set(name,d);
+    const channel=name==='purr'?'purr':'music';
+    const request={name,wanted};
+    const last=this.desired.get(channel);
+    this.desired.set(channel,request);
     const c=this.ctx;
     if(!c)return;
-    const prev=this.loops.get(name);
-    if(!wanted){
-      if(prev){this.end(prev,name==='purr'?.054:.232);this.loops.delete(name)}
-      return;
+    const current=channel==='purr'?'purr':this.playingTrack;
+    const prev=this.loops.get(current);
+    const stop=()=>{
+      if(!prev)return;
+      this.end(prev,channel==='purr'?.054:.185);
+      this.loops.delete(current);
+      if(channel==='music')this.playingTrack=null;
+    };
+    if(!wanted){stop();return}
+    if(prev&&current===name&&last?.name===name){
+      prev.request=request;prev.g.gain.setTargetAtTime(volume,c.currentTime,.075);return;
     }
-    if(prev){prev.g.gain.setTargetAtTime(volume,c.currentTime,.075);return}
+    // Hold the previous dance until the new music is decoded. A later selection
+    // invalidates this request, even if the player switches A -> B -> A.
+    const transition=songs.includes(current)&&songs.includes(name);
+    if(!transition)stop();
     const requested=c.currentTime;
     const buffer=await this.buffer(name);
-    if(!buffer||this.desired.get(name)!==d||this.loops.has(name))return;
+    if(!buffer||this.desired.get(channel)!==request)return;
+    if(transition)stop();
+    if(channel==='music')this.playingTrack=name;
     const g=c.createGain(),src=c.createBufferSource();
     src.buffer=buffer;src.loop=true;src.connect(g);g.connect(this.master);
-    g.gain.value=0;g.gain.setTargetAtTime(volume,c.currentTime,songs.includes(name)?.009:.134);
+    g.gain.value=0;g.gain.setTargetAtTime(volume,c.currentTime,transition?.035:songs.includes(name)?.009:.134);
     const start=c.currentTime;
     if(songs.includes(name))offset+=start-requested;
     src.start(start,offset%buffer.duration);
-    this.loops.set(name,{src,g,start,offset});
+    this.loops.set(name,{src,g,start,offset,request});
   }
   pet(energy,head){
     const purr=this.loops.get('purr');
@@ -172,7 +186,7 @@ export class Sound {
   }
   danceTime(){
     const dance=this.loops.get(this.song);
-    return dance&&this.ctx.state==='running'?this.ctx.currentTime-dance.start+dance.offset:null;
+    return dance&&dance.request===this.desired.get('music')&&this.ctx.state==='running'?this.ctx.currentTime-dance.start+dance.offset:null;
   }
   // Each toy drum is a single pitched membrane hit. Playback order belongs to
   // the live memory game. These are touch sound effects like pops and thumps.

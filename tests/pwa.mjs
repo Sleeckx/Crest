@@ -92,7 +92,7 @@ try {
   await p.waitForSelector('#offlineStatus[data-state=ready]');
   assert.equal(await p.innerText('#offlineStatus'),'Ready offline');
   await p.screenshot({path:'check-results/pwa-settings.png'});
-  for(const [code,install,ready] of [['pt','Instalar Crest','Pronto para jogar offline'],['nl','Crest installeren','Offline beschikbaar'],['en','Install Crest','Ready offline']]){
+  for(const [code,install,ready] of [['pt-PT','Instalar o Crest','Pronto para jogar sem Internet'],['nl','Crest installeren','Offline beschikbaar'],['en','Install Crest','Ready offline']]){
     await p.selectOption('#language',code);
     assert.equal(await p.innerText('#getCrest b'),install);
     assert.equal(await p.innerText('#offlineStatus'),ready);

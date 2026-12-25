@@ -109,15 +109,24 @@ async function init(){
   touch.addEventListener('dragstart',e=>e.preventDefault());
   window.addEventListener('resize',reflow);
   await document.fonts.ready;fit();
+  let lastDraw=0;
   function frame(t){
     if(document.hidden)return;
-    const dt=last===undefined?1/60:min(.22,max(.0001,(t-last)*.001));
+    const gap=t-last;
+    const dt=last===undefined?1/60:min(.22,max(.0001,gap*.001));
     last=t;
     [game.tiltX,game.tiltY]=senses.motion.frame(dt,t);
     const steps=Math.ceil(dt/(1/54));
     for(let i=0;i<steps;i++)game.step(dt/steps);
     ui.prompt();
-    if(!document.body.classList.contains('lost'))scene.draw();
+    // Menus cover the playfield. Keep audio, timers and touch processing
+    // live, but don't pay for a full 3D render behind the blur every frame.
+    const obscured=ui.page||document.body.classList.contains('lost');
+    if(obscured)scene.quality.reset();
+    else if(scene.quality.sample(gap))scene.fitLayers();
+    if(!document.body.classList.contains('lost')&&(!ui.page||t-lastDraw>=100)){
+      lastDraw=t;scene.draw();
+    }
     raf=requestAnimationFrame(frame);
   }
   function refreshSave(){
@@ -149,7 +158,7 @@ async function init(){
       senses.stop();awake.release();saveMemory(m);
     }else{
       refreshSave();
-      if(hiddenAt)game.away(Math.max(0,Date.now()-hiddenAt)/1000);
+      if(hiddenAt)game.resume(Math.max(0,Date.now()-hiddenAt)/1000);
       hiddenAt=0;
       awake.request();senses.start();raf=requestAnimationFrame(frame);
     }
@@ -166,7 +175,7 @@ async function init(){
 init().catch(error=>{
   console.error(error);
   $('.jumpingDots').hidden=true;
-  $('#bootMsg').textContent=error.message?.includes('WebGL')?
+  $('#bootMsg').textContent=tr(error.message?.includes('WebGL')?
     'Crest needs WebGL 2. Open in the latest Chrome with graphics acceleration enabled.':
-    'Crest couldn’t start. Reopen this page in the latest Chrome.';
+    'Crest couldn’t start. Reopen this page in the latest Chrome.');
 });

@@ -4,6 +4,8 @@ export const toyData=__ART__;
 export async function loadToys(){
   const graphics={};
   await Promise.all(Object.entries(toyData).map(async([name,src])=>{
+    // Menu thumbnails are already decoded on demand by their <img> tags.
+    if(name==='crest'||name.startsWith('pose-')||name.startsWith('wear-'))return;
     const i=new Image();i.src=src;await i.decode();graphics[name]=i;
   }));
   return graphics;

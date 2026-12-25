@@ -1,6 +1,7 @@
 export function resolveLanguage(choice='auto',browser=globalThis.navigator?.language) {
   const code=(choice==='auto'?browser:choice)?.toLowerCase?.().split(/[-_]/)[0];
-  return ['en','pt','nl'].includes(code)?code:'en';
+  // All Portuguese preferences, including existing 'pt' saves, use Portugal.
+  return code==='pt'?'pt-PT':code==='nl'?'nl':'en';
 }
 export let lang='en';
 export function selectLanguage(choice){
@@ -13,36 +14,40 @@ export function tr(english,...values){
 export const strings={};
 for(const line of `
 Crest · Pocket Pet|Crest · Zakvriendje|Crest · Bichinho de bolso
-Crest's candy garden|De snoeptuin van Crest|O jardim de doces de Crest
-Waking up Crest…|Crest wordt wakker…|Crest está acordando…
-Restoring the 3D scene…|De 3D-wereld wordt hersteld…|Restaurando a cena 3D…
-Take a photo|Foto maken|Tirar foto
-Settings|Instellingen|Configurações
-Can I live on your phone?|Mag ik op je telefoon wonen?|Posso morar no seu celular?
-Install Crest|Crest installeren|Instalar Crest
+Crest's candy garden|De snoeptuin van Crest|O jardim de doces do Crest
+Waking up Crest…|Crest wordt wakker…|O Crest está a acordar…
+Restoring the 3D scene…|De 3D-wereld wordt hersteld…|A repor o cenário 3D…
+Take a photo|Foto maken|Tirar uma fotografia
+Settings|Instellingen|Definições
+Can I live on your phone?|Mag ik op je telefoon wonen?|Posso viver no teu telemóvel?
+Install Crest|Crest installeren|Instalar o Crest
 Install|Installeren|Instalar
-Later|Later|Depois
-Crest is installed|Crest is geïnstalleerd|Crest já está instalado
-Ready offline|Offline beschikbaar|Pronto para jogar offline
-Saving for offline play…|Opslaan voor offline spelen…|Preparando o jogo offline…
-Reconnect to save offline|Maak verbinding om offline op te slaan|Conecte-se para salvar o jogo offline
-Open Chrome’s ⋮ menu, tap Add to Home screen, then Install.|Open het menu ⋮ van Chrome, tik op Toevoegen aan startscherm en kies Installeren.|No menu ⋮ do Chrome, toque em Adicionar à tela inicial e depois em Instalar.
-Download HTML|HTML downloaden|Baixar HTML
-One file to play offline|Eén bestand om offline te spelen|Um arquivo para jogar offline
-Couldn’t save. Try again online.|Opslaan mislukt. Probeer het online opnieuw.|Não foi possível salvar. Tente de novo com internet.
+Later|Later|Mais tarde
+I found an update! Try it with me?|Ik heb een update! Samen proberen?|Encontrei uma atualização! Experimentamos?
+Update ready|Update klaar|Atualização pronta
+Reload|Herladen|Recarregar
+Reload to play the new version|Herlaad om de nieuwe versie te spelen|Recarrega para jogares a nova versão
+Crest is installed|Crest is geïnstalleerd|O Crest está instalado
+Ready offline|Offline beschikbaar|Pronto para jogar sem Internet
+Saving for offline play…|Opslaan voor offline spelen…|A guardar para jogares sem Internet…
+Reconnect to save offline|Maak verbinding om offline op te slaan|Liga-te à Internet para guardar o jogo
+Open Chrome’s ⋮ menu, tap Add to Home screen, then Install.|Open het menu ⋮ van Chrome, tik op Toevoegen aan startscherm en kies Installeren.|No Chrome, abre o menu ⋮, toca em «Adicionar ao ecrã principal» e escolhe «Instalar».
+Download HTML|HTML downloaden|Transferir HTML
+One file to play offline|Eén bestand om offline te spelen|Um ficheiro para jogar sem Internet
+Couldn’t save. Try again online.|Opslaan mislukt. Probeer het online opnieuw.|Não foi possível guardar. Volta a tentar com ligação à Internet.
 Finish|Klaar|Sair
-Again|Nog eens|De novo
+Again|Nog eens|Repetir
 Activities|Activiteiten|Atividades
 Back to activities|Terug naar activiteiten|Voltar às atividades
 Close dialog|Sluiten|Fechar
-Hide controls|Menu verbergen|Ocultar menu
-Show controls|Menu tonen|Mostrar menu
-Tap to play. Rub to pet, drag up to lift.|Tik om te spelen. Aai of sleep omhoog om op te tillen.|Toque para brincar. Faça carinho ou arraste para cima para levantar.
-Candy|Snoepje|Bala
+Hide controls|Menu verbergen|Esconder o menu
+Show controls|Menu tonen|Mostrar o menu
+Tap to play. Rub to pet, drag up to lift.|Tik om te spelen. Aai of sleep omhoog om op te tillen.|Toca para brincar. Faz-me festinhas ou arrasta-me para cima para me pegares ao colo.
+Candy|Snoepje|Rebuçado
 Berry|Aardbei|Morango
 Donut|Donut|Donut
-Cookie|Koekje|Biscoito
-Feed|Voeren|Comida
+Cookie|Koekje|Bolacha
+Feed|Voeren|Dar comida
 Play|Spelen|Brincar
 Tricks|Trucjes|Truques
 Nap|Slapen|Dormir
@@ -50,201 +55,206 @@ Dress up|Verkleden|Vestir
 Dance|Dansen|Dançar
 Wake|Wekken|Acordar
 Stop|Stoppen|Parar
-None|Geen|Sem nada
+None|Geen|Nada
 Bow|Strik|Laço
 Daisy|Madelief|Flor
-Beats|Muziek|Fones
+Beats|Muziek|Auscultadores
 Specs|Bril|Óculos
 Stars|Sterren|Estrelas
 Wave|Zwaai|Acenar
-Cheer|Juich|Viva
+Cheer|Juich|Viva!
 Beg|Bedel|Pedir
-Peekaboo|Kiekeboe|Cadê?
+Peekaboo|Kiekeboe|Cu-cu!
 Sneeze|Nies|Espirrar
 Stretch|Rek uit|Esticar
-Jump|Spring|Pular
-Spin|Draai|Girar
+Jump|Spring|Saltar
+Spin|Draai|Rodar
 Bubbles|Bellen|Bolhas
 Catch|Vangen|Bola
-Fireflies|Vuurvliegjes|Vagalumes
+Fireflies|Vuurvliegjes|Pirilampos
 Echo|Echo|Eco
 Cups|Bekers|Copos
 Bounce|Stuiter|Saltos
 Pairs|Paren|Pares
-Cravings|Trek|Lanches
-Play catch?|Overgooien?|Vamos jogar bola?
-Pop bubbles?|Bellen prikken?|Estourar bolhas?
-Find fireflies?|Vuurvliegjes zoeken?|Buscar vagalumes?
-Play the drums?|Trommelen?|Tocar bateria?
-Find the star?|Sterretje zoeken?|Achar a estrela?
-Bounce with me?|Spring je mee?|Pula comigo?
-Play pairs?|Zoek je paren mee?|Jogar memória?
-Guess my snack?|Raad je mijn hapje?|Adivinha o lanche?
-Pick a treat|Kies iets lekkers|Escolha um doce
-Play together|Samen spelen|Vamos brincar
-Pick a trick|Kies een trucje|Escolha um truque
-Pick a song|Kies een liedje|Escolha uma música
+Cravings|Trek|Petiscos
+Play catch?|Overgooien?|Jogamos à bola?
+Pop bubbles?|Bellen prikken?|Rebentamos bolhas?
+Find fireflies?|Vuurvliegjes zoeken?|Procuramos pirilampos?
+Play the drums?|Trommelen?|Tocamos bateria?
+Find the star?|Sterretje zoeken?|Procuramos a estrela?
+Bounce with me?|Spring je mee?|Saltas comigo?
+Play pairs?|Zoek je paren mee?|Jogamos aos pares?
+Guess my snack?|Raad je mijn hapje?|Adivinhas o meu petisco?
+Pick a treat|Kies iets lekkers|Escolhe uma guloseima
+Play together|Samen spelen|Vamos brincar!
+Pick a trick|Kies een trucje|Escolhe um truque
+Pick a song|Kies een liedje|Escolhe uma música
 Drum solo|Drumsolo|Solo de bateria
-Tap to toss or flick the ball|Tik of veeg om te gooien|Toque ou deslize para jogar a bola
-Pop together · Tap the sky for more|Prik samen · Tik voor meer bellen|Toque no céu para criar mais bolhas
-Guide Crest to a firefly with your finger|Leid Crest naar een vuurvliegje|Guie Crest até um vagalume
-Watch the drums, then copy|Kijk en speel het ritme na|Observe e repita o ritmo
-Keep an eye on the star|Volg het sterretje|Siga a estrela
-Slide the trampoline to catch me|Schuif de trampoline om me te vangen|Mova a cama elástica para me pegar
-Find two of a kind|Zoek twee dezelfde|Encontre duas iguais
-Guess the treat I’m craving|Raad mijn favoriete hapje|Adivinhe qual doce eu quero
-Tap to wake up|Tik om te wekken|Toque para acordar
-Tap to add a little bounce|Tik om mee te doen|Toque para entrar no ritmo
-Let go for a bouncy landing|Laat los voor een zachte landing|Solte para pousar
-Such a good belly rub!|Heerlijk, zo’n aai!|Que carinho bom!
-That tickles!|Dat kietelt!|Que cócegas!
-Tap the sky to drop a treat|Tik in de lucht voor iets lekkers|Toque no céu para dar um doce
-Hold for a cuddle|Houd vast voor een knuffel|Segure para um abraço
-Tap a paw for a high five|Tik op een pootje voor een high five|Toque na pata para bater aqui
-Rub to pet or drag up to lift|Aai of sleep omhoog om op te tillen|Faça carinho ou arraste para cima
+Tap to toss or flick the ball|Tik of veeg om te gooien|Toca ou desliza o dedo para lançar a bola
+Pop together · Tap the sky for more|Prik samen · Tik voor meer bellen|Rebenta as bolhas comigo! Toca no céu para fazer mais
+Guide Crest to a firefly with your finger|Leid Crest naar een vuurvliegje|Guia o Crest até um pirilampo com o dedo
+Watch the drums, then copy|Kijk en speel het ritme na|Vê os tambores e repete o ritmo
+Keep an eye on the star|Volg het sterretje|Não percas a estrela de vista
+Slide the trampoline to catch me|Schuif de trampoline om me te vangen|Move o trampolim para me apanhares
+Find two of a kind|Zoek twee dezelfde|Encontra duas cartas iguais
+Guess the treat I’m craving|Raad mijn favoriete hapje|Adivinha o que me apetece comer
+Tap to wake up|Tik om te wekken|Toca para me acordares
+Tap to add a little bounce|Tik om mee te doen|Toca ao ritmo da música
+Let go for a bouncy landing|Laat los voor een zachte landing|Larga-me para eu saltitar
+Such a good belly rub!|Heerlijk, zo’n aai!|Que boas festinhas na barriga!
+That tickles!|Dat kietelt!|Isso faz cócegas!
+Tap the sky to drop a treat|Tik in de lucht voor iets lekkers|Toca no céu para me dares um doce
+Hold for a cuddle|Houd vast voor een knuffel|Mantém o dedo no ecrã para um abraço
+Tap a paw for a high five|Tik op een pootje voor een high five|Toca na patinha para dar mais cinco!
+Rub to pet or drag up to lift|Aai of sleep omhoog om op te tillen|Faz-me festinhas ou arrasta-me para cima
 Music|Muziek|Música
-Soft background music and dance tunes|Zachte muziek en dansliedjes|Música de fundo e de dança
-Tilt & shake|Kantelen en schudden|Inclinar e agitar
-Tilt to lean or roll the ball. Shake gently for a spin.|Kantel om te leunen of de bal te rollen. Schud zachtjes voor een draai.|Incline para mover o corpo ou a bola. Agite de leve para girar.
+Soft background music and dance tunes|Zachte muziek en dansliedjes|Música de fundo suave e músicas para dançar
+Tilt & shake|Kantelen en schudden|Inclinar e abanar
+Tilt to lean or roll the ball. Shake gently for a spin.|Kantel om te leunen of de bal te rollen. Schud zachtjes voor een draai.|Inclina o telemóvel para o Crest se inclinar ou para fazeres rolar a bola. Abana-o de leve para o Crest dar uma volta.
 Haptics|Trillingen|Vibração
-Tiny taps when you play together|Zachte tikjes tijdens het spelen|Toques suaves ao brincar
+Tiny taps when you play together|Zachte tikjes tijdens het spelen|Pequenas vibrações enquanto brincam
 Room light|Omgevingslicht|Luz ambiente
-Soften the sky in a dark room|Een zachtere lucht in het donker|Suaviza o céu no escuro
-Reduced motion|Minder beweging|Reduzir movimento
-Gentler movement and fewer sparkles|Rustigere bewegingen en minder glitters|Movimentos suaves e menos brilho
-Keep screen awake|Scherm aanhouden|Manter tela ligada
-Screen stays on while playing|Scherm blijft aan tijdens het spelen|A tela fica ligada enquanto você brinca
-Screen may turn off|Scherm kan uitgaan|A tela pode apagar
-Checking screen access…|Toegang controleren…|Verificando acesso…
-Chrome couldn’t keep the screen on|Chrome kon het scherm niet aanhouden|O Chrome não conseguiu manter a tela ligada
-Unavailable on this device|Niet beschikbaar op dit apparaat|Não disponível neste aparelho
+Soften the sky in a dark room|Een zachtere lucht in het donker|Suaviza a luz do céu quando está escuro
+Reduced motion|Minder beweging|Reduzir o movimento
+Gentler movement and fewer sparkles|Rustigere bewegingen en minder glitters|Movimentos mais suaves e menos brilhos
+Keep screen awake|Scherm aanhouden|Manter o ecrã ligado
+Screen stays on while playing|Scherm blijft aan tijdens het spelen|O ecrã fica ligado enquanto brincas
+Screen may turn off|Scherm kan uitgaan|O ecrã pode desligar-se
+Checking screen access…|Toegang controleren…|A verificar as permissões…
+Chrome couldn’t keep the screen on|Chrome kon het scherm niet aanhouden|O Chrome não conseguiu manter o ecrã ligado
+Unavailable on this device|Niet beschikbaar op dit apparaat|Indisponível neste dispositivo
 Language|Taal|Idioma
 Automatic|Automatisch|Automático
-Allow motion to play by tilting.|Sta beweging toe om te kantelen.|Permita o acesso ao movimento para jogar.
-Hold your phone comfortably, then tap Recenter.|Houd je telefoon zoals je wilt en tik op Centreren.|Segure o celular e toque em Centralizar.
-Waiting for Chrome to allow motion…|Wachten op toestemming van Chrome…|Aguardando permissão do Chrome…
-Listening for motion…|Beweging zoeken…|Detectando movimento…
-Motion is blocked. Check Chrome’s motion sensor permissions.|Beweging is geblokkeerd. Controleer de sensorrechten in Chrome.|Movimento bloqueado. Verifique a permissão no Chrome.
-No movement detected. Check sensor access.|Geen beweging. Controleer de toegang tot sensoren.|Sem movimento. Verifique o acesso aos sensores.
-Recenter|Centreren|Centralizar
+Allow motion to play by tilting.|Sta beweging toe om te kantelen.|Permite o acesso aos sensores para jogares com a inclinação do telemóvel.
+Hold your phone comfortably, then tap Recenter.|Houd je telefoon zoals je wilt en tik op Centreren.|Segura o telemóvel como preferires e toca em «Recentrar».
+Waiting for Chrome to allow motion…|Wachten op toestemming van Chrome…|A aguardar autorização do Chrome…
+Listening for motion…|Beweging zoeken…|A detetar movimento…
+Motion is blocked. Check Chrome’s motion sensor permissions.|Beweging is geblokkeerd. Controleer de sensorrechten in Chrome.|Acesso bloqueado. Verifica as permissões dos sensores de movimento no Chrome.
+No movement detected. Check sensor access.|Geen beweging. Controleer de toegang tot sensoren.|Não foi detetado movimento. Verifica o acesso aos sensores.
+Recenter|Centreren|Recentrar
 Allow|Toestaan|Permitir
-Retry|Opnieuw|Tentar
-Done|Klaar|Pronto
-How to play|Zo speel je|Como brincar
-Profile & stickers|Profiel en stickers|Perfil e adesivos
-Progress stays on this device.|Je voortgang blijft op dit apparaat.|O progresso fica neste aparelho.
-Storage is blocked. This visit won’t be saved.|Opslag geblokkeerd. Dit bezoek wordt niet bewaard.|Armazenamento bloqueado. Esta visita não será salva.
+Retry|Opnieuw|Tentar de novo
+Done|Klaar|Feito
+How to play|Zo speel je|Como jogar
+Profile & stickers|Profiel en stickers|Perfil e autocolantes
+Progress stays on this device.|Je voortgang blijft op dit apparaat.|O teu progresso fica guardado neste dispositivo.
+Storage is blocked. This visit won’t be saved.|Opslag geblokkeerd. Dit bezoek wordt niet bewaard.|O armazenamento está bloqueado. O teu progresso não será guardado.
 Best friends|Beste maatjes|Melhores amigos
 Friendship level {0}|Vriendschapsniveau {0}|Nível de amizade {0}
 hearts|hartjes|corações
 treats eaten|hapjes gegeten|doces comidos
 Treats eaten|Hapjes gegeten|Doces comidos
 Lv.|Niv.|Nív.
-Open profile|Open profiel|Abrir perfil
+Open profile|Open profiel|Abrir o perfil
 Pet name|Naam|Nome
-Save|Opslaan|Salvar
-Sticker book|Stickerboek|Álbum de adesivos
-Collected|Verzameld|Colecionado
-Hello, {0}!|Hoi, {0}!|Oi, {0}!
-Saved to your pictures.|Foto opgeslagen.|Foto salva.
-Photo wasn’t saved.|Foto niet opgeslagen.|A foto não foi salva.
-Saving…|Opslaan…|Salvando…
-Snapshot|Foto|Foto
-Snapshot of your pet|Foto van je maatje|Foto do seu bichinho
+Save|Opslaan|Guardar
+Sticker book|Stickerboek|Álbum de autocolantes
+Collected|Verzameld|Já tens!
+Hello, {0}!|Hoi, {0}!|Olá, {0}!
+Saved to your pictures.|Foto opgeslagen.|Fotografia guardada na galeria.
+Photo wasn’t saved.|Foto niet opgeslagen.|Não foi possível guardar a fotografia.
+Saving…|Opslaan…|A guardar…
+Snapshot|Foto|Fotografia
+Snapshot of your pet|Foto van je maatje|Fotografia do teu bichinho
 Retake|Opnieuw|Repetir
 Back in the garden|Terug in de tuin|De volta ao jardim
-{0} asks to play {1}.|{0} wil {1} spelen.|{0} quer brincar de {1}.
-Yum! {0} treats eaten.|Lekker! {0} hapjes gegeten.|Que delícia! {0} doces comidos.
-Alien phrasebook|Ruimtetaal|Idioma alienígena
-Tap a phrase to hear it.|Tik om de uitspraak te horen.|Toque numa frase para ouvir.
-Hello, friend!|Hoi, maatje!|Oi, amigo!
-Play with me?|Speel je mee?|Brinca comigo?
+{0} asks to play {1}.|{0} wil {1} spelen.|{0} quer jogar contigo. Que tal {1}?
+Yum! {0} treats eaten.|Lekker! {0} hapjes gegeten.|Que bom! Já comi {0} doces.
+Alien phrasebook|Ruimtetaal|A língua do Crest
+Tap a phrase to hear it.|Tik om de uitspraak te horen.|Toca numa frase para a ouvires.
+Hello, friend!|Hoi, maatje!|Olá, amiguinho!
+Play with me?|Speel je mee?|Brincas comigo?
 Can we play together?|Zullen we samen spelen?|Podemos brincar juntos?
 So yummy!|Zo lekker!|Que delícia!
-Another treat?|Nog een hapje?|Mais um doce?
+Another treat?|Nog een hapje?|Mais um docinho?
 I did it!|Het is gelukt!|Consegui!
 We did it together!|Samen gelukt!|Conseguimos juntos!
-I love you|Ik hou van je|Eu te amo
-You’re back!|Je bent terug!|Você voltou!
-I miss you|Ik mis je|Sinto sua falta
+I love you|Ik hou van je|Adoro-te
+You’re back!|Je bent terug!|Voltaste!
+I miss you|Ik mis je|Tenho saudades tuas
 Good night|Welterusten|Boa noite
-Again?|Nog eens?|De novo?
-Sweet tooth|Snoepkont|Formiguinha
-Eat five treats|Eet vijf hapjes|Coma cinco doces
-Snuggle bug|Knuffelkont|Carinho
-Give three belly rubs|Geef drie aaitjes|Faça três carinhos
-Happy feet|Dansvoetjes|Pés felizes
-Finish a dance phrase|Dans acht tellen|Dance oito tempos
-Good catch|Goed gevangen|Boa defesa
-Play five volleys|Gooi vijf keer over|Rebata cinco vezes
+Again?|Nog eens?|Outra vez?
+Sweet tooth|Snoepkont|Guloso
+Eat five treats|Eet vijf hapjes|Dá-me cinco doces
+Snuggle bug|Knuffelkont|Mimalho
+Give three belly rubs|Geef drie aaitjes|Faz-me festinhas na barriga três vezes
+Happy feet|Dansvoetjes|Pés de dança
+Finish a dance phrase|Dans acht tellen|Dança oito tempos
+Good catch|Goed gevangen|Bem apanhada!
+Play five volleys|Gooi vijf keer over|Passa a bola cinco vezes
 Bubble star|Bellenster|Rei das bolhas
-Pop ten bubbles|Prik tien bellen|Estoure dez bolhas
-Showtime|Showtijd|Hora do show
-Try all eight tricks|Doe alle acht trucjes|Faça os oito truques
+Pop ten bubbles|Prik tien bellen|Rebenta dez bolhas
+Showtime|Showtijd|Que artista!
+Try all eight tricks|Doe alle acht trucjes|Experimenta os oito truques
 Glow buddy|Lichtmaatje|Luzinha
-Find eight fireflies|Zoek acht vuurvliegjes|Ache oito vagalumes
+Find eight fireflies|Zoek acht vuurvliegjes|Encontra oito pirilampos
 Duet|Duet|Dueto
-Echo four beats|Herhaal vier slagen|Repita quatro batidas
-Star scout|Sterrenzoeker|Explorador
-Find three stars|Vind drie sterren|Ache três estrelas
-Sky high|Hemelhoog|Lá no alto
-Bounce five times|Spring vijf keer|Pule cinco vezes
-Snack pal|Smulmaatje|Guloseima
-Guess four cravings|Raad vier hapjes|Adivinhe quatro doces
-Twins|Tweeling|Gêmeos
-Match four pairs|Vind vier paren|Ache quatro pares
-Flick the ball or tap to throw|Veeg of tik om te gooien|Deslize ou toque para jogar
-Tap or flick to throw again|Tik of veeg om weer te gooien|Toque ou deslize para jogar de novo
-Lead the way · Tap a firefly to hop|Tik op een vuurvliegje om te springen|Toque no vagalume para pular
-Watch the drums light up|Kijk welke trommels oplichten|Veja os tambores acenderem
-Your turn · {0} / {1}|Jij bent · {0} / {1}|Sua vez · {0} / {1}
-Let’s hear it together again|Nog een keer samen luisteren|Vamos ouvir de novo
-Perfect match!|Helemaal goed!|Acertou tudo!
-Follow the star|Volg de ster|Siga a estrela
-Watch the shuffle|Volg de bekers|Acompanhe os copos
-Where’s the star? Tap a cup|Waar is de ster? Tik op een beker|Onde está a estrela? Toque num copo
-You found it!|Gevonden!|Você achou!
-There it is! Try again|Daar is hij! Probeer opnieuw|Ali está! Tente de novo
-Slide the trampoline under me|Schuif de trampoline onder me|Mova a cama elástica para baixo de mim
-Star bonus! · {0} in a row|Sterbonus! · {0} op rij|Bônus de estrela! · {0} em série
-Nice catch! · {0} in a row|Mooi! · {0} op rij|Boa! · {0} em série
-Soft landing! Tap for another jump|Zacht geland! Tik voor nog een sprong|Que pouso! Toque para pular de novo
-Turn over two matching cards|Draai twee dezelfde kaarten om|Vire duas cartas iguais
-Psst… try this one|Psst… probeer deze|Psiu… tente esta
-All four pairs!|Alle vier gevonden!|Os quatro pares!
-You found a pair! · {0} / 4|Een paar! · {0} / 4|Um par! · {0} / 4
-Let’s remember those two|Onthoud deze twee|Vamos lembrar dessas duas
-Find a matching pair|Zoek een paar|Ache um par
+Echo four beats|Herhaal vier slagen|Repete quatro batidas
+Star scout|Sterrenzoeker|À procura de estrelas
+Find three stars|Vind drie sterren|Encontra três estrelas
+Sky high|Hemelhoog|Até ao céu
+Bounce five times|Spring vijf keer|Dá cinco saltos
+Snack pal|Smulmaatje|Bom garfo
+Guess four cravings|Raad vier hapjes|Adivinha quatro petiscos
+Twins|Tweeling|Gémeos
+Match four pairs|Vind vier paren|Encontra quatro pares
+Flick the ball or tap to throw|Veeg of tik om te gooien|Toca ou desliza o dedo para lançar a bola
+Tap or flick to throw again|Tik of veeg om weer te gooien|Toca ou desliza o dedo para voltar a lançar
+Lead the way · Tap a firefly to hop|Tik op een vuurvliegje om te springen|Toca num pirilampo para eu saltar
+Watch the drums light up|Kijk welke trommels oplichten|Vê que tambores se iluminam
+Your turn · {0} / {1}|Jij bent · {0} / {1}|É a tua vez · {0} / {1}
+Let’s hear it together again|Nog een keer samen luisteren|Vamos ouvir outra vez
+Perfect match!|Helemaal goed!|Acertaste em tudo!
+Follow the star|Volg de ster|Segue a estrela
+Watch the shuffle|Volg de bekers|Segue os copos com atenção
+Where’s the star? Tap a cup|Waar is de ster? Tik op een beker|Onde está a estrela? Toca num copo
+You found it!|Gevonden!|Encontraste-a!
+There it is! Try again|Daar is hij! Probeer opnieuw|Está ali! Tenta outra vez
+Slide the trampoline under me|Schuif de trampoline onder me|Põe o trampolim por baixo de mim
+Star bonus! · {0} in a row|Sterbonus! · {0} op rij|Bónus de estrela! · {0} de seguida
+Nice catch! · {0} in a row|Mooi! · {0} op rij|Boa! · {0} de seguida
+Soft landing! Tap for another jump|Zacht geland! Tik voor nog een sprong|Que aterragem! Toca para eu saltar outra vez
+Turn over two matching cards|Draai twee dezelfde kaarten om|Vira duas cartas iguais
+Psst… try this one|Psst… probeer deze|Pssst… experimenta esta
+All four pairs!|Alle vier gevonden!|Encontraste os quatro pares!
+You found a pair! · {0} / 4|Een paar! · {0} / 4|Encontraste um par! · {0} / 4
+Let’s remember those two|Onthoud deze twee|Vamos decorar estas duas
+Find a matching pair|Zoek een paar|Encontra um par
 Where’s the other one?|Waar is de andere?|Onde está a outra?
-Remember my favorite snack|Onthoud mijn hapje|Lembre do meu doce favorito
-Remember the order|Onthoud de volgorde|Lembre da ordem
-Feed me in order|Geef ze in de juiste volgorde|Dê os doces na ordem
-Tap a plate or drag a snack to me|Tik op een bord of sleep het hapje|Toque no prato ou arraste o doce
-Yum! You remembered!|Lekker! Je wist het nog!|Oba! Você lembrou!
-What was next?|Wat kwam daarna?|Qual era o próximo?
-Take another peek|Kijk nog eens|Olhe de novo
+Remember my favorite snack|Onthoud mijn hapje|Decora o meu petisco preferido
+Remember the order|Onthoud de volgorde|Decora a ordem
+Feed me in order|Geef ze in de juiste volgorde|Dá-me os doces pela ordem certa
+Tap a plate or drag a snack to me|Tik op een bord of sleep het hapje|Toca num prato ou arrasta um doce até mim
+Yum! You remembered!|Lekker! Je wist het nog!|Que bom! Lembraste-te!
+What was next?|Wat kwam daarna?|O que vinha a seguir?
+Take another peek|Kijk nog eens|Espreita outra vez
 A different one, please|Een andere, graag|Outro, por favor
 Mmm…|Mmm…|Humm…
+treat eaten|hapje gegeten|doce comido
+Yum! One treat eaten.|Lekker! Eén hapje gegeten.|Que bom! Já comi um doce.
+Crest needs WebGL 2. Open in the latest Chrome with graphics acceleration enabled.|Crest heeft WebGL 2 nodig. Open de nieuwste versie van Chrome met grafische versnelling ingeschakeld.|O Crest precisa do WebGL 2. Abre o jogo na versão mais recente do Chrome com a aceleração gráfica ativada.
+Crest couldn’t start. Reopen this page in the latest Chrome.|Crest kon niet starten. Open deze pagina opnieuw in de nieuwste versie van Chrome.|Não foi possível iniciar o Crest. Volta a abrir esta página na versão mais recente do Chrome.
+Meet Crest, a tiny teal pet who loves candy, belly rubs and dancing.|Maak kennis met Crest, een klein blauwgroen vriendje dat dol is op snoepjes, buikknuffels en dansen.|Conhece o Crest, um bichinho verde-azulado que adora doces, festinhas na barriga e dançar.
 `.trim().split('\n')){
   const [en,nl,pt]=line.split('|');strings[en]=[nl,pt];
 }
 export const guides=[
-  ['paw','Play together','Samen spelen','Brincar juntos','Tap the paw for activities. Tap the toy Crest brings to play.','Tik op het pootje voor het menu. Tik op het speelgoed dat Crest brengt om mee te spelen.','Toque na pata para ver o menu. Toque no brinquedo que Crest trouxer para brincar.'],
-  ['sweet','Treats','Lekkernijen','Doces','Tap the sky to drop a treat or choose one under Feed.','Tik in de lucht voor iets lekkers of kies een hapje bij Voeren.','Toque no céu para dar um doce ou escolha um em Comida.'],
-  ['paw','Touch & cuddle','Aaien en knuffelen','Carinho e cócegas','Tap a foot for a high five. Tickle it for giggles. Rub the belly for a purr. Drag up to lift or tap twice to jump.','Tik op een voetje voor een high five. Kietel het voor gegiechel. Aai de buik om gespin te horen. Sleep omhoog om op te tillen of tik twee keer voor een sprong.','Toque no pé para bater aqui. Faça cócegas para ouvir risadas ou acaricie a barriga para ouvir um ronronar. Arraste para cima para levantar ou toque duas vezes para pular.'],
-  ['dance','Make music','Samen muziek maken','Fazer música','Choose a song under Dance. Tap or swipe along. Pause after a few beats to hear Crest answer.','Kies een liedje bij Dansen. Tik of veeg mee. Pauzeer na een paar tellen om Crest te horen antwoorden.','Escolha uma música em Dançar. Toque ou deslize no ritmo. Faça uma pausa e ouça a resposta de Crest.'],
-  ['ball','Catch & bubbles','Vangen en bellen','Bola e bolhas','Flick or tap to throw. Pop bubbles together or tap the sky to make more.','Veeg of tik om te gooien. Prik samen bellen of tik in de lucht voor meer.','Deslize ou toque para jogar a bola. Estoure bolhas ou toque no céu para criar mais.'],
-  ['firefly','Fireflies','Vuurvliegjes','Vagalumes','Guide a jump with your finger or tilt to run.','Leid een sprong met je vinger of kantel om te rennen.','Guie o salto com o dedo ou incline para correr.'],
-  ['drum','Echo','Echo','Eco','Watch the drums light up, then repeat the rhythm.','Kijk welke trommels oplichten en doe het ritme na.','Veja os tambores acenderem e repita o ritmo.'],
-  ['cup','Cups','Bekers','Copos','Follow the star, then tap the cup it’s hiding under.','Volg de ster en tik op de beker waaronder hij zit.','Siga a estrela e toque no copo que a esconde.'],
-  ['trampoline','Bounce','Stuiter','Saltos','Slide the trampoline to catch Crest. Bounce off the sides to steer.','Vang Crest met de trampoline. Spring vanaf de rand om te sturen.','Mova a cama elástica para pegar Crest. Use as bordas para mudar de direção.'],
-  ['berry','Cravings','Trek','Lanches','Remember the snack. Tap a plate or drag a treat to Crest.','Onthoud het hapje. Tik op een bord of sleep het hapje naar Crest.','Lembre do doce. Toque no prato ou arraste o doce até Crest.'],
-  ['cards','Pairs','Paren','Pares','Flip two cards at a time to find the matching pairs.','Draai telkens twee kaarten om en vind de paren.','Vire duas cartas de cada vez para encontrar os pares.'],
-  ['tricks','Tricks','Trucjes','Truques','Try Peekaboo, Sneeze and more. Tap a sleepy pet to wake up.','Probeer Kiekeboe, Nies en meer. Tik om je maatje te wekken.','Experimente Cadê?, Espirrar e outros truques. Toque para acordar Crest.'],
-  ['star','Phone motion','Beweging','Movimento','Tilt to lean or roll the ball. Shake gently for a spin.','Kantel om te leunen of de bal te rollen. Schud zachtjes voor een draai.','Incline para mover o corpo ou a bola. Agite de leve para girar.'],
-  ['heart','Memories','Herinneringen','Lembranças','Tap the name for friendship progress and stickers. The camera saves a photo.','Tik op de naam voor jullie vriendschap en stickers. Maak een foto met de camera.','Toque no nome para ver a amizade e os adesivos. Use a câmera para tirar uma foto.']
+  ['paw','Play together','Samen spelen','Brincar juntos','Tap the paw for activities. Tap the toy Crest brings to play.','Tik op het pootje voor het menu. Tik op het speelgoed dat Crest brengt om mee te spelen.','Toca na patinha para abrir o menu. Se o Crest te trouxer um brinquedo, toca nele para começar a jogar.'],
+  ['sweet','Treats','Lekkernijen','Guloseimas','Tap the sky to drop a treat or choose one under Feed.','Tik in de lucht voor iets lekkers of kies een hapje bij Voeren.','Toca no céu para fazer cair um doce ou escolhe uma guloseima em «Dar comida».'],
+  ['paw','Touch & cuddle','Aaien en knuffelen','Mimos e cócegas','Tap a foot for a high five. Tickle it for giggles. Rub the belly for a purr. Drag up to lift or tap twice to jump.','Tik op een voetje voor een high five. Kietel het voor gegiechel. Aai de buik om gespin te horen. Sleep omhoog om op te tillen of tik twee keer voor een sprong.','Toca num pezinho para dar mais cinco. Faz-lhe cócegas para o ouvires rir ou festinhas na barriga para o ouvires ronronar. Arrasta-o para cima para lhe pegares ao colo ou toca duas vezes para ele saltar.'],
+  ['dance','Make music','Samen muziek maken','Fazer música','Choose a song under Dance. Tap or swipe along, then pause to hear Crest answer. Open Music to switch songs or stop.','Kies een liedje bij Dansen. Tik of veeg mee en pauzeer om Crest te horen antwoorden. Open Muziek om van liedje te wisselen of te stoppen.','Escolhe uma música em «Dançar». Toca no ecrã ou desliza o dedo ao ritmo da música. Faz uma pausa para ouvires o Crest responder. Abre «Música» para mudares de música ou parares.'],
+  ['ball','Catch & bubbles','Vangen en bellen','Bola e bolhas','Flick or tap to throw. Pop bubbles together or tap the sky to make more.','Veeg of tik om te gooien. Prik samen bellen of tik in de lucht voor meer.','Toca no ecrã ou desliza o dedo para lançar a bola. Rebenta bolhas com o Crest e toca no céu para fazer mais.'],
+  ['firefly','Fireflies','Vuurvliegjes','Pirilampos','Guide a jump with your finger or tilt to run.','Leid een sprong met je vinger of kantel om te rennen.','Guia o salto com o dedo ou inclina o telemóvel para o Crest correr.'],
+  ['drum','Echo','Echo','Eco','Watch the drums light up, then repeat the rhythm.','Kijk welke trommels oplichten en doe het ritme na.','Vê que tambores se iluminam e repete o ritmo.'],
+  ['cup','Cups','Bekers','Copos','Follow the star, then tap the cup it’s hiding under.','Volg de ster en tik op de beker waaronder hij zit.','Segue a estrela e toca no copo que a esconde.'],
+  ['trampoline','Bounce','Stuiter','Saltos','Slide the trampoline to catch Crest. Bounce off the sides to steer.','Vang Crest met de trampoline. Spring vanaf de rand om te sturen.','Move o trampolim para apanhar o Crest. Usa as pontas do trampolim para mudar a direção do salto.'],
+  ['berry','Cravings','Trek','Petiscos','Remember the snack. Tap a plate or drag a treat to Crest.','Onthoud het hapje. Tik op een bord of sleep het hapje naar Crest.','Decora os petiscos que o Crest te pede. Toca num prato ou arrasta um petisco até ele.'],
+  ['cards','Pairs','Paren','Pares','Flip two cards at a time to find the matching pairs.','Draai telkens twee kaarten om en vind de paren.','Vira duas cartas de cada vez até encontrares todos os pares.'],
+  ['tricks','Tricks','Trucjes','Truques','Try Peekaboo, Sneeze and more. Tap a sleepy pet to wake up.','Probeer Kiekeboe, Nies en meer. Tik om je maatje te wekken.','Experimenta o «Cu-cu!», o «Espirrar» e os outros truques. Se o Crest adormecer, toca nele para o acordares.'],
+  ['star','Phone motion','Beweging','Movimento do telemóvel','Tilt to lean or roll the ball. Shake gently for a spin.','Kantel om te leunen of de bal te rollen. Schud zachtjes voor een draai.','Inclina o telemóvel para o Crest se inclinar ou para fazeres rolar a bola. Abana-o de leve para o Crest dar uma volta.'],
+  ['heart','Memories','Herinneringen','Recordações','Tap the name for friendship progress and stickers. The camera saves a photo.','Tik op de naam voor jullie vriendschap en stickers. Maak een foto met de camera.','Toca no nome para veres o nível de amizade e os autocolantes que já tens. Toca na máquina fotográfica para tirar uma fotografia.']
 ];
 export function guideEntries(){
-  const n=['en','nl','pt'].indexOf(lang);
+  const n=['en','nl','pt-PT'].indexOf(lang);
   return guides.map(row=>[row[0],row[1+n],row[4+n]]);
 }

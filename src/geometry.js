@@ -2,14 +2,12 @@ import * as T from 'three';
 import {PI,TAU,sin,cos,sqrt,max,min,abs,seeded,mix} from './math.js';
 
 const vec=(x=0,y=0,z=0)=>new T.Vector3(x,y,z);
-let sphere=new T.SphereGeometry(1,30,20);
-let smallSphere=new T.SphereGeometry(1,16,12);
-let lite=false;
+let sphere,smallSphere,lite;
 export function meshDetail(simplify) {
+  if(lite===simplify)return;
   lite=simplify;
-  if(simplify){
-    sphere=new T.SphereGeometry(1,18,12);smallSphere=new T.SphereGeometry(1,9,7);
-  }
+  sphere=new T.SphereGeometry(1,lite?18:30,lite?12:20);
+  smallSphere=new T.SphereGeometry(1,lite?9:16,lite?7:12);
 }
 export function attach(parent,object,x=0,y=0,z=0){
   parent.add(object);object.position.set(x,y,z);return object;
@@ -34,13 +32,13 @@ function sheet(m,n){
 
 export const radiusAt = y => max(0,1-abs(y)**2.23)**.48*(1-.182*y);
 export const depthAt = (x,y) => .884*sqrt(max(0,radiusAt(y)**2-(x/1.032)**2));
-export function bodyPoint(a,y) {
+export function bodyPoint(a,y,out=vec()) {
   const r=radiusAt(y);
-  return vec(1.032*r*sin(a),y,.884*r*cos(a));
+  return out.set(1.032*r*sin(a),y,.884*r*cos(a));
 }
-function bodyNormal(a,y) {
+function bodyNormal(a,y,out=vec()) {
   const v=(radiusAt(min(1,y+.0001))-radiusAt(max(-1,y-.0001)))/.0002;
-  return vec(sin(a)/1.032,-v,cos(a)/.884).normalize();
+  return out.set(sin(a)/1.032,-v,cos(a)/.884).normalize();
 }
 export function pear() {
   const m=lite?36:78,n=lite?24:56,g=sheet(m,n);
@@ -56,15 +54,17 @@ export function pear() {
 export function down(strands=26000) {
   const g=new T.BufferGeometry(),r=seeded(885);
   const position=new Float32Array(strands*9),normal=new Float32Array(strands*9),uv=new Float32Array(strands*6);
+  const N=vec(),P=vec(),tangent=vec(),B=vec(),side=vec(),tip=vec(),left=vec();
   for(let k=0;k<strands;k++){
     const a=TAU*(r()-.5),y=r()*2-1;
-    const N=bodyNormal(a,y),P=bodyPoint(a,y),T=vec(cos(a),0,-sin(a)).normalize();
-    const B=vec().crossVectors(N,T).normalize();
+    bodyNormal(a,y,N);bodyPoint(a,y,P);
+    tangent.set(cos(a),0,-sin(a)).normalize();
+    B.crossVectors(N,tangent).normalize();
     const len=.008+r()**3*.017;
-    const side=vec().copy(T).multiplyScalar(.002+r()*.0042).applyAxisAngle(N,r()*PI);
-    const tip=P.clone().addScaledVector(N,len).addScaledVector(T,(r()-.5)*.021).addScaledVector(B,(r()-.75)*.022);
+    side.copy(tangent).multiplyScalar(.002+r()*.0042).applyAxisAngle(N,r()*PI);
+    tip.copy(P).addScaledVector(N,len).addScaledVector(tangent,(r()-.5)*.021).addScaledVector(B,(r()-.75)*.022);
     P.addScaledVector(N,-.002);
-    P.clone().sub(side).toArray(position,k*9);P.add(side).toArray(position,k*9+3);tip.toArray(position,k*9+6);
+    left.copy(P).sub(side).toArray(position,k*9);P.add(side).toArray(position,k*9+3);tip.toArray(position,k*9+6);
     const f=r();
     for(let i=0;i<3;i++){
       N.toArray(normal,k*9+i*3);uv[k*6+i*2]=f;uv[k*6+i*2+1]=i===2?.99:0;
@@ -96,12 +96,16 @@ export class Limb extends T.Mesh{
   constructor(parent,material,segments=22,rings=12) {
     super(sheet(segments,rings+12),material);
     this.segments=segments;this.rings=rings;
+    this.cosines=Float64Array.from({length:segments+1},(_,i)=>cos(TAU*i/segments));
+    this.sines=Float64Array.from({length:segments+1},(_,i)=>sin(TAU*i/segments));
+    const {position,normal}=this.geometry.attributes;
+    position.setUsage(T.DynamicDrawUsage);normal.setUsage(T.DynamicDrawUsage);
     this.a=vec();this.b=vec();this.mid=vec();this.curve=vec();
     this.frustumCulled=false;parent.add(this);
-    this.ref=vec();this.axis=vec();this.tan=vec();this.u=vec();this.v=vec();this.at=vec();this.nr=vec();
+    this.ref=vec();this.axis=vec();this.tan=vec();this.u=vec();this.v=vec();this.at=vec();
   }
   bend(x1,y1,z1,x2,y2,z2,dx,dy,dz,radius,tip=radius) {
-    const {a,b,curve,ref,axis,tan,u,v,at,nr,geometry:g,rings:n,segments:m}=this;
+    const {a,b,curve,ref,axis,tan,u,v,at,cosines,sines,geometry:g,rings:n,segments:m}=this;
     a.set(x1,y1,z1);b.set(x2,y2,z2);curve.set(dx,dy,dz);
     axis.subVectors(b,a);
     ref.set(0,0,1);
@@ -116,13 +120,12 @@ export class Limb extends T.Mesh{
       u.crossVectors(ref,tan).normalize();
       v.crossVectors(tan,u);
       const angle=(j<0?j:j>n?j-n:0)*PI/12;
-      const r=mix(radius,tip,t)*(1-.035*sin(t*PI));
+      const r=mix(radius,tip,t)*(1-.035*sin(t*PI)),ca=cos(angle),sa=sin(angle);
       for(let i=0;i<=m;i++){
-        const theta=TAU*i/m,k=(j+6)*(m+1)+i;
-        nr.copy(u).multiplyScalar(cos(theta)).addScaledVector(v,sin(theta))
-          .multiplyScalar(cos(angle)).addScaledVector(tan,sin(angle));
-        normal.setXYZ(k,nr.x,nr.y,nr.z);
-        position.setXYZ(k,at.x+nr.x*r,at.y+nr.y*r,at.z+nr.z*r);
+        const k=(j+6)*(m+1)+i,c=cosines[i]*ca,s=sines[i]*ca;
+        const x=u.x*c+v.x*s+tan.x*sa,y=u.y*c+v.y*s+tan.y*sa,z=u.z*c+v.z*s+tan.z*sa;
+        normal.setXYZ(k,x,y,z);
+        position.setXYZ(k,at.x+x*r,at.y+y*r,at.z+z*r);
       }
     }
     position.needsUpdate=normal.needsUpdate=true;

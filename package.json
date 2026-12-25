@@ -11,9 +11,13 @@
     "dev": "node tools/build.mjs --watch",
     "test": "node --test --test-isolation=none tests/*.test.mjs",
     "check:browser": "node tests/browser.mjs",
+    "check:updates": "node tests/update.mjs",
+    "check:portugal": "node tools/build.mjs --test && node tests/portugal.mjs",
+    "check:performance": "node tools/build.mjs --test && node tests/phone-performance.mjs",
     "check:pwa": "node tests/pwa.mjs",
     "check:install": "node tests/installed.mjs",
-    "publish:files": "npm run pages && node tools/publish-files.mjs"
+    "publish:files": "npm run pages && node tools/publish-files.mjs",
+    "apk": "bash android/build.sh"
   },
   "dependencies": {
     "three": "0.181.2",

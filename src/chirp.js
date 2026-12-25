@@ -2,6 +2,7 @@
 // 'pu' always goes up at the end of a question. Doubling a call adds emphasis.
 export const phrases={
   home:['Mi-lu-pu?', 'Can I live on your phone?', 'mi lu pu', 'heart'],
+  update:['Mi-ki-pu?', 'I found an update! Try it with me?', 'mi ki pu', 'tricks'],
   hello:['Mi-bi!','Hello, friend!','mi bi','pose-wave'],
   ask:['Rri-pu?','Play with me?','rri pu','ball'],
   wonder:['Mi rri-pu?','Can we play together?','mi rri pu','bubbles'],

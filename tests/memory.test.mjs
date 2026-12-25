@@ -40,7 +40,7 @@ test('independent earned rewards accumulate and personal bests stay at the highe
   app.stars+=3;app.echo=5;app.lang='pt';app.tricks.push('jump');app.candies++;
   saveMemory(tab);saveMemory(app);saveMemory(tab);
   assert.equal(tab.candies,52);assert.equal(tab.stars,25);assert.equal(tab.echo,6);
-  assert.equal(tab.lang,'pt');assert.equal(tab.hat,'star');
+  assert.equal(tab.lang,'pt-PT');assert.equal(tab.hat,'star');
 });
 test('malformed snapshots and old progress cannot erase the current score',t=>{
   const {values}=setup(t);

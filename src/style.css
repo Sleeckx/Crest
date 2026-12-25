@@ -357,6 +357,10 @@ body.playing #fab,body.selecting #fab{display:none}
 body.playing #dockWrap{display:none}
 body.selecting #tray{z-index:2}
 #tray .dismiss{--button:38px}
+#stopSong{display:flex;align-items:center;gap:7px;min-height:40px;padding:0 15px;border-radius:22px;background:#ffe0e4;color:#9e3555;font-size:16px;font-weight:600}
+#stopSong::before{content:"";width:10px;height:10px;border-radius:2px;background:currentColor}
+.song[aria-pressed=true]::after{content:"";position:absolute;top:-5px;right:-5px;width:18px;height:18px;background:#12847c;border:3px solid #fffaf0;border-radius:50%;box-shadow:0 2px 3px #8f38522b}
+.song[aria-pressed=true]::before{content:"";position:absolute;z-index:1;top:2px;right:2px;width:10px;height:6px;border:solid white;border-width:0 0 2px 2px;transform:rotate(-45deg)}
 #tray{bottom:calc(var(--bottom) + clamp(14px,3vh,35px))}
 #choices .tile{border-radius:24%}
 #tray[data-tray="play"] .tile{min-height:64px}
@@ -427,7 +431,13 @@ body.calm #invitation{animation:none}
 #choices .tile span,.song span{max-width:100%}
 #tray[data-tray="play"] .tile[data-choice="flies"] span{font-size:.902em}
 #tray[data-tray="tricks"] .tile[data-choice="peekaboo"] span{font-size:.93em}
-.language select{font:inherit;font-size:16px;padding:8px 7px;min-height:42px;border:0;border-radius:14px;color:#10696b;background:#d9f3eb;max-width:58%}
+.language select{font:inherit;font-size:16px;padding:8px 7px;min-height:42px;border:0;border-radius:14px;color:#10696b;background:#d9f3eb;max-width:68%;min-width:0}
+@media(max-width:390px){.language select{font-size:clamp(13px,3.8vw,15px)}.line.language{gap:7px}}
+@media(max-width:360px){.language .glyph{display:none}.language select{max-width:73%}}
+:lang(pt) .tile[data-choice="phones"] span{font-size:clamp(10.5px,2.85vw,15px);letter-spacing:-.036em}
+@media (orientation:portrait){
+  :lang(pt) #tray[data-tray="outfit"] .tile{width:min(27vw,122px)}
+}
 .vocab img{width:37px;height:37px}.vocab .line{padding:9px 5px}
 .vocab .line:active{background:#ffe5ed;border-radius:15px}
 #welcome,#pawTrail{position:absolute;pointer-events:none}

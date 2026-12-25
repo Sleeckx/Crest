@@ -7,9 +7,14 @@ import {phrases,pronounce} from '../src/chirp.js';
 import {existsSync} from 'node:fs';
 
 test('phone languages, region tags, manual selection and English default',()=>{
-  for(const [language,expect] of [['pt-BR','pt'],['pt-PT','pt'],['NL_be','nl'],['nl-NL','nl'],['en-US','en'],['zh-Hans','en'],['', 'en'],[null,'en']])
+  for(const [language,expect] of [['pt-BR','pt-PT'],['pt-PT','pt-PT'],['pt','pt-PT'],['NL_be','nl'],['nl-NL','nl'],['en-US','en'],['zh-Hans','en'],['', 'en'],[null,'en']])
     assert.equal(resolveLanguage('auto',language),expect);
-  assert.equal(resolveLanguage('pt','nl-NL'),'pt');
+  for(const tag of ['pt','pt-PT']){
+    assert.equal(resolveLanguage(tag,'nl-NL'),'pt-PT');
+    assert.equal(normalize({lang:tag}).lang,'pt-PT');
+  }
+  assert.equal(strings.Settings[1],'Definições');
+  assert.equal(strings['Can I live on your phone?'][1],'Posso viver no teu telemóvel?');
   assert.equal(normalize({lang:'xyz'}).lang,'auto');
   assert.equal(normalize({lang:'nl'}).lang,'nl');
   for(const [msg,s] of Object.entries(strings)){

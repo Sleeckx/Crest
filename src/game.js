@@ -14,7 +14,8 @@ export class Game {
     this.events=events;
     this.animator=new Animator();this.clock=0;this.x=0;this.air=0;this.id=0;
     this.feelings=new Personality();
-    if(memory.lastSeen>0)this.feelings.away((Date.now()-memory.lastSeen)/1000);
+    // Only visible, unoccupied play time contributes to loneliness.
+    if(memory.lastSeen>0&&!memory.calm)this.feelings.reunion=.85;
     this.tiltX=this.tiltY=this.vx=this.vy=this.rubs=this.flourish=this.night=0;
     this.dim=0;this.tint=[0,0,0];this.stride=0;this.speed=0;this.facing=1;
     this.inviting=false;this.introTime=0;this.pawTime=-1;this.showPaw=false;this.firstTap=true;this.jam=null;
@@ -22,7 +23,7 @@ export class Game {
     this.nextEmote=6;this.idleSince=0;this.touch=null;this.pointer=null;
     this.nextAsk=rand(14,22);this.lastGame=null;this.returnX=0;
     this.pose=this.animator.current;
-    this.begin(memory.calm||this.feelings.bored>.2?'idle':'hi',{side:-1,auto:true});
+    this.begin(memory.calm?'idle':'hi',{side:-1,auto:true});
   }
   get hat(){return this.memory.hat}
   get calm(){return this.memory.calm}
@@ -48,10 +49,24 @@ export class Game {
     }
     if(this.name==='idle'&&this.action.pending)this.action.pending=null;
   }
-  away(seconds) {
-    if(this.asleep||this.dancing||this.gameActive)return;
-    this.feelings.away(seconds);
-    if(this.feelings.bored>.1&&!this.busy)this.begin('idle');
+  resume(seconds) {
+    // Don't turn time with the phone locked into waiting for the player.
+    // Also leave a dance, a nap, an airborne pet or a game exactly in progress.
+    const waiting=this.feelings.bored>0;
+    this.feelings.attend();
+    this.animator.lonely=this.animator.bored=0;
+    if(this.asleep||this.dancing||this.busy||this.air||this.touch||this.treats.length)return;
+    if(!waiting&&seconds<12)return;
+    if(this.name!=='idle'&&!this.action.auto)return;
+    if(waiting){
+      this.sound.hush?.();
+      this.animator=new Animator();
+      this.pose=this.animator.current;
+    }
+    const greet=!this.calm&&!this.events.panel?.();
+    this.feelings.reunion=greet?.95:0;
+    this.nextAsk=max(this.nextAsk,this.clock+14);
+    this.begin(greet?'hi':'idle',{auto:true,returning:true,side:this.x>0?-1:1});
   }
   askToPlay(){
     const wish=this.feelings.wish(games,this.memory,this.lastGame);
@@ -357,6 +372,7 @@ export class Game {
     const burst=(type,y,count,z)=>this.fx.spawn(type,x,y,count,z);
     if(n==='hi'||n==='wave'){
       if(at(.31)&&n==='wave')s.say('hello',.43);
+      if(at(.31)&&a.returning)s.say('back',.323,1.04);
       if(at(.574))this.fx.spawn('heart',x+a.side*.92,1.78,2,.661);
       if(at(1.22))this.fx.spawn('twinkle',x+a.side*1.04,1.54,4,.65);
     }
@@ -483,7 +499,7 @@ export class Game {
         this.feelings.notice('food');
         this.award(3,m=>m.candies++);
         this.events.fed?.(a.treat.kind);
-        this.announce(tr('Yum! {0} treats eaten.',m.candies));
+        this.announce(m.candies===1?tr('Yum! One treat eaten.'):tr('Yum! {0} treats eaten.',m.candies));
       }
       if(at(1.34)){s.say('yum',.302,1.07);burst('heart',1.661,3,.847)}
     }

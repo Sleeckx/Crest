@@ -110,11 +110,16 @@ function accessories(body,toy) {
 // The model pivot is in the belly, so hands, face and crown move as a unit.
 // Feet use their own root to allow planted steps and full-body spins.
 export class Puppet {
-  constructor(canvas,{lite=false}={}){
-    this.lite=lite;meshDetail(lite);
-    const context=canvas.getContext('webgl2',{alpha:true,antialias:!lite,premultipliedAlpha:true,powerPreference:'low-power',preserveDrawingBuffer:false});
+  constructor(canvas,{lite,modest=false}={}){
+    const antialias=!lite&&!modest;
+    const context=canvas.getContext('webgl2',{alpha:true,antialias,premultipliedAlpha:true,powerPreference:'low-power',preserveDrawingBuffer:false});
     if(!context)throw new Error('WebGL2 unavailable');
-    this.renderer=new T.WebGLRenderer({canvas,context,alpha:true,antialias:!lite});
+    if(lite===undefined){
+      const ext=context.getExtension('WEBGL_debug_renderer_info');
+      lite=!!ext&&/swiftshader|llvmpipe|softpipe|software|basic render/i.test(context.getParameter(ext.UNMASKED_RENDERER_WEBGL));
+    }
+    this.lite=lite;meshDetail(lite);
+    this.renderer=new T.WebGLRenderer({canvas,context,alpha:true,antialias});
     this.scene=new T.Scene();
     this.camera=new T.OrthographicCamera(-1.92,1.92,3.26,-.58,.1,18);
     this.camera.position.z=7;
@@ -166,13 +171,16 @@ export class Puppet {
     this.band=instruments(this.root,toy);
     this.lastHat='';
   }
-  resize(unit,dpr) {
+  resize(unit,dpr,fibres=Infinity) {
+    const fur=this.fleece.geometry;
+    fur.setDrawRange(0,min(fur.attributes.position.count,3*fibres));
     const size=max(128,min(1120,Math.round(3.84*unit*dpr)));
     if(this.canvas.width!==size)this.renderer.setSize(size,size,false);
   }
   place(x,y,unit) {
-    const s=3.84*unit;
-    this.canvas.style.width=this.canvas.style.height=s+'px';
+    if(this.lastUnit===unit&&this.lastX===x&&this.lastY===y)return;
+    if(this.lastUnit!==unit)this.canvas.style.width=this.canvas.style.height=3.84*unit+'px';
+    this.lastUnit=unit;this.lastX=x;this.lastY=y;
     this.canvas.style.transform='translate3d('+(x-1.92*unit)+'px,'+(y-3.26*unit)+'px,0)';
   }
   pose(p) {

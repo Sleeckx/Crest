@@ -36,10 +36,16 @@ export function armRadius(p,arm,t){
 // Solve a conservative swept capsule against each round foot. The check is applied
 // after blending so crossing between two individually safe poses is also safe.
 export function footClearance(p,arm,i,samples=16) {
+  // Transform the quadratic once. Its curvature is a direction, so the
+  // belly's translation only applies to the two endpoints.
+  const a=bellyPoint(p,...arm.a),b=bellyPoint(p,...arm.b),c=bellyPoint(p,...arm.c);
+  c[0]-=p.bend;c[1]-=p.bodyY;
   const f=p.feet[i];let lift=0;
   for(let k=0;k<=samples;k++){
-    const t=k/samples,[x,y,z]=bellyPoint(p,...pointOn(arm,t));
-    const dx=x-f[0],dz=z-f[2],r=armRadius(p,arm,t)+.327;
+    const t=k/samples,h=4*t*(1-t);
+    const dx=mix(a[0],b[0],t)+c[0]*h-f[0];
+    const y=mix(a[1],b[1],t)+c[1]*h;
+    const dz=mix(a[2],b[2],t)+c[2]*h-f[2],r=armRadius(p,arm,t)+.327;
     const required=r*r-dx*dx-dz*dz;
     if(required>0)lift=max(lift,f[1]+sqrt(required)-y);
   }
