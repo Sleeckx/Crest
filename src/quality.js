@@ -1,12 +1,13 @@
-// The score is measured from frames delivered to the game, including time
-// spent waiting for the GPU. Device hints only choose the starting settings.
-const levels=[
-  {background:2.3, foreground:2.3, pet:2.56, fibres:30500},
-  {background:1.6, foreground:1.8, pet:2,    fibres:12000},
-  {background:1.2, foreground:1.4, pet:1.55, fibres:4600},
-  {background:1,   foreground:1.1, pet:1.18, fibres:1350}
+// Sample the frames Chrome actually delivered, including time waiting for
+// the GPU. Device hints only determine where we start.
+export const profiles=[
+  {background:2.3, foreground:2.3, pet:2.56, fibres:30500, particles:1,   shadow:'soft',   lights:'full'},
+  {background:1.6, foreground:1.8, pet:2,    fibres:12000, particles:.84, shadow:'soft',   lights:'full'},
+  {background:1.1, foreground:1.4, pet:1.55, fibres:4200,  particles:.65, shadow:'simple', lights:'light'},
+  {background:.9,  foreground:1.1, pet:1.18, fibres:1000,  particles:.46, shadow:'simple', lights:'light'},
+  {background:.72, foreground:.93, pet:.96,  fibres:0,     particles:.32, shadow:'simple', lights:'low'},
+  {background:.55, foreground:.8,  pet:.78,  fibres:0,     particles:.21, shadow:'simple', lights:'low'}
 ];
-
 export function modestDevice({deviceMemory,hardwareConcurrency}){
   return deviceMemory<=4||hardwareConcurrency<=4;
 }
@@ -15,34 +16,39 @@ export class RenderQuality {
     this.level=start;
     this.fps=0;
     this.recovery=6000;
+    this.probing=false;
     this.reset();
   }
-  get settings(){return levels[this.level]}
+  get settings(){return profiles[this.level]}
   reset(){
-    this.total=this.count=this.late=this.good=0;
+    this.total=this.count=this.late=this.overBudget=this.good=0;
   }
   sample(ms){
-    // Ignore app resumes, suspended frames and an occasional long stall.
+    // Avoid decisions based on a single stall, resume or context restore.
     if(!(ms>0)||ms>750){this.reset();return false}
-    this.total+=ms;
-    this.count++;
+    this.total+=ms;this.count++;
     if(ms>23)this.late++;
-    if(this.total<900||this.count<8)return false;
-
+    // A regular 30 Hz display reports 33.3 or 33.4 ms. Allow for jitter.
+    if(ms>35)this.overBudget++;
+    const emergency=this.total>=285&&this.count>=5&&this.overBudget>=this.count*.45;
+    if(!emergency&&(this.total<860||this.count<8))return false;
     const fps=this.fps=1000*this.count/this.total;
     const late=this.late/this.count;
+    const missed=this.overBudget/this.count;
     const elapsed=this.total;
-    this.count=this.late=this.total=0;
+    this.count=this.late=this.overBudget=this.total=0;
     const previous=this.level;
-    if(fps<46&&late>.2){
-      // Drop promptly under load. If a probe immediately costs frames,
-      // lengthen the next stable interval to avoid oscillating on the edge.
+    const struggling=fps<29&&missed>.12;
+    const headroom=fps<46&&late>.2&&previous<2;
+    if(struggling||headroom){
       if(this.probing)this.recovery=Math.min(48000,this.recovery*2);
-      this.level=Math.min(levels.length-1,previous+(fps<22?2:1));
+      this.level=Math.min(profiles.length-1,previous+(struggling&&fps<23?2:1));
       this.probing=false;this.good=0;
-    }else if(previous>0&&fps>=55&&late<.06){
+    }else if(previous>0&&fps>=(previous>3?42:55)&&late<(previous>3?.46:.06)){
+      // Wait several healthy windows before restoring detail. Recover the
+      // sharper face first, then return to the full effects more cautiously.
       this.good+=elapsed;
-      if(this.good>=this.recovery){
+      if(this.good>=(previous>3?this.recovery*.5:this.recovery)){
         this.level--;this.good=0;this.probing=true;
       }
     }else this.good=0;

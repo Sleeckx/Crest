@@ -116,15 +116,17 @@ async function init(){
     const dt=last===undefined?1/60:min(.22,max(.0001,gap*.001));
     last=t;
     [game.tiltX,game.tiltY]=senses.motion.frame(dt,t);
-    const steps=Math.ceil(dt/(1/54));
+    // Dance choreography samples the audio clock. Compute one pose per frame
+    // while grounded. Keep the fine physics steps for jumps, tosses and games.
+    const steps=game.dancing&&!game.air&&!game.touch?1:Math.ceil(dt/(1/54));
     for(let i=0;i<steps;i++)game.step(dt/steps);
     ui.prompt();
     // Menus cover the playfield. Keep audio, timers and touch processing
     // live, but don't pay for a full 3D render behind the blur every frame.
-    const obscured=ui.page||document.body.classList.contains('lost');
-    if(obscured)scene.quality.reset();
+    const lost=document.body.classList.contains('lost');
+    if(ui.page||lost)scene.quality.reset();
     else if(scene.quality.sample(gap))scene.fitLayers();
-    if(!document.body.classList.contains('lost')&&(!ui.page||t-lastDraw>=100)){
+    if(!lost&&(!ui.page||t-lastDraw>=32)){
       lastDraw=t;scene.draw();
     }
     raf=requestAnimationFrame(frame);

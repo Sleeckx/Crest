@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#ffb5c9">
+  <link rel="icon" href="./icon-192.png">
+  <title>Crest</title>
+  <style>
+    body{margin:0;background:linear-gradient(#ffb5c9,#ffeadc);display:grid;place-content:center;height:100dvh}
+    img{width:128px;border-radius:33%;box-shadow:0 6px 12px #9a41522b;animation:hi .9s ease infinite alternate}
+    @keyframes hi{to{transform:translateY(-8px) rotate(5deg)}}
+    @media(prefers-reduced-motion:reduce){img{animation:none}}
+  </style>
+</head>
+<body>
+  <img src="./icon-192.png" alt="Crest">
+  <script>
+    // The original offline release did not explicitly check for an update.
+    // Ask Chrome for a fresh worker, keeping the installed cache and save.
+    async function update(){
+      const reg=await navigator.serviceWorker.getRegistration('./');
+      if(reg?.scope!==new URL('./',location.href).href)return;
+      if(!reg.installing)await reg.update();
+      const worker=reg.installing||reg.waiting||reg.active;
+      if(!worker)return;
+      await new Promise(resolve=>{
+        const finish=()=>{
+          if(worker.state==='activated'||worker.state==='redundant')resolve();
+        };
+        worker.addEventListener('statechange',finish);
+        finish();
+      });
+    }
+    const play=()=>location.replace('./');
+    Promise.race([update(),new Promise(resolve=>setTimeout(resolve,30000))]).then(play,play);
+  </script>
+</body>
+</html>

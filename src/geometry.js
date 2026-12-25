@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {PI,TAU,sin,cos,sqrt,max,min,abs,seeded,mix} from './math.js';
 
 const vec=(x=0,y=0,z=0)=>new T.Vector3(x,y,z);
@@ -16,6 +17,29 @@ export function ball(parent,mat,x,y,z,w,h=w,d=w){
   const mesh=attach(parent,new T.Mesh(max(w,h,d)<.13?smallSphere:sphere,mat),x,y,z);
   mesh.scale.set(w,h,d);
   return mesh;
+}
+// Bake only rigid children. Parent transforms still animate on the beat.
+export function batchRigid(group){
+  const sets=new Map();
+  for(const child of group.children){
+    if(!child.isMesh)continue;
+    const material=child.material;
+    if(!sets.has(material))sets.set(material,[]);
+    sets.get(material).push(child);
+  }
+  for(const [material,objects] of sets){
+    if(objects.length<2)continue;
+    const indexed=objects.every(mesh=>mesh.geometry.index);
+    const parts=objects.map(mesh=>{
+      mesh.updateMatrix();
+      const part=!indexed&&mesh.geometry.index?mesh.geometry.toNonIndexed():mesh.geometry.clone();
+      return part.applyMatrix4(mesh.matrix);
+    });
+    const combined=mergeGeometries(parts);
+    group.remove(...objects);
+    attach(group,new T.Mesh(combined,material));
+  }
+  return group;
 }
 function sheet(m,n){
   const g=new T.BufferGeometry(),length=(m+1)*(n+1),indices=[];
@@ -144,7 +168,7 @@ export function facePatch(w,h,y=0) {
   return g;
 }
 
-export function softenedStar(radius,thickness=.065,inner=.55) {
+export function softenedStar(radius,thickness=.065,inner=.55,compact=false) {
   const pts=Array.from({length:10},(_,i)=>{
     const a=PI*.5+PI*.2*i,r=radius*(i%2?inner:1);return new T.Vector2(r*cos(a),r*sin(a));
   });
@@ -155,6 +179,6 @@ export function softenedStar(radius,thickness=.065,inner=.55) {
     s.quadraticCurveTo(p.x,p.y,b.x,b.y);
   }
   s.closePath();
-  const g=new T.ExtrudeGeometry(s,{depth:thickness,bevelSegments:5,bevelSize:radius*.104,bevelThickness:radius*.11,curveSegments:5});
+  const g=new T.ExtrudeGeometry(s,{depth:thickness,bevelSegments:compact?2:5,bevelSize:radius*.104,bevelThickness:radius*.11,curveSegments:compact?3:5});
   g.center();return g;
 }

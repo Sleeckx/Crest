@@ -18,7 +18,7 @@ The interface follows the phone's language and supports English, Nederlands and 
 
 Choose **Paw → Dance** to start a song. While Crest dances, open **Paw → Music** and tap another song to switch. The current song is highlighted. **Stop** ends the performance. Music is optional. Sound effects begin with the first interaction.
 
-Crest adjusts rendering detail to the frame rate during play. Tilt, vibration and screen wake lock depend on device and browser permissions. Crest needs WebGL 2.
+Crest targets 30 FPS or better during play. It measures delivered frames and reduces the cost of shadows, lights, fur, particles and rendering resolution when needed. It restores detail gradually as performance recovers. Tilt, vibration and screen wake lock depend on device and browser permissions. Crest needs WebGL 2.
 
 ## Development
 
@@ -31,3 +31,5 @@ Use Node.js 24 and run `npm ci`, then `npm test`. The unbundled game lives in `s
 - `npm run publish:files` rebuilds and copies the deployable files to the repository root. Commit the generated files together with the source changes. GitHub Pages serves the root of `main`.
 
 The app identity is scoped to `/Crest/`. The hosted game checks for updates on launch, when reconnecting and periodically while open. Its service worker verifies each release in a separate cache before replacing the previous one. Crest offers **Reload** in a quiet moment. Choose **Later** to keep playing and reload from Settings or on the next launch. Downloaded HTML files remain standalone copies.
+
+If an early install keeps opening the old game, [check for an update](https://sleeckx.github.io/Crest/update.html) in the same Chrome profile while online. This keeps local progress and opens the game.

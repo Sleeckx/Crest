@@ -11,12 +11,20 @@ function film(canvas,w,h,dpr){
   canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);
   const c=canvas.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);return c;
 }
-function drawShadow(c,s,game){
+function drawShadow(c,s,game,simple=false){
   const u=s.u,p=game.pose,X=s.px(game.shownX),Y=s.floor;
   const air=max(0,p.air);
   const ink=p.night>.548?'#282257':'#833155';
   // Three penumbrae, each following its own contact point.
   const up=max(0,p.bodyY+.017-p.height+air);
+  if(simple){
+    const drums=p.hits?p.instrumentScale:0;
+    const strength=1/(1+up*1.65);
+    c.globalAlpha=.182*strength;
+    oval(c,X+.05*u,Y+.026*u,u*(1.09+.41*drums+.14*up),u*(.128+.056*up),ink);
+    c.globalAlpha=1;
+    return;
+  }
   const footprint=1/(1+up*2.39);
   shadow(c,X+u*(.128+up*.125),Y+.041*u,(1.585+.448*up)*u,(.311+.179*up)*u,.218/(1+up*.98),ink);
   shadow(c,X+p.bend*u*.61,Y+.017*u,(1.067+.68*up)*u,(.132+.133*up)*u,.282*footprint,ink);
@@ -80,45 +88,57 @@ function sweets(c,game,s,model,art) {
     c.restore();
   }
 }
-function danceLights(c,g,s){
+function danceLights(c,g,s,lights){
   if(g.calm)return;
   const t=g.jam.beat*.5,e=ramp(0,.7,t);
-  const techno=g.jam.song==='techno';
+  const techno=g.jam.song==='techno',full=lights==='full',low=lights==='low';
   if(techno){
     c.save();c.globalAlpha=e;
-    const bg=c.createLinearGradient(0,0,0,s.h);
-    bg.addColorStop(0,'#2c165fe0');bg.addColorStop(.58,'#671773ac');bg.addColorStop(1,'#291772cf');
-    c.fillStyle=bg;c.fillRect(0,0,s.w,s.h);
+    if(full){
+      const bg=c.createLinearGradient(0,0,0,s.h);
+      bg.addColorStop(0,'#2c165fe0');bg.addColorStop(.58,'#671773ac');bg.addColorStop(1,'#291772cf');
+      c.fillStyle=bg;
+    }else c.fillStyle='#45156bc1';
+    c.fillRect(0,0,s.w,s.h);
     // Add each beam colour in three passes. 'screen' reads the full
     // destination for every stroke on some Android canvas implementations.
-    c.globalCompositeOperation='lighter';
+    if(!low)c.globalCompositeOperation='lighter';
     for(const dir of [-1,1]){
       const x=s.cx+dir*s.w*.458,y=s.floor-.27*s.u;
       c.beginPath();
-      for(let i=-2;i<=2;i++){
+      for(let i=-2;i<=2;i+=low?2:1){
         const end=x-dir*s.w*(.426+i*.227+.351*sin(t*1.28+dir*.521+i*.466)+.29*g.flourish);
         c.moveTo(x,y);c.lineTo(end,0);
       }
       c.strokeStyle=dir>0?'#29ffe9':'#ff73da';
-      for(const [width,alpha] of [[.096,.059],[.031,.221],[.009,.72]]){
+      const strokes=full?[[.096,.059],[.031,.221],[.009,.72]]:low?[[.022,.86]]:[[.041,.19],[.013,.84]];
+      for(const [width,alpha] of strokes){
         c.lineWidth=s.u*width;c.globalAlpha=e*alpha;c.stroke();
       }
-      shadow(c,x,y,.81*s.u,.164*s.u,.71,dir>0?'#70fff1':'#ff8bdf');
+      if(full)shadow(c,x,y,.81*s.u,.164*s.u,.71,dir>0?'#70fff1':'#ff8bdf');
     }
     c.restore();
   }
+  if(low&&techno)return;
   c.save();
-  c.globalAlpha=e*(.145+.035*sin(t*TAU*2));c.fillStyle='#be72ed';c.fillRect(0,0,s.w,s.h);
+  if(!low){
+    c.globalAlpha=e*(.145+.035*sin(t*TAU*2));c.fillStyle='#be72ed';c.fillRect(0,0,s.w,s.h);
+  }
   for(const i of [-1,1]){
     c.save();c.globalAlpha=.44*e;
     const u=s.u,x=s.cx+i*(.29*s.w),f=s.floor;
     const dx=(-i*.19*s.w)+sin(t*PI+i*.475)*u*1.28;
     const col=i>0?'#abfff9':'#fff79d';
-    const gradient=c.createLinearGradient(x,0,x+dx,f);
-    gradient.addColorStop(0,col+'00');gradient.addColorStop(1,col+'cf');
-    c.fillStyle=gradient;c.beginPath();c.moveTo(x-u*.095,0);c.lineTo(x+u*.095,0);
+    if(low)c.fillStyle=col+'76';
+    else{
+      const gradient=c.createLinearGradient(x,0,x+dx,f);
+      gradient.addColorStop(0,col+'00');gradient.addColorStop(1,col+'cf');
+      c.fillStyle=gradient;
+    }
+    c.beginPath();c.moveTo(x-u*.095,0);c.lineTo(x+u*.095,0);
     c.lineTo(x+dx+.792*u,f);c.lineTo(x+dx-.792*u,f);c.closePath();c.fill();
-    shadow(c,x+dx,f,1.39*u,u*.259,.421,col);c.restore();
+    if(full)shadow(c,x+dx,f,1.39*u,u*.259,.421,col);
+    c.restore();
   }
   c.restore();
 }
@@ -149,7 +169,7 @@ export class Scene {
     const {pet,fibres}=this.quality.settings;
     const {u}=this.stage;
     const resolution=this.lite?min(1.47,164/u,pet):min(pet,max(1.28,this.dpr));
-    this.pet.resize(u,resolution,fibres);
+    this.pet.resize(u,resolution,fibres,this.quality.level);
   }
   fitLayers(){
     // Keep scene coordinates and the static landscape independent of quality.
@@ -157,6 +177,8 @@ export class Scene {
     this.bg=film(this.bgCanvas,w,h,min(this.dpr,background));
     this.fg=film(this.fxCanvas,w,h,min(this.dpr,foreground));
     this.fgDirty=false;
+    this.game.fx.density=this.quality.settings.particles;
+    document.body.classList.toggle('lean',this.quality.level>=2);
     this.fitPet();
   }
   resize(){
@@ -181,13 +203,15 @@ export class Scene {
     }
     const bg=this.bg;
     bg.clearRect(0,0,w,h);
-    ornaments(bg,s,this.art,g);
-    if(g.dancing)danceLights(bg,g,s);
+    const {lights,shadow:style}=this.quality.settings;
+    const simple=style==='simple';
+    if(lights!=='low'||!g.dancing)ornaments(bg,s,this.art,g);
+    if(g.dancing)danceLights(bg,g,s,lights);
     if(g.play?.mode==='bounce')trampoline(bg,g,s);
-    drawShadow(bg,s,g);
-    if(p.hits)shadow(bg,s.px(g.shownX),s.floor+.036*u,1.817*u,.256*u,.519*p.instrumentScale,'#612852');
+    drawShadow(bg,s,g,simple);
+    if(p.hits&&!simple)shadow(bg,s.px(g.shownX),s.floor+.036*u,1.817*u,.256*u,.519*p.instrumentScale,'#612852');
     const toy=companionToy(g);
-    if(toy&&!toy.held&&toy.size>.02)shadow(bg,s.px(toy.x),s.floor+.062*u,toy.size*u*.744,u*.117,.278/(1+toy.y*.526));
+    if(!simple&&toy&&!toy.held&&toy.size>.02)shadow(bg,s.px(toy.x),s.floor+.062*u,toy.size*u*.744,u*.117,.278/(1+toy.y*.526));
     const x=s.px(g.shownX);
     this.pet.place(x,s.py(p.air),u);this.pet.draw(p);
     const c=this.fg;

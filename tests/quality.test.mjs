@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {modestDevice,RenderQuality} from '../src/quality.js';
+import {modestDevice,profiles,RenderQuality} from '../src/quality.js';
 const deliver=(q,fps,seconds)=>{
   let changes=0;
   for(let i=0;i<Math.round(fps*seconds);i++)if(q.sample(1000/fps))changes++;
@@ -12,17 +12,18 @@ test('real frame times lower cost across tiers, even on a fast initial profile',
   assert.equal(deliver(q,30,1),1);
   assert.equal(q.level,1);
   assert.ok(q.settings.pet<highest.pet);
-  deliver(q,16,3);assert.equal(q.level,3);
+  deliver(q,16,3);assert.equal(q.level,profiles.length-1);
   assert.ok(q.fps<17);
   assert.ok(q.settings.background<highest.background&&q.settings.foreground<highest.foreground);
-  assert.ok(q.settings.fibres>0&&q.settings.fibres<highest.fibres);
+  assert.equal(q.settings.shadow,'simple');assert.equal(q.settings.fibres,0);
+  assert.ok(q.settings.particles<highest.particles);
   assert.equal(deliver(q,20,6),0);
 });
 test('recover gradually after stable frames and back off if an upgrade stutters',()=>{
   const q=new RenderQuality(3);
   assert.equal(deliver(q,60,5),0);
-  assert.equal(deliver(q,60,1.5),1);assert.equal(q.level,2);
-  assert.equal(deliver(q,30,1.35),1);assert.equal(q.level,3);
+  assert.equal(deliver(q,60,1.23),1);assert.equal(q.level,2);
+  assert.equal(deliver(q,26,.73),1);assert.equal(q.level,3);
   assert.equal(deliver(q,60,8),0);
   deliver(q,60,25);assert.equal(q.level,0);
 });
@@ -30,10 +31,24 @@ test('one-off spikes, backgrounding and resets do not change quality',()=>{
   const q=new RenderQuality();
   for(const ms of [169,385,540,900,4500,NaN]){q.sample(ms);deliver(q,60,2)}
   assert.equal(q.level,0);
+  q.reset();
   for(let i=0;i<8;i++){deliver(q,30,.7);q.reset()}
   assert.equal(q.level,0);
   assert.equal(deliver(q,50,5),0);
   assert.equal(deliver(q,120,5),0);
+});
+test('protect the 30 fps budget quickly and avoid a spiral on a stable 30 Hz display',()=>{
+  const q=new RenderQuality();
+  assert.ok(deliver(q,19,.4)>0);
+  assert.equal(q.settings.shadow,'simple');
+  const base=q.level;
+  deliver(q,30,10);assert.equal(q.level,base);
+  deliver(q,23,4);
+  assert.equal(q.level,profiles.length-1);
+  assert.equal(q.settings.lights,'low');
+  deliver(q,60,40);
+  assert.equal(q.level,0);
+  assert.equal(q.settings.shadow,'soft');
 });
 test('device hints are only the starting point',()=>{
   assert.equal(modestDevice({deviceMemory:4,hardwareConcurrency:8}),true);

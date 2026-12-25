@@ -28,21 +28,34 @@ export function sparkle(c,x,y,size,color,alpha=1) {
 export function oval(c,x,y,rx,ry,col,angle=0){
   c.fillStyle=col;c.beginPath();c.ellipse(x,y,max(0,rx),max(0,ry),angle,0,TAU);c.fill();
 }
+// Reuse a tiny penumbra per palette colour. With the simple shadow the
+// caller only needs a single translucent oval under the contact point.
+const penumbra=new Map();
 export function shadow(c,x,y,rx,ry,alpha,shade='#953b64'){
-  c.save();c.translate(x,y);c.scale(rx,ry);
-  const g=c.createRadialGradient(0,0,0,0,0,1);
-  g.addColorStop(0,shade);g.addColorStop(.42,shade+'a6');g.addColorStop(1,shade+'00');
-  c.globalAlpha*=clamp(alpha);c.fillStyle=g;c.fillRect(-1,-1,2,2);
-  c.restore();
+  if(alpha<.001)return;
+  let sprite=penumbra.get(shade);
+  if(!sprite){
+    sprite=document.createElement('canvas');sprite.width=192;sprite.height=64;
+    const ctx=sprite.getContext('2d');
+    ctx.scale(96,32);
+    const g=ctx.createRadialGradient(1,1,0,1,1,1);
+    g.addColorStop(0,shade);g.addColorStop(.42,shade+'a6');g.addColorStop(1,shade+'00');
+    ctx.fillStyle=g;ctx.fillRect(0,0,2,2);
+    penumbra.set(shade,sprite);
+  }
+  const opacity=c.globalAlpha;
+  c.globalAlpha=opacity*clamp(alpha);
+  c.drawImage(sprite,x-rx,y-ry,2*rx,2*ry);
+  c.globalAlpha=opacity;
 }
 const colors=['#fff5b4','#fc648b','#ffca51','#95fae1','#d5a0fe','#fffcf6','#8bcaff'];
 
 export class Effects {
   constructor(stage,toys){
-    this.list=[];this.stage=stage;this.art=toys;this.calm=false;
+    this.list=[];this.stage=stage;this.art=toys;this.calm=false;this.density=1;
   }
   spawn(type,x,y,n=1,force=1){
-    const count=this.calm?Math.min(n,3):n;
+    const count=this.calm?Math.min(n,3):Math.max(1,Math.round(n*this.density));
     for(let i=0;i<count&&this.list.length<100;i++){
       const dir=i%2===0?-1:1;
       const p={type,x,y,age:0,delay:0,life:rand(.8,1.31),vx:rand(-.77,.77),vy:rand(.974,1.45),g:.131,

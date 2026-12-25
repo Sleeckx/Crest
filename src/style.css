@@ -468,3 +468,4 @@ body.calm #invitation{animation:none}
  #welcome{translate:-50% -48%}.cue{padding:5px 8px}.cue span,.cue img{width:23px}
 }
 @media(max-width:350px){.setting,.line{gap:7px;font-size:16px}.setting small,.line small{font-size:13px}.language select{font-size:14px}.tile[data-choice="flies"] span{letter-spacing:-.045em}}
+body.lean #curtain{backdrop-filter:none;background:#45213e6e}

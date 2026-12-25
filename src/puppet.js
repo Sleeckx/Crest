@@ -2,7 +2,7 @@ import * as T from 'three';
 import {instruments} from './instruments.js';
 import {solveRig} from './rig.js';
 import {materials} from './materials.js';
-import {meshDetail,attach,ball,pear,plume,down,Limb,depthAt,facePatch,softenedStar} from './geometry.js';
+import {meshDetail,attach,ball,batchRigid,pear,plume,down,Limb,depthAt,facePatch,softenedStar} from './geometry.js';
 import {PI,TAU,sin,cos,min,max,clamp,mix} from './math.js';
 
 const sides=[-1,1];
@@ -10,22 +10,28 @@ const group=(parent,...coords)=>attach(parent,new T.Group(),...coords);
 const tmp=new T.Vector3();
 
 function createMouth(parent) {
-  const c=document.createElement('canvas');c.width=320;c.height=272;
+  const c=document.createElement('canvas');
   const ctx=c.getContext('2d');
   const texture=new T.CanvasTexture(c);
   texture.colorSpace=T.SRGBColorSpace;
   texture.generateMipmaps=false;texture.minFilter=T.LinearFilter;
   const mat=new T.MeshBasicMaterial({map:texture,transparent:true,depthWrite:false,alphaTest:.02});
   const mouth=attach(parent,new T.Mesh(facePatch(.67,.57,-.056),mat));
-  let prev='';
-  function draw(p) {
+  let prev='',scale=0;
+  function draw(p,level) {
+    // At low resolution the entire mouth is only a few dozen pixels across.
+    const target=level>=4?.375:level>=2?.625:1;
+    if(target!==scale){
+      if(scale)texture.dispose();
+      scale=target;c.width=320*scale;c.height=272*scale;prev='';
+    }
     const howOpen=clamp(p.mouth),sweet=clamp(p.smile),width=clamp(p.wide,.4,1.43);
     const pout=clamp(p.pout,0,1.32)*(1-clamp(howOpen*2.19));
     const crying=clamp(p.sad*1.52)*clamp((howOpen-.056)*5.312);
     const key=[Math.round(howOpen*70),Math.round(sweet*30),Math.round(width*50),Math.round(p.tongue*40),Math.round(pout*24),Math.round(crying*24)].join('/');
     if(prev===key)return;
     prev=key;
-    ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,c.width,c.height);ctx.translate(160,94);
+    ctx.setTransform(scale,0,0,scale,0,0);ctx.clearRect(0,0,320,272);ctx.translate(160,94);
     const w=width*(65+howOpen*17),d=howOpen*94;
     const curve=sweet*34-pout*60;
     ctx.translate(0,pout*41+crying*41);
@@ -118,7 +124,7 @@ export class Puppet {
       const ext=context.getExtension('WEBGL_debug_renderer_info');
       lite=!!ext&&/swiftshader|llvmpipe|softpipe|software|basic render/i.test(context.getParameter(ext.UNMASKED_RENDERER_WEBGL));
     }
-    this.lite=lite;meshDetail(lite);
+    this.lite=lite;meshDetail(lite||modest);
     this.renderer=new T.WebGLRenderer({canvas,context,alpha:true,antialias});
     this.scene=new T.Scene();
     this.camera=new T.OrthographicCamera(-1.92,1.92,3.26,-.58,.1,18);
@@ -148,13 +154,13 @@ export class Puppet {
       for(let j=-1;j<=1;j++){
         ball(sole,toy('rose','',.5,.6),j*.102,.109-.027*Math.abs(j),.24-.006*Math.abs(j),.034,.036,.027);
       }
-      this.foot.push(ft);
-      const hand=new Limb(this.body,toy('lagoon','LIMB'),lite?13:24,lite?6:15);
+      batchRigid(sole);this.foot.push(ft);
+      const hand=new Limb(this.body,toy('lagoon','LIMB'),lite||modest?13:24,lite||modest?6:15);
       this.arms.push(hand);
       const pad=group(this.body);
       ball(pad,toy('rose'),0,-.022,0,.075,.061,.026);
       for(let i=-1;i<=1;i++)ball(pad,toy('rose'),i*.052,.052-.015*Math.abs(i),-.002,.02,.021,.015);
-      this.mitts.push(pad);
+      this.mitts.push(batchRigid(pad));
       const eye=ball(this.body,toy('ink','EYE'),0,.164,0,.169,.19,.106);
       eye.rotation.y=s*.225;
       this.eyes.push(eye);
@@ -171,7 +177,10 @@ export class Puppet {
     this.band=instruments(this.root,toy);
     this.lastHat='';
   }
-  resize(unit,dpr,fibres=Infinity) {
+  resize(unit,dpr,fibres=Infinity,level=0) {
+    this.level=level;
+    this.fleece.visible=fibres>0;
+    this.materials.global.simple.value=level>=2;
     const fur=this.fleece.geometry;
     fur.setDrawRange(0,min(fur.attributes.position.count,3*fibres));
     const size=max(128,min(1120,Math.round(3.84*unit*dpr)));
@@ -259,7 +268,7 @@ export class Puppet {
       for(const [name,obj] of Object.entries(this.hats))obj.visible=name===p.hat;
       this.lastHat=p.hat;
     }
-    this.band(p);this.drawMouth(p);
+    this.band(p);this.drawMouth(p,this.level);
   }
   draw(p) {
     this.pose(p);

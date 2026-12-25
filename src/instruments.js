@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {attach,ball,softenedStar} from './geometry.js';
+import {attach,ball,softenedStar,batchRigid} from './geometry.js';
 import {projectPoint} from './rig.js';
 import {PI,cos,sin,max} from './math.js';
 import {kit} from './jam.js';
@@ -7,7 +7,7 @@ import {kit} from './jam.js';
 const group=(root,...xyz)=>attach(root,new T.Group(),...xyz);
 const mesh=(root,geo,material,...xyz)=>attach(root,new T.Mesh(geo,material),...xyz);
 const box=(root,material,x,y,z,w,h,d)=>mesh(root,new T.BoxGeometry(w,h,d),material,x,y,z);
-const cylinder=(root,m,x,y,z,r,h,ratio=1)=>mesh(root,new T.CylinderGeometry(r,r*ratio,h,28),m,x,y,z);
+const cylinder=(root,m,x,y,z,r,h,ratio=1)=>mesh(root,new T.CylinderGeometry(r,r*ratio,h,r<.05?9:24),m,x,y,z);
 function stick(parent,m,a,b,r){
   const v=new T.Vector3(...a),d=new T.Vector3(...b).sub(v);
   const c=cylinder(parent,m,...v.addScaledVector(d,.5).toArray(),r,d.length());
@@ -26,7 +26,7 @@ function guitar(root,toy){
   path.bezierCurveTo(.271,.107,.301,.168,.445,.257);
   path.bezierCurveTo(.131,.432,.121,.254,-.044,.303);
   path.bezierCurveTo(-.109,.321,-.155,.374,-.22,.362);
-  const body=mesh(g,new T.ExtrudeGeometry(path,{depth:.107,bevelSize:.034,bevelThickness:.033,bevelSegments:4}),red,0,0,-.076);
+  const body=mesh(g,new T.ExtrudeGeometry(path,{depth:.107,bevelSize:.034,bevelThickness:.033,bevelSegments:3,curveSegments:7}),red,0,0,-.076);
   const guard=mesh(g,body.geometry,white,.019,-.016,.031);guard.scale.set(.729,.814,.788);
   box(g,yellow,1.016,0,.023,1.452,.184,.076);
   box(g,black,1.01,0,.069,1.416,.154,.041);
@@ -36,19 +36,19 @@ function guitar(root,toy){
   for(let i=0;i<3;i++)for(const s of [-1,1])ball(g,white,1.731+i*.099,s*.127+.014*i,.063,.034,.051,.035);
   for(const x of [-.249,-.081,.181])box(g,black,x,0,.123,.064,.209,.029);
   for(let i=-1;i<=1;i++)box(g,white,.822,i*.046,.153,2.173,.009,.006);
-  mesh(g,softenedStar(.107,.023),yellow,-.253,.183,.118);
+  mesh(g,softenedStar(.107,.023,.55,true),yellow,-.253,.183,.118);
   for(let i=0;i<2;i++)ball(g,yellow,-.105+i*.104,-.209,.116,.037);
-  return g;
+  return batchRigid(g);
 }
 function drumkit(root,toy){
   const g=group(root),brass=toy('lemon','',.1,1.08),ivory=toy('white','',.15,.84),
     dark=toy('night','',.1,.73),wood=toy('vanilla','',.028,.77),pink=toy('rose','',.153,.97);
+  const stand=group(g);
   const pieces=kit.map(({x,y,r},i)=>{
     const part=group(g,x,y,1.302);
     if(i===0||i===4){
-      const post=group(g,x,0,1.238);
-      cylinder(post,dark,0,y*.5,0,.023,y+.103);
-      for(const d of [-1,1])stick(post,dark,[0,.191,0],[d*.193,.007,.012],.022);
+      cylinder(stand,dark,x,y*.5,1.238,.023,y+.103);
+      for(const d of [-1,1])stick(stand,dark,[x,.191,1.238],[x+d*.193,.007,1.25],.022);
       ball(part,brass,0,.02,0,r,.051,r*.846);
       ball(part,brass,0,.066,0,r*.352,.075,r*.352);
       ball(part,dark,0,.139,.014,.041);
@@ -58,7 +58,7 @@ function drumkit(root,toy){
       cylinder(part,pink,0,0,0,.39,.244).rotation.x=PI*.5;
       cylinder(part,brass,0,0,.13,.4,.06).rotation.x=PI*.5;
       cylinder(part,ivory,0,0,.164,.349,.029).rotation.x=PI*.5;
-      mesh(part,softenedStar(.218,.044),pink,0,0,.181);
+      mesh(part,softenedStar(.218,.044,.55,true),pink,0,0,.181);
     }else{
       part.rotation.x=.298;part.rotation.z=(i-2)*.091;
       const paint=toy(i===1?'sky':'lilac','',.164,.95);
@@ -68,8 +68,9 @@ function drumkit(root,toy){
       cylinder(part,ivory,0,.008,0,r*.838,.057);
       for(let j=-1;j<2;j++)box(part,ivory,j*.227,-.212,.361-.086*j*j,.028,.29,.026);
     }
-    return part;
+    return batchRigid(part);
   });
+  batchRigid(stand);
   const sticks=[0,1].map(()=>{
     const piece=group(g);
     cylinder(piece,wood,0,.36,0,.025,.933,.859);
@@ -97,7 +98,8 @@ export function instruments(root,toy){
     const w=max(.001,p.instrumentScale);
     g.position.y=-p.air;g.scale.setScalar(w);
     for(let i=0;i<5;i++){
-      const drum=pieces[i],kick=max(p.kitPulse[i],...p.hits.map(h=>h.slot===i?h.hit:0));
+      const drum=pieces[i],[left,right]=p.hits;
+      const kick=max(p.kitPulse[i],left.slot===i?left.hit:0,right.slot===i?right.hit:0);
       if(i===0||i===4)drum.rotation.z=(i===0?-1:1)*(.087+.179*kick);
       else if(i===2)drum.scale.setScalar(1+.058*max(p.beat,kick));
       else drum.scale.y=1-kick*.094;

@@ -26,6 +26,7 @@ assert.equal(html.replace(hosted,''),src);
 assert(!src.includes('<!-- crest:host -->'));
 await writeFile(dir+'index.html',html);
 await writeFile(dir+'.nojekyll','');
+await copyFile('pwa/update.html',dir+'update.html');
 const manifest='manifest.webmanifest';
 const assets=[manifest,...JSON.parse(await read('pwa/'+manifest)).icons.map(o=>o.src.replace(/^\.\//,''))];
 for(const file of assets)await copyFile('pwa/'+file,dir+file);

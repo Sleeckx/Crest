@@ -58,6 +58,7 @@ const surface = /* glsl */ `
   uniform vec3 center;
   uniform sampler2D grain;
   uniform float blush,air,fuzziness,glaze;
+  uniform bool simple;
   ${lighting}
   float spot(vec2 p,vec2 origin,vec2 size){return length((p-origin)/size);}
   float shade(int i,float expand) {
@@ -73,7 +74,7 @@ const surface = /* glsl */ `
     float nd=dot(N,L);
     // Flocked, velvety finish with fine fibres fixed to the surface.
     float flock=texture2D(grain, vUV*vec2(4.,2.)).r-.5;
-    float weave=texture2D(grain,vUV*vec2(1.7,.85)+.43).g-.5;
+    float weave=simple?0.:texture2D(grain,vUV*vec2(1.7,.85)+.43).g-.5;
     float noise=(flock*.84+weave*.50)*fuzziness;
     nd+=noise*.14;
     vec3 color=mix(low,mid,smoothstep(-.86,.19,nd));
@@ -81,10 +82,14 @@ const surface = /* glsl */ `
     color=mix(color,shine,smoothstep(.66,1.08,nd)*.45);
     float ao=0.;
     #ifdef BODY
-      float arm=max(max(shade(0,.27),shade(1,.27)),max(shade(2,.31),shade(3,.31)));
-      float foot=max(shade(4,.3),shade(5,.3));
-      float eye=max(shade(6,.18),shade(7,.18));
-      ao=clamp(.81*arm+.67*foot+.31*eye,0.,.86);
+      float arm=max(shade(0,.27),shade(1,.27));
+      if(simple)ao=arm*.64;
+      else {
+        arm=max(arm,max(shade(2,.31),shade(3,.31)));
+        float foot=max(shade(4,.3),shade(5,.3));
+        float eye=max(shade(6,.18),shade(7,.18));
+        ao=clamp(.81*arm+.67*foot+.31*eye,0.,.86);
+      }
       ao+=.22*smoothstep(.885,1.06,vP.y)*(1.-smoothstep(.12,.52,abs(vP.z)));
       vec2 p=vec2(abs(vP.x),vP.y);
       if(vP.z>.20){
@@ -177,7 +182,7 @@ const eye = /* glsl */ `
 
 export function materials() {
   const global={
-    grain:{value:grainTexture()},joints:{value:Array.from({length:8},()=>new T.Vector4())},
+    simple:{value:false},grain:{value:grainTexture()},joints:{value:Array.from({length:8},()=>new T.Vector4())},
     center:{value:new T.Vector3()},gaze:{value:new T.Vector2()},glint:{value:1},
     dusk:{value:0},tint:{value:new T.Vector3()},blush:{value:.67},air:{value:0},dew:{value:0}
   };

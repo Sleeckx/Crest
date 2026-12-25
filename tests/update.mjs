@@ -48,9 +48,20 @@ const key='crest.memories.v1';
 const revision=page=>page.locator('meta[name=crest-release]').getAttribute('content');
 const cached=async page=>page.evaluate(async()=>await caches.keys());
 const ready=page=>page.locator('body[data-ready=true]').waitFor();
-const waitForInstall=page=>page.waitForFunction(async id=>navigator.serviceWorker.controller&&
-  (await caches.keys()).length===1&&(await caches.keys())[0].endsWith(id)&&
-  (await navigator.serviceWorker.getRegistration())?.active?.state==='activated',release.revision);
+const waitForInstall=async page=>{
+  await page.evaluate(async id=>{
+    const timeout=AbortSignal.timeout(35000);
+    while(!timeout.aborted){
+      const reg=await navigator.serviceWorker.getRegistration();
+      const names=await caches.keys();
+      if(reg?.active?.state==='activated'&&!reg.installing&&!reg.waiting&&
+        navigator.serviceWorker.controller===reg.active&&names.length===1&&names[0].endsWith(id)&&
+        await (await caches.open(names[0])).match('./index.html'))return;
+      await new Promise(resolve=>requestAnimationFrame(resolve));
+    }
+    throw Error('Waiting for active worker '+id);
+  },release.revision);
+};
 const waitForDownload=async()=>{
   const timeout=AbortSignal.timeout(35000);
   await Promise.race([served.promise,new Promise((_,reject)=>timeout.onabort=()=>reject(Error('Update download never started')))]);
@@ -151,8 +162,7 @@ try {
   });
   await ctx.setOffline(false);
   await waitForDownload();hold.resolve();
-  await page.waitForFunction(async()=>!!await window.attempt);
-  assert.equal(await page.evaluate(()=>window.attempt),'redundant');
+  assert.equal(await page.evaluate(()=>Promise.race([window.attempt,new Promise(resolve=>setTimeout(()=>resolve('timeout'),30000))])),'redundant');
   assert.deepEqual(await cached(page),previous);
   await ctx.setOffline(true);
   await page.close();page=await launch();await ready(page);
