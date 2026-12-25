@@ -260,7 +260,7 @@ function jamPose(p,state,t){
     p.mouth=.52+.19*sin(b*PI)+.17*riff;p.blush+=.18;
   }else{
     stand(p,.984,b*PI,.196);
-    p.bodyY+=.042;p.turn=.172*dance;p.tilt=.093*dance-.089*side*pop;
+    p.bodyY+=.042;p.turn=.113*dance;p.tilt=.069*dance-.089*side*pop;
     p.pitch=.062*bounce-.063*flair;
     squeeze(p,.038*bounce-.063*pop);
     p.gazeX=.217*dance+(j.aim-2)*.233*pop;p.gazeY=-.438+.631*delighted;
@@ -311,7 +311,7 @@ function singPose(p,state){
   p.feet[1][1]+=w*(1-p.stance)*.11*max(0,dance);
   // Tuck the microphone under the left cheek. A short right-paw flourish
   // answers a high note and the player's last touch.
-  hand(p,0,.433+.067*(1-voice),-.419+.057*voice-.027*pulse,1.001,w,0,-.013);
+  hand(p,0,.49+.061*(1-voice),-.501+.049*voice-.019*pulse,1.082,w,0,-.013);
   const wave=clamp(.24+.451*accent+.521*delight+.61*solo+.42*sustain);
   hand(p,1,.432+.673*wave,-.31+.616*wave+.061*dance,.98-.359*wave,w,ramp(.33,.86,wave),-.006);
   p.mic={scale:w,angle:-.367-.076*voice-.064*sway,style:j.song};

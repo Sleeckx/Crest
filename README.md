@@ -36,7 +36,7 @@ Choose **Paw → Sing** for Milu Pop, Space Funk or Star Swing. Crest sings in a
 
 In **Hard Rock**, tap or swipe to strum with Crest. Watch one paw change frets as the other sweeps across the strings.
 
-In **Drum solo**, tap either cymbal, the blue snare, the purple tom or the star on the bass drum. Try two thumbs at once. Crest grips each stick low, brings it upright between hits and uses a foot pedal for the bass drum.
+In **Drum solo**, tap either cymbal, the blue snare, the purple tom or the star on the bass drum. Try two thumbs at once. Crest holds each stick two-thirds of the way down from the pink tip, angles the tips inward when reaching for the cymbals and uses a foot pedal for the bass drum.
 
 The arrows beside the song title switch tracks in the current mode. Tap the title to pick a specific song, or the square to stop. Music is optional. Sound effects begin with the first interaction.
 

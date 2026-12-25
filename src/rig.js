@@ -81,13 +81,13 @@ function guitarArm(p,arm,i){
   const shoulder=i?[.848,-.087,.41]:[-.804,-.195,.465];
   const c=cos(g.angle),s=sin(g.angle);
   const x=i?.52*g.fret+.836:-.245,y=i?-.32:.554+.076*g.stroke;
-  const mid=bellyLocal(p,g.x+x*c-y*s,g.y+x*s+y*c,g.z+(i?-.048:.116));
+  const mid=bellyLocal(p,g.x+x*c-y*s,g.y+x*s+y*c,g.z+(i?-.048:.123));
   for(let k=0;k<3;k++){
     arm.a[k]=mix(arm.a[k],shoulder[k],w);
     arm.c[k]=mix(arm.c[k],mid[k]-.5*(arm.a[k]+arm.b[k]),w);
   }
   arm.r0=mix(arm.r0,.137,w);
-  arm.r1=mix(arm.r1,.15,w);
+  arm.r1=mix(arm.r1,.157,w);
 }
 export function solveRig(p) {
   if(p.arms)return p;
@@ -107,13 +107,17 @@ export function solveRig(p) {
     if(p.targets)arm.b=p.hands[i].slice();
     if(p.guitar)guitarArm(p,arm,i);
     if(p.hits){
-      // End at the wrist, inside the separate rotating closed fist.
-      // Keep the forward tangent monotone so the limb can't fold over.
-      arm.r1-=.043*p.instrumentScale;
-      arm.c[0]=mix(arm.c[0],(i?1:-1)*.067,p.instrumentScale);
-      arm.c[1]=mix(arm.c[1],-.114,p.instrumentScale);
-      arm.c[2]=mix(arm.c[2],.067,p.instrumentScale);
-      arm.a[2]+=.073*p.instrumentScale;
+      const w=p.instrumentScale,side=i?1:-1;
+      const [x,y,z]=p.hits[i].front;
+      const tangent=bellyLocal(p,p.bend+x,p.bodyY+y,z);
+      const reach=p.hits[i].metal;
+      const shoulder=[side*(.739+.167*reach),-.202+.128*reach,.47-.158*reach];
+      for(let k=0;k<3;k++)arm.a[k]=mix(arm.a[k],shoulder[k],w);
+      const a=bellyPoint(p,...arm.a),b=bellyPoint(p,...arm.b);
+      const len=Math.hypot(b[0]-a[0],b[1]-a[1],b[2]-a[2]);
+      // End derivative of the curved arm is b-a-4c. Constrain it to
+      // the knuckles, including when tilt or squash moves the shoulder.
+      for(let k=0;k<3;k++)arm.c[k]=(arm.b[k]-arm.a[k]-len*tangent[k])*.25;
     }
     if(p.striking){
       arm.b[2]=mix(arm.b[2],1.22,p.striking);

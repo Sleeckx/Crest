@@ -9,7 +9,7 @@ import {instruments} from '../src/instruments.js';
 import {bellyX,bellyZ,radiusAt} from '../src/feet.js';
 import {materials} from '../src/materials.js';
 import {Limb,meshDetail} from '../src/geometry.js';
-import {kit,pedal,Drummer,cymbal,tipRadius,stickLength,gripRadius,padAt} from '../src/drums.js';
+import {kit,pedal,Drummer,cymbal,tipRadius,stickLength,stickTail,padAt} from '../src/drums.js';
 
 function setup(song,calm=false){
   const clips=[],fx=[];
@@ -17,12 +17,16 @@ function setup(song,calm=false){
     {get:(t,k)=>t[k]??(()=>{})});
   const g=new Game(new Stage(360,750,72,95),normalize({hat:'glasses',calm}),audio,
     {step(){},spawn:(...args)=>fx.push(args)});
-  g.act('dance',{song});
+  g.act(['sing','groove','skip'].includes(song)?'sing':'dance',{song});
   meshDetail(false);
-  const root=new T.Group(),band=instruments(root,materials().toy,new T.Group());
+  const root=new T.Group(),body=new T.Group(),band=instruments(root,materials().toy,body);
+  root.add(body);
   function draw(dt,compact=false){
     g.step(dt);
     const p=solveRig(g.pose);
+    body.position.set(p.bend,p.bodyY,0);
+    body.scale.set(p.width,p.height,1+(p.width-1)*.52);
+    body.rotation.set(p.pitch,p.turn,p.tilt,'YXZ');
     const prop=band(p,compact);root.updateMatrixWorld(true);
     return {p,prop};
   }
@@ -31,25 +35,76 @@ function setup(song,calm=false){
 const close=(v,t=0,error=1e-6)=>assert.ok(Math.abs(v-t)<error,v+' vs '+t);
 const position=(obj,x=0,y=0,z=0)=>obj.localToWorld(new T.Vector3(x,y,z));
 
+// Measure the geometry itself. A rigid object can share a wrist origin
+// and still have a visible gap between its handle and the plush.
+const checked=new WeakSet();
+function checkHandle(mesh,arm){
+  const vertices=mesh.geometry.attributes.position;
+  const inner=[Infinity,Infinity],outer=[0,0];
+  for(let i=0;i<vertices.count;i++){
+    const vertex=new T.Vector3().fromBufferAttribute(vertices,i);
+    const side=Number(vertex.y>0);
+    inner[side]=Math.min(inner[side],vertex.length());
+    outer[side]=Math.max(outer[side],Math.abs(vertex.y));
+  }
+  for(const side of [0,1]){
+    assert.ok(inner[side]<arm.r1*.8,'gap at the grip');
+    assert.ok(outer[side]>arm.r1+.06,'handle hidden inside the paw');
+  }
+}
+
 function verifyStick(p,prop,i){
   const stick=prop.sticks[i],arm=p.arms[i],hand=p.hits[i];
   const grip=position(stick),tip=position(stick,0,stickLength);
   const wrist=new T.Vector3(...bellyPoint(p,...arm.b));
   close(grip.distanceTo(wrist));
-  // Grip and thumb turn with the shaft. Check this in the wrist's own
-  // coordinates as well as from the player's view.
-  const fist=prop.fists[i];
-  assert.equal(fist.parent,stick);
-  close(position(fist).distanceTo(grip));
-  const relative=fist.worldToLocal(tip.clone());
-  close(relative.x);close(relative.z);close(relative.y,stickLength);
+  // The actual end tangent is b-a-4c. In the stick's frame it must
+  // point out of the knuckles (+Z), never through either end (+/-Y).
+  const back=arm.a.map((v,k)=>v+4*arm.c[k]);
+  const behind=new T.Vector3(...bellyPoint(p,...back));
+  const front=wrist.clone().sub(behind).normalize();
+  const along=tip.clone().sub(grip).normalize();
+  const knuckles=position(stick,0,0,1).sub(grip).normalize();
+  close(along.dot(front));
+  close(front.dot(knuckles),1);
+  // No extra hand on the stick. Both the shaft and its tail should
+  // disappear inside the real arm tip, even in the compact mesh.
+  assert.equal(stick.children.length,1);
+  assert.ok(stick.children[0].isMesh);
+  if(!checked.has(stick)){
+    checkHandle(stick.children[0],arm);
+    checked.add(stick);
+  }
   close(tip.distanceTo(grip),stickLength*p.instrumentScale);
   if(p.instrumentScale<1)return;
   close(tip.distanceTo(new T.Vector3(hand.x,hand.y,hand.z)));
-  assert.ok(Math.hypot(grip.x-tip.x,grip.y-tip.y)>gripRadius+.083);
-  assert.ok(Math.abs(grip.x)>.8&&Math.abs(grip.x)<.88);
+  // Both ends must emerge at the sides of the paw, including on the
+  // fastest rebound. Looking along the shaft makes it read as a spike.
+  assert.ok(Math.hypot(along.x,along.y)>.9);
+  const side=i?1:-1;
+  const [x,y,z]=arm.a;
+  const seam=radiusAt(y)-Math.hypot(x/bellyX,z/bellyZ);
+  assert.ok(seam>.03&&seam<arm.r0&&x*side>.7,'shoulder lost contact with the body');
+  // The hand is in front of Crest but behind the cymbal. The lowest
+  // quality mesh and a song switch must preserve the same grip.
+  const outer=kit[i?4:0];
+  assert.ok(grip.x*side>.8&&grip.x*side<outer.x*side+.21);
+  assert.ok(grip.z<outer.z-.12);
+  assert.ok(side*hand.roll<0,'wrist inverted during the reach');
+  const alignment=(front.x*along.x+front.y*along.y)/
+    (Math.hypot(front.x,front.y)*Math.hypot(along.x,along.y));
+  assert.ok(Math.abs(alignment)<.32,'shaft runs along the visible forearm');
+  assert.ok((grip.x-tip.x)*side>=-1e-6,'tip flipped outside the paw');
+  if(hand.lift<1e-6){
+    assert.ok((grip.x-tip.x)*side>.25);
+    if(cymbal(hand.slot))assert.ok(side*grip.x>Math.abs(kit[hand.slot].x));
+    else {
+      assert.ok(side*grip.x<outer.x*side-outer.r-.08);
+      assert.ok(grip.z+arm.r1<outer.z,'paw in front of the cymbal');
+    }
+  }
   if(hand.lift>.954){
-    close(tip.x,grip.x,.052);
+    close(tip.x,grip.x,.053);
     assert.ok(tip.y-grip.y>.419);
   }
   assert.ok(footClearance(p,arm,i,32)<.007);
@@ -67,7 +122,7 @@ function verifyStick(p,prop,i){
   }
 }
 
-test('the 3D sticks stay in the fists, stand upright between beats and clear the rim through a full loop',()=>{
+test('drumsticks turn with both paws, stay upright between beats and clear the rims through a full loop',()=>{
   const {draw,g}=setup('drumset');
   const struck=new Set();
   for(let n=0;n<49*60;n++){
@@ -90,7 +145,23 @@ test('the 3D sticks stay in the fists, stand upright between beats and clear the
   assert.deepEqual([...struck].sort(),[0,1,2,3,4]);
 });
 
-test('each tapped surface sounds and flashes at contact, including simultaneous thumbs',()=>{
+test('the invisible grip survives rapid changes of aim, graphics quality and song',()=>{
+  const {draw,g}=setup('drumset',true);
+  for(const [song,t] of [['dance',3.531],['rock',2.049],['skip',1.731]]){
+    g.begin(song==='skip'?'sing':'dance',{song});draw(t);
+    g.begin('dance',{song:'drumset'});
+    for(let n=0;n<240;n++){
+      if(n>24&&n%9===0){
+        const {x,y}=kit[[0,1,4,3][(n/9)%4]];
+        g.down(x,y);g.up(x,y);
+      }
+      const {p,prop}=draw(1/60,n%31<15);
+      for(const i of [0,1])verifyStick(p,prop,i);
+    }
+  }
+});
+
+test('each tapped surface sounds and flashes at contact, including two simultaneous touches',()=>{
   const {g,clips,fx,draw}=setup('drumset',true);
   draw(.68);
   for(const pads of [[0,3],[1,4],[2],[0,4],[1,3]]){
@@ -136,23 +207,91 @@ test('rapid tap changes respect the previous downstroke even across the loop sea
   }
 });
 
-test('open hands keep a steady lateral position on repeated beats and angle inwards for the heads',()=>{
+test('both paws carry the same inward slant from the drums to the cymbals',()=>{
+  const solo=new Drummer();
+  close(stickLength/(stickLength+stickTail),2/3);
+  const poised=solo.frame(.125).hits;
+  // Measure from the viewer's upright axis, including the sign. The pink
+  // end is above the grip and the short wooden tail is down and out.
+  for(const [i,h] of poised.entries()){
+    const side=i?1:-1;
+    close(Math.atan2(side*(h.grip[0]-h.x),h.y-h.grip[1]),Math.PI/5);
+    assert.ok(side*h.front[0]<0&&h.front[1]<0);
+    close(Math.atan2(-h.front[1],-side*h.front[0]),Math.PI/4,.11);
+  }
+  for(const [i,t] of [[1,.356],[0,7.854]]){
+    const arm=solo.frame(t).hits[i];
+    assert.ok(arm.metal>.46&&arm.metal<.54);
+    close(arm.angle,poised[i].angle);
+    close(arm.roll,poised[i].roll);
+    assert.ok(Math.abs(arm.grip[0])>Math.abs(poised[i].grip[0])+.19);
+  }
+  const both=solo.frame(.48).hits;
+  close(both[0].angle,-both[1].angle);
+  close(both[0].roll,-both[1].roll);
+  close(both[0].pitch,both[1].pitch);
+  assert.deepEqual(both.map(h=>h.slot),[1,4]);
+  close(solo.frame(.61).hits[1].angle,poised[1].angle,.02);
+});
+
+test('the arms reach out to change targets while the tips stay on the inside',()=>{
   const solo=new Drummer();
   let prev;
   for(let n=0;n<48*120;n++){
     const {hits}=solo.frame(n/120);
     for(const [i,h] of hits.entries()){
       const [x,y,z]=h.grip;
-      if(h.lift<1e-5)assert.equal(Math.abs(h.x)>Math.abs(x),cymbal(h.slot));
+      assert.ok(Math.abs(h.x)<=Math.abs(x)+1e-6);
+      if(h.lift<1e-5)assert.equal(Math.abs(x)>1.3,cymbal(h.slot));
       if(!prev)continue;
       const last=prev[i],a=last.grip;
-      if(h.metal===last.metal)close(x,a[0]);
-      assert.ok(Math.hypot(x-a[0],y-a[1],z-a[2])<.038);
+      const transfer=h.metal!==last.metal;
+      if(transfer)assert.ok((Math.abs(x)-Math.abs(a[0]))*(h.metal-last.metal)>0);
+      else if(!h.metal)close(x,a[0]);
+      else assert.ok((Math.abs(x)-Math.abs(a[0]))*(h.lift-last.lift)<=0);
+      // The wrist draws back a little after every crash. It travels
+      // farther only when moving between instruments.
+      const limit=transfer?.049:.038;
+      assert.ok(Math.hypot(x-a[0],y-a[1],z-a[2])<limit);
       assert.ok(Math.hypot(h.x-last.x,h.y-last.y,h.z-last.z)<.13);
     }
     prev=hits;
   }
 });
+
+for(const song of ['sing','groove','skip']){
+  test('the microphone stays inside the actual paw throughout '+song,()=>{
+    const {draw,g}=setup(song);
+    for(let n=0;n<21*60;n++){
+      g.tiltX=Math.sin(n*.031);g.tiltY=.88*Math.cos(n*.023);
+      if(n===315)g.down(0,1.3,1,true);
+      if(n>315&&n<374)g.drag(n%2?-.36:.36,1.25,1);
+      if(n===374)g.up(0,1.25,false,1);
+      const {p,prop}=draw(1/60,n%121<60);
+      const arm=p.arms[0],grip=position(prop.g);
+      close(grip.distanceTo(new T.Vector3(...bellyPoint(p,...arm.b))));
+      if(p.mic.scale<1)continue;
+      if(!checked.has(prop.g)){
+        checkHandle(prop.coating,arm);
+        checked.add(prop.g);
+      }
+      // The blue, pink or purple handle must emerge on both sides.
+      const head=position(prop.g,0,.372),tail=position(prop.g,0,-.278);
+      assert.ok(head.y>grip.y&&tail.y<grip.y);
+      for(const end of [head,tail]){
+        assert.ok(Math.hypot(end.x-grip.x,end.y-grip.y)>arm.r1+.025);
+      }
+    }
+  });
+}
+
+function guitarPaw(p,prop,i){
+  const hand=new T.Vector3(...bellyPoint(p,...p.arms[i].b));
+  const target=new T.Vector3(...p.guitar.wrists[i]).divideScalar(p.instrumentScale);
+  const local=prop.g.worldToLocal(hand);
+  close(local.distanceTo(target));
+  return local;
+}
 
 test('both paws track the rendered guitar through the solo, every string crossing and the 40 second seam',()=>{
   const {draw,g}=setup('rock');
@@ -166,16 +305,26 @@ test('both paws track the rendered guitar through the solo, every string crossin
     if(!prop.g.visible)continue;
     const [strum,hold]=p.arms.map((arm,i)=>{
       assert.ok(footClearance(p,arm,i,32)<.007);
-      const hand=new T.Vector3(...bellyPoint(p,...arm.b));
-      close(position(prop.hands[i]).distanceTo(hand));
-      return prop.g.worldToLocal(hand);
+      return guitarPaw(p,prop,i);
     });
     if(p.instrumentScale<1)continue;
+    assert.equal(prop.g.children.length,2); // instrument and pick
     const pick=prop.g.worldToLocal(position(prop.pick));
-    assert.ok(hold.x>.689&&hold.x<1.6);close(hold.y,-.076);
+    if(!checked.has(prop.pick)){
+      const mesh=prop.pick.children[0],attr=mesh.geometry.attributes.position;
+      let gap=Infinity;
+      const v=new T.Vector3();
+      for(let k=0;k<attr.count;k++){
+        mesh.localToWorld(v.fromBufferAttribute(attr,k));
+        gap=Math.min(gap,prop.g.worldToLocal(v).distanceTo(strum));
+      }
+      assert.ok(gap<p.arms[0].r1-.01,'pick lost contact with the strumming paw');
+      checked.add(prop.pick);
+    }
+    assert.ok(hold.x>.689&&hold.x<1.6);close(hold.y,-.06);
     if(previous)assert.ok(Math.abs(hold.x-previous.x)<.069);
     previous=hold;
-    close(hold.z,.356);close(pick.z,.156);
+    close(hold.z,.339);close(pick.z,.156);
     close(strum.x+.252,pick.x);close(strum.y-.102,pick.y);
     assert.ok(pick.x>.08&&pick.x<.156);
     if(Math.abs(pick.y)>.074&&Math.sign(pick.y)!==edge){
@@ -209,7 +358,7 @@ test('guitar shoulders stay stitched to the belly while the paws and elbows move
       close(shoulder.distanceTo(initial.shoulder));
       travel[i]=Math.max(travel[i],relative.distanceTo(initial.relative));
       elbow[i]=Math.max(elbow[i],curve.distanceTo(initial.curve));
-      close(position(prop.hands[i]).distanceTo(new T.Vector3(...bellyPoint(p,...arm.b))));
+      guitarPaw(p,prop,i);
     }
   }
   for(const i of [0,1]){
@@ -257,7 +406,7 @@ test('the arms never fold through themselves, the pickups or the neck, even duri
       .scale(v.set(p.width,p.height,1+(p.width-1)*.52)).setPosition(p.bend,p.bodyY,0)
       .premultiply(prop.g.matrixWorld.clone().invert());
     for(const [i,arm] of p.arms.entries()){
-      close(v.fromArray(arm.b).applyMatrix4(body).distanceTo(prop.hands[i].position));
+      close(v.fromArray(arm.b).applyMatrix4(body).distanceTo(guitarPaw(p,prop,i)));
       a.fromArray(arm.a);b.fromArray(arm.b);c.fromArray(arm.c);
       // The tightest bend occurs where the tangent is shortest.
       // Its radius of curvature must accommodate a tube of plush.
@@ -292,9 +441,7 @@ test('switching directly to the guitar from a spin, drums or singing keeps each 
     for(let i=0;i<32;i++){
       const {p,prop}=draw(1/60,i<16);
       if(!prop.g.visible)continue;
-      for(const [j,arm] of p.arms.entries()){
-        close(position(prop.hands[j]).distanceTo(new T.Vector3(...bellyPoint(p,...arm.b))));
-      }
+      for(const j of [0,1])guitarPaw(p,prop,j);
     }
   }
 });

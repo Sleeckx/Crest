@@ -2,7 +2,7 @@ import * as T from 'three';
 import {attach,ball as fullBall,smallBall,softenedStar,batchRigid,paintedPiece} from './geometry.js';
 import {bellyPoint} from './rig.js';
 import {PI,max,sin} from './math.js';
-import {kit,pedal,contactPoint,drumTilt,bank,gripRadius,stickLength,tipRadius} from './drums.js';
+import {kit,pedal,contactPoint,drumTilt,bank,stickLength,stickTail,tipRadius} from './drums.js';
 
 const group=(root,...xyz)=>attach(root,new T.Group(),...xyz);
 const mesh=(root,geo,material,...xyz)=>attach(root,new T.Mesh(geo,material),...xyz);
@@ -20,7 +20,7 @@ function solids(compact) {
   }
   return {cylinder,stick,ball:compact?smallBall:fullBall};
 }
-function guitar(root,toy,compact,plush){
+function guitar(root,toy,compact){
   const {ball}=solids(compact);
   const g=group(root);
   const red=toy('berry','',.09,.92),yellow=toy('lemon','',.18,.87),white=toy('vanilla','',.1,.68),black=toy('night','',.153,.4);
@@ -53,24 +53,18 @@ function guitar(root,toy,compact,plush){
   // point touches the top of the strings, not the face of the pickguard.
   const shape=new T.Shape();
   shape.moveTo(0,0);
-  shape.bezierCurveTo(0,.039,-.068,.15,-.141,.135);
-  shape.bezierCurveTo(-.214,.118,-.184,-.014,-.094,-.013);
+  shape.bezierCurveTo(0,.039,-.092,.15,-.181,.135);
+  shape.bezierCurveTo(-.271,.118,-.235,-.014,-.094,-.013);
   shape.quadraticCurveTo(-.023,-.01,0,0);
   const pick=group(g);
   mesh(pick,new T.ExtrudeGeometry(shape,{depth:.021,bevelSize:.005,bevelThickness:.004,
     bevelSegments:1,curveSegments:compact?3:6}),red,0,0,.004);
   ball(pick,yellow,-.053,.028,.027,.019,.02,.008);
-  pick.rotation.y=.431;
+  pick.rotation.y=.595;
   paintedPiece(pick,toy);
-  const hands=[group(g),group(g)];
-  ball(hands[0],plush,.019,-.015,.001,.18,.171,.174);
-  ball(hands[0],plush,.123,.02,-.05,.092,.081,.084).rotation.z=-.42;
-  ball(hands[1],plush,0,.023,-.006,.179,.177,.186);
-  ball(hands[1],plush,.049,.148,-.125,.089,.078,.071).rotation.z=-.2;
-  for(const hand of hands)batchRigid(hand);
-  return {g,hands,pick};
+  return {g,pick};
 }
-function drumkit(root,toy,compact,plush){
+function drumkit(root,toy,compact){
   const {cylinder,stick,ball}=solids(compact);
   const g=group(root),brass=toy('lemon','',.1,1.08),ivory=toy('white','',.15,.84),
     dark=toy('night','',.1,.73),wood=toy('vanilla','',.028,.77),pink=toy('rose','',.153,.97);
@@ -107,24 +101,18 @@ function drumkit(root,toy,compact,plush){
   cylinder(beater,brass,0,.5*leg,0,.023,leg);
   ball(beater,ivory,0,leg,0,radius);
   paintedPiece(beater,toy);batchRigid(stand);
-  const fists=[];
-  const sticks=[-1,1].map(side=>{
-    const piece=group(g),tail=.25,hole=gripRadius-.03;
-    // The knuckles, thumb, bead and butt share one rigid wrist frame.
-    // Split the shaft inside the fist. There is no wood through its centre.
+  const sticks=Array.from({length:2},()=>{
+    // Both ends tuck into the one continuous rounded paw.
+    const piece=group(g),tail=stickTail,hole=.117;
     cylinder(piece,wood,0,(stickLength+hole)*.5,0,.026,stickLength-hole,1.185);
     ball(piece,pink,0,stickLength,0,tipRadius);
     cylinder(piece,brass,0,stickLength-.082,0,.031,.042);
     cylinder(piece,wood,0,-(tail+hole)*.5,0,.031,tail-hole);
     ball(piece,wood,0,-tail,0,.031);
     paintedPiece(piece,toy);
-    const fist=group(piece);
-    ball(fist,plush,0,0,0,gripRadius,.183,.188);
-    ball(fist,plush,-side*.094,.114,.083,.086,.073,.081).rotation.z=side*.51;
-    batchRigid(fist);fists.push(fist);
     return piece;
   });
-  return {g,pieces,sticks,fists,beater,angle};
+  return {g,pieces,sticks,beater,angle};
 }
 function microphone(body,toy,compact){
   const {cylinder,ball}=solids(compact);
@@ -132,20 +120,24 @@ function microphone(body,toy,compact){
   const gold=toy('lemon','',.08,.93),cream=toy('vanilla','',.11,.96);
   const paint=toy('berry','',.21,.78);
   const handle=group(mic);
-  cylinder(handle,paint,0,.003,0,.063,.436,.77);
-  ball(handle,paint,0,-.209,0,.048,.045,.048);
-  cylinder(mic,gold,0,-.166,0,.056,.043);
-  cylinder(mic,gold,0,.159,0,.073,.06);
-  ball(handle,paint,0,.293,0,.143,.163,.143);
-  const ring=mesh(mic,new T.TorusGeometry(.141,.012,compact?4:6,compact?12:24),cream,0,.294,0);
+  // The origin is the centre of the paw. Leave room for it between
+  // the two collars, with a short, visible end below the grip.
+  const head=.372;
+  cylinder(handle,paint,0,.189,0,.062,.174,.905);
+  cylinder(handle,paint,0,-.191,0,.055,.178,.864);
+  ball(handle,paint,0,-.278,0,.048,.045,.048);
+  cylinder(mic,gold,0,-.234,0,.054,.04);
+  cylinder(mic,gold,0,.216,0,.068,.046);
+  ball(handle,paint,0,head,0,.143,.156,.143);
+  const ring=mesh(mic,new T.TorusGeometry(.141,.012,compact?4:6,compact?12:24),cream,0,head,0);
   ring.rotation.x=PI/2;
-  mesh(mic,softenedStar(.06,.018,.55,compact?'tiny':'small'),gold,0,.279,.136);
-  ball(mic,cream,-.051,.367,.115,.021,.029,.012);
+  mesh(mic,softenedStar(.06,.018,.55,compact?'tiny':'small'),gold,0,head-.015,.136);
+  ball(mic,cream,-.051,head+.074,.115,.021,.029,.012);
   const styles={sing:paint,groove:toy('lilac','',.15,.88),skip:toy('sky','',.13,.77)};
   batchRigid(mic);batchRigid(handle);
   return {g:mic,styles,coating:handle.children[0]};
 }
-export function instruments(root,toy,body,plush=toy('lagoon','LIMB')){
+export function instruments(root,toy,body){
   // Geometry changes with the graphics tier. Only the active instrument is
   // attached to the rig. Restore cached pieces for photos and song changes.
   const cache=new Map();
@@ -159,18 +151,17 @@ export function instruments(root,toy,body,plush=toy('lagoon','LIMB')){
       const parent=p.mic?body:root;
       if(!cache.has(build))cache.set(build,[]);
       const parts=cache.get(build),slot=compact?1:0;
-      active=parts[slot]??=build(parent,toy,compact,plush);
+      active=parts[slot]??=build(parent,toy,compact);
       if(!active.g.parent)parent.add(active.g);
     }
     if(!active)return;
     const {g}=active;
     if(p.mic){
-      const [x,y,z]=p.arms[0].b;
-      g.position.set(x,y,z+.155);
+      g.position.fromArray(p.arms[0].b);
       g.scale.setScalar(max(.001,p.mic.scale));
-      g.rotation.set(.105,.082,p.mic.angle);
+      g.rotation.set(.168,.082,p.mic.angle);
       active.coating.material=active.styles[p.mic.style];
-      return;
+      return active;
     }
     if(p.guitar){
       const a=p.guitar;
@@ -178,13 +169,11 @@ export function instruments(root,toy,body,plush=toy('lagoon','LIMB')){
       g.visible=p.instrumentScale>0;
       if(!g.visible)return active;
       const w=p.instrumentScale;
-      // The guitar appears behind the hands. Keep the pick and the two
-      // mitts on their respective wrists throughout the entrance.
+      // Grow the pick from inside the paw. At full size its tip lands
+      // exactly on the strings, including during a tap-driven sweep.
       g.scale.setScalar(w);
-      for(const [i,hand] of active.hands.entries()){
-        hand.position.fromArray(a.wrists[i]).divideScalar(w);
-      }
-      active.pick.position.set(a.pick/w,a.stroke/w,.156/w);
+      const [x,y,z]=a.wrists[0];
+      active.pick.position.set(a.pick+x*(1/w-1),a.stroke+y*(1/w-1),.156+z*(1/w-1));
       return active;
     }
     const {pieces,sticks,beater,angle}=active;
@@ -202,8 +191,7 @@ export function instruments(root,toy,body,plush=toy('lagoon','LIMB')){
       // the ground, so undo its entrance scale and floor offset here.
       const [x,y,z]=bellyPoint(p,...p.arms[i].b),hit=p.hits[i];
       s.position.set(x/w,(y+p.air)/w,z/w);
-      const dx=hit.x-hit.grip[0],dy=hit.y-hit.grip[1],dz=hit.z-hit.grip[2];
-      s.rotation.set(Math.acos(dy/stickLength),Math.atan2(dx,dz),0,'YXZ');
+      s.rotation.set(hit.pitch,hit.roll,-hit.angle,'ZXY');
     }
     return active;
   };

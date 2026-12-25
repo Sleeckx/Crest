@@ -206,7 +206,7 @@ export class Puppet {
     }
     this.drawMouth=createMouth(this.body,this.materials.global);
     this.fullHats={};this.compactHats={};this.hats=this.fullHats;
-    this.band=instruments(this.root,toy,this.body,arm);
+    this.band=instruments(this.root,toy,this.body);
     this.lastHat='';
     this.full={body:this.skin.geometry,foot:this.foot[0].children[0].geometry,eye:this.eyes[0].geometry};
     this.compact=false;

@@ -8,7 +8,8 @@ export const labels={dance:'Candy Pop',techno:'Techno',rock:'Hard Rock',drumset:
 export const colors={dance:'#ed4b84',techno:'#7a4adb',rock:'#c44263',drumset:'#037c88',sing:'#d84976',groove:'#7b5ace',skip:'#d68125'};
 export const tracks=['home','moon',...songs];
 export {kit};
-export const beatIntro=(beat)=>ramp(.01,.56,beat);
+// Fully seat the sticks once the outgoing pose settles, before the pickup.
+export const beatIntro=(beat)=>ramp(.01,.32,beat);
 // All distances on the guitar are measured along and across the strings.
 // Change positions between beats and settle just behind the next fret.
 const frets=[7,7,9,7,5,5,8,7,7,9,9,7,8,8,5,5];
@@ -30,7 +31,7 @@ export function guitarTarget(beat,pluck){
       pluck.end*ramp(pickDelay,.131,age);
     stroke=mix(sweep,stroke,ramp(.129,.268,age));
   }
-  const wrists=[[pick-.252,stroke+.102,.375],[fret,-.076,.356]];
+  const wrists=[[pick-.252,stroke+.102,.375],[fret,-.06,.339]];
   return {x,y,z:1.158,angle,solo,pick,stroke,fret,lift,wrists};
 }
 export function localGuitar(target,d,h=0,depth=.33){
