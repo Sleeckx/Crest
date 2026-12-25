@@ -3,7 +3,7 @@ import {hornRoot,hornAngle,hornsOf,hatOf,coversHorns} from './looks.js';
 import {Laughter} from './chirp.js';
 import {Jam,playlists} from './jam.js';
 import {Animator,lengths,apparentSize} from './pose.js';
-import {Play,games} from './play.js';
+import {Play,games,gameArt} from './play.js';
 import {Personality} from './personality.js';
 import {tripOffset,soloPlay,selectedToy} from './companion.js';
 import {solveRig,projectPoint,pointOn} from './rig.js';
@@ -24,6 +24,7 @@ export class Game {
     this.treats=[];this.mode='home';this.bubbles=[];this.ball=null;this.score=0;
     this.nextEmote=6;this.idleSince=0;this.touch=null;this.pointer=null;
     this.nextAsk=rand(14,22);this.lastGame=null;this.returnX=0;
+    this.lastPlay=-Infinity;this.quietAfter=0;
     this.pose=this.animator.current;
     this.pose.hat=this.hat;this.pose.look=memory;
     this.begin(memory.calm?'idle':'hi',{side:-1,auto:true});
@@ -50,7 +51,8 @@ export class Game {
   hint(msg,icon){this.events.hint?.(msg,icon)}
   save(){this.events.change?.()}
   attend() {
-    if(['fetch','invite','solo','call'].includes(this.name)){
+    this.quietAfter=this.clock+4.6;
+    if(['fetch','invite','solo','call','yawn'].includes(this.name)){
       this.sound.hush?.();this.begin('idle');
     }
     const welcome=this.feelings.attend();
@@ -64,6 +66,8 @@ export class Game {
   resume(seconds) {
     // Don't turn time with the phone locked into waiting for the player.
     // Also leave a dance, a nap, an airborne pet or a game exactly in progress.
+    this.quietAfter=this.clock+6;
+    if(this.name==='yawn'){this.sound.hush?.();this.begin('idle')}
     const waiting=this.feelings.bored>0;
     this.feelings.attend();
     this.animator.lonely=this.animator.bored=0;
@@ -100,12 +104,28 @@ export class Game {
   }
   begin(name,params={}) {
     const prev=this.action?.name;
+    if(prev==='nap'){
+      this.sound.hush?.();this.feelings.rest();
+      this.idleSince=this.clock;this.nextAsk=this.clock+rand(23,39);
+      this.nextEmote=this.clock+rand(5,9);this.lastPlay=-Infinity;
+      this.pawTime=-1;this.introTime=0;
+    }
     if(prev==='fetch'){
       const current=this.shownX;
       this.x=this.stage.safe(current,1.56);
       this.returnX=current-this.x;
     }
     const a=this.action={id:++this.id,name,time:0,side:this.x>.12?-1:1,progress:0,...params};
+    if(name==='nap'){
+      this.sound.hush?.();
+      this.feelings.rest();
+      this.animator.bored=this.animator.lonely=0;
+      this.pawTime=-1;this.introTime=0;
+      this.nextEmote=this.nextAsk=Infinity;
+      a.duration=a.auto?rand(17,24):Infinity;
+      a.dream=this.clock-this.lastPlay<75?gameArt[this.lastGame]:pick(['heart','star',this.memory.snack]);
+      a.dreamAt=rand(4.2,6.1);
+    }
     if(name==='dance'||name==='sing'){
       const list=playlists[name];
       this.jam=new Jam(this,list.includes(params.song)?params.song:list[0]);this.flourish=0;
@@ -496,12 +516,18 @@ export class Game {
       if(at(.602))s.say('love',.261*level,.99);
       if(at(1.185))this.fx.spawn('heart',x+.532*a.side,1.663,1,.42);
     }
+    if(n==='yawn'&&at(.468))s.say('yawn',.231,rand(.91,1.02));
     if(n==='nap'){
       if(at(.18))s.say('sleep',.19,.883);
+      if(at(a.dreamAt+1.81))s.say('coo',.079,.841);
+      if(at(a.dreamAt+2.32))this.fx.spawn('heart',x-.616,1.713,1,.43);
       if(t>1.279&&Math.floor((t-.147)*.856)!==Math.floor((old-.147)*.856))
         this.fx.spawn('z',x+.788,1.333);
     }
-    if(n==='wake'&&at(.355)){s.say('hello',.34,.957);burst('twinkle',1.57,6,1)}
+    if(n==='wake'&&at(.366)){
+      s.say('hello',.302,a.auto?1.094:.957);burst('twinkle',1.57,6,1);
+      if(a.auto)burst('heart',1.56,2,.747);
+    }
     if(n==='beg'){
       if(at(.364))s.say('more',.275,1.045);
       if(at(.683)||at(1.634))burst('heart',1.51,2,.882);
@@ -550,12 +576,24 @@ export class Game {
       if(at(1.34)){s.say('yum',.302,1.07);burst('heart',1.661,3,.847)}
     }
   }
+  spendEnergy(dt){
+    if(this.asleep||this.name==='wake'||this.name==='yawn')return;
+    const play=this.play;
+    let rate=1/this.feelings.energySpan;
+    if(play&&!play.table){
+      const moving=play.speed+min(1,abs(play.runner)*.28);
+      rate+=moving*.015+min(1,this.air)*.009;
+    }else if(this.performing)rate+=(this.dancing?.007:.003)+this.flourish*.008;
+    else if(this.name==='tickling'||this.name==='jump'||this.name==='spin')rate+=.012;
+    this.feelings.exert(dt*rate);
+  }
   step(dt) {
     if(!dt)return;
     this.clock+=dt;
     const panel=!!this.events.panel?.();
     const available=!panel&&!this.events.controlsVisible?.();
-    if(this.inviting&&available)this.introTime+=dt;
+    if(this.inviting&&available&&!this.asleep)this.introTime+=dt;
+    if(!panel)this.spendEnergy(dt);
     if(this.showPaw||this.inviting){
       const previous=this.pawTime;
       const intro=this.introTime%10.8-3.777;
@@ -574,7 +612,7 @@ export class Game {
     }
     this.returnX=damp(this.returnX,0,9.3,dt);
     if(abs(this.returnX)<.0001)this.returnX=0;
-    this.feelings.step(dt,panel||this.busy||this.performing||this.asleep);
+    this.feelings.step(dt,panel||this.busy||this.performing||this.asleep||this.name==='wake'||this.name==='yawn');
     const a=this.action,old=a.time;
     const mt=this.performing?this.sound.songTime():null;
     a.time=mt===null?old+dt:max(old,mt);
@@ -607,6 +645,11 @@ export class Game {
           this.sound.pop(.731,.111,.145,true);this.fx.spawn('twinkle',this.x,1.008,5,.532);
         }else this.begin('idle');
       }
+    }else if(a.name==='nap'&&a.time>=a.duration){
+      this.begin('wake',{auto:true,side:a.side});
+    }else if(a.name==='yawn'&&a===this.action){
+      if(!available||this.touch||this.air||this.treats.length)this.attend();
+      else if(a.time>=lengths.yawn)this.begin('nap',{auto:true,side:a.side});
     }else if(a.name==='fetch'&&a.time>=lengths.fetch){
       this.begin('invite',{auto:true,wish:a.wish,side:a.side});
     }else if(a.time>=lengths[a.name]&&a===this.action){
@@ -620,6 +663,10 @@ export class Game {
     }else if(a.name==='idle'&&a.pending&&a.time>=a.gap){
       const follow=a.pending;a.pending=null;
       if(!panel&&!this.calm)this.begin(follow,{auto:true,side:a.side});
+    }else if(a.name==='idle'&&available&&this.feelings.tired&&a===this.action&&
+        !this.touch&&!this.air&&!this.treats.length&&!a.pending&&this.pawTime<0&&
+        this.clock>=this.quietAfter&&idleFor>.6&&!this.gameActive){
+      this.begin('yawn',{auto:true,side:this.x>.12?-1:1});
     }else if(a.name==='idle'&&!panel&&!this.touch&&this.air===0&&idleFor>.345&&!this.events.controlsVisible?.()&&
         this.feelings.alone>12&&this.feelings.alone<93&&this.clock>=this.nextAsk){
       this.askToPlay();
@@ -637,6 +684,7 @@ export class Game {
     }
     this.x=this.stage.safe(this.x);
     if(this.performing)this.x=damp(this.x,0,21,dt);
+    if(this.name==='yawn')this.x=damp(this.x,0,3.8,dt);
     // Leave room for both hands during a big gesture begun at the stage edge.
     if(this.events.railOpen?.()&&this.stage.h>this.stage.w&&this.name==='idle'&&!this.touch){
       this.x=damp(this.x,-min(this.stage.limit,.462),9,dt);
@@ -658,7 +706,7 @@ export class Game {
     this.play=new Play(this,mode);this.buzz();
   }
   endGame(){
-    this.attend();this.feelings.notice('cheer');
+    this.attend();this.feelings.notice('cheer');this.lastPlay=this.clock;
     this.mode='home';this.bubbles=[];this.ball=this.play=null;
     this.nextAsk=this.clock+rand(47,97);
     this.begin('idle');this.events.mode?.(this.mode,0);

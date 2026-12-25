@@ -20,7 +20,7 @@ export const lengths = {
   hi:2.08,wave:2.05,stretch:3.26,cheer:2.3,beg:2.67,peekaboo:2.97,sneeze:2.63,
   spin:1.55,jump:1.06,boop:1.14,tickle:1.65,press:Infinity,cuddle:Infinity,tickling:Infinity,
   lift:Infinity,fall:Infinity,land:1.04,approach:Infinity,eat:1.83,
-  dance:Infinity,sing:Infinity,nap:Infinity,wake:1.48,pat:.84,watch:Infinity,
+  dance:Infinity,sing:Infinity,yawn:2.79,nap:Infinity,wake:1.72,pat:.84,watch:Infinity,
   wink:1.31,look:2.36,sway:2.73,proud:1.67,skip:Infinity,
   sniffle:1.68,lick:1.67,bashful:2.36,kiss:1.85,hiccup:1.45,snuggle:2.89,toes:2.21,
   fidget:3.34,search:4.71,reach:3.81,wait:4.46,fetch:3.878,invite:8.6,solo:5.774,call:5.239
@@ -983,21 +983,61 @@ export class Animator {
         pair(p,.752,-.327,.687,1-ramp(.095,.46,t));
         break;
       }
+      case 'yawn':{
+        // Nod once, rub a sleepy cheek, cover a wide yawn, then tuck in.
+        const nod=bell(t,.34,.188),inhale=rise(t,.387,.929,1.416,2.073);
+        const sink=ramp(1.65,2.528,t),rub=rise(t,.038,.381,.552,.984);
+        const relax=ramp(.155,.67,t);
+        p.sad*=1-relax;p.tear*=1-relax;p.pout*=1-relax;
+        p.tilt=mix(p.tilt,side*(.143*nod-.107*inhale+.198*sink),.945);
+        p.pitch=.149*nod-.217*inhale+.129*sink;
+        p.turn=side*(.155*inhale+.117*sink);
+        p.gazeY=-.41;p.gazeX*=.235;
+        p.open=1-.965*rise(t,.062,.27,.374,.575);
+        p.open*=1-ramp(.574,.9,t);
+        p.arch=-1;p.glint+=.107;p.blush+=.297*inhale;
+        p.smile=.76-.716*inhale;p.wide=.923-.371*inhale;
+        p.mouth=.074+.902*inhale+.082*nod;
+        squeeze(p,.087*nod-.113*inhale+.122*sink);
+        pair(p,.357,-.35,.93,sink);
+        const near=side<0?0:1;
+        hand(p,near,.493,.033+.038*sin(24*t),1.142,rub);
+        hand(p,near,.181,-.268+.026*sin(7*t),1.133,inhale);
+        hand(p,1-near,.928,-.131,.644,inhale,.406);
+        for(let i=0;i<2;i++)p.feet[i][3]+=sides[i]*(.224*sink-.152*inhale);
+        break;
+      }
       case 'nap':case 'wake':{
         const sleeping=name==='nap';
-        const rest=sleeping?ramp(.069,1.39,t):1-ramp(.1,1.194,t);
+        const rest=sleeping?(a.auto?1:ramp(.069,1.39,t)):1-ramp(.1,1.194,t);
         const dream=sin(t0*2.62);
-        const yawn=sleeping?bell(t,.445,.255):bell(t,.57,.272);
+        const yawn=sleeping?(a.auto?0:bell(t,.445,.255)):bell(t,.57,.272);
+        const dreamTime=t-(a.dreamAt||0);
+        const cuddle=sleeping?rise(dreamTime,.609,1.722,2.597,3.825):0;
+        const twitch=sleeping?(bell(dreamTime,1.715,.117)+bell(dreamTime,2.058,.1)):0;
         squeeze(p,.156*rest+.029*dream*rest-.119*yawn);
         p.turn=mix(p.turn,-.12,rest);
         p.tilt=mix(p.tilt,.146+.023*dream,rest);
         p.pitch=mix(p.pitch,-.034,rest)-.086*yawn;
         p.arch=-1;
-        p.open=sleeping?1-ramp(.104,.556,t):ramp(.496,1.145,t);
+        p.open=sleeping?(a.auto?0:1-ramp(.104,.556,t)):ramp(.496,1.145,t);
         p.mouth=mix(.07+.076*dream,.921,yawn);
         p.wide-=.327*yawn;p.smile-=.842*yawn;
         pair(p,.254,-.439,.81,rest);
-        if(!sleeping)pair(p,1.088,.496,.358,yawn,1);
+        if(sleeping){
+          p.tilt+=.039*cuddle;p.blush+=.28*cuddle;
+          p.arch=mix(-1,1,cuddle);p.mouth+=.226*cuddle;
+          p.smile+=.12*cuddle;
+          hand(p,0,.389,-.231+.027*dream,.953,.692*rest);
+          hand(p,1,.231,-.298,.976,cuddle);
+          p.feet[1][3]+=.31*twitch;p.feet[1][1]+=.083*twitch;
+          p.feet[0][3]+=.143*rest;
+        }else{
+          pair(p,1.088,.496,.358,yawn,1);
+          const fresh=rise(t,.923,1.161,1.352,1.677);
+          smile(p,fresh,.819);p.tilt+=.114*fresh;
+          p.air+=.07*arc(t,1.046,.478);
+        }
         break;
       }
     }
@@ -1020,7 +1060,7 @@ export class Animator {
     // Sample a bit of the outgoing pose to keep interrupts continuous.
     const transition=name==='land'?.042:name==='eat'?.09:name==='fall'?.076:name==='cuddle'||name==='tickling'?.086:name==='nap'?.34:.156;
     if(this.previousId!==id){this.previousId=id;this.from=this.current}
-    let q=t>duration-.19?blend(base,p,1-ramp(duration-.19,duration,t)):p;
+    let q=name!=='yawn'&&t>duration-.19?blend(base,p,1-ramp(duration-.19,duration,t)):p;
     q=blend(this.from,q,ramp(0,transition,t));
     const air=q.air;
     if(calm) {

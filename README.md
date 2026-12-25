@@ -16,6 +16,8 @@ Use **Settings → Download HTML** for a single-file copy with its own separate 
 
 The interface follows the phone's language and supports English, Nederlands and Português (Portugal). Other languages default to English. You can change this in Settings. Time away from the game never makes Crest lonely.
 
+After a busy game, give Crest a quiet moment. Running, jumping and catching toys make Crest sleepy faster. Watch for a yawn, a tiny dream about the last game and a happy stretch after 17 to 24 seconds. Tap to wake Crest early. Choosing **Nap** yourself lets Crest sleep until you wake your pet. A nap resets tiredness, boredom, loneliness and the timing of play requests. You keep your friendship, stickers and scores.
+
 Use **Paw → Dress up** for ten body colours, horn shapes (including no horns), coloured paw prints and accessories. The feet always match the coat. Pick the dice to try a surprise look or the curved arrow to return to the original. The tree opens five Christmas accessories from 6 December through 6 January, using local time. At midnight on 7 January, Crest returns to the regular horns and accessories you picked.
 
 Tap Crest’s name and then the portrait to save a square PNG. The installed version also offers that portrait to Chrome as its launcher icon. Android decides when to refresh an existing icon and may ask you to confirm a change. The portrait is rendered on the device and stays separate from the shared release files.
@@ -33,7 +35,7 @@ Use Node.js 24 and run `npm ci`, then `npm test`. The unbundled game lives in `s
 - `npm run build` writes the standalone game to `dist/Crest.html`.
 - `npm run pages` also builds the installable version under `build/pages/`.
 - After building, set `CHROME` to a recent Chrome for Testing executable. Run `npm run check:pwa` to test the phone layout, cache, offline play and HTML download. Run `npm run check:install` for a full install and offline restart with an isolated Chrome profile. Both use a temporary local server by default.
-- `npm run check:outfit` verifies live colours, matching feet, horn shapes, saved looks, custom portraits and both Christmas date boundaries.
+- `npm run check:outfit` verifies live colours, matching feet, horn shapes, saved looks, custom portraits and both Christmas date boundaries. `npm run check:nap` checks the yawn, music, dreaming, early wake and timer resets.
 - `npm run check:updates` tests release changes and interrupted updates. `npm run check:sing` tests both playlists, playback controls and interactive vocals offline. `npm run check:tickles` checks repeated foot tickles, laughs and lift sounds in Chrome. `npm run check:portugal` checks translated menus at three phone sizes. `npm run check:performance` measures frame times in a 360 × 760 Chrome test with a 3× CPU slowdown.
 - `npm run publish:files` rebuilds and copies the deployable files to the repository root. Commit the generated files together with the source changes. GitHub Pages serves the root of `main`.
 

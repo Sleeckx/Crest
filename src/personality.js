@@ -12,6 +12,19 @@ export class Personality {
     this.alone=0;this.reunion=0;this.lastWishes=[];this.waiting={};
     this.playtime=32+this.random()*9;this.callTime=107+this.random()*9;this.calls=0;
     this.lastSolo='';
+    this.fatigue=0;
+    this.energySpan=345+65*this.random();
+  }
+  // A quiet garden takes several minutes to tire Crest. Count effort from
+  // actual movement and achievements separately from elapsed foreground time.
+  exert(amount){this.fatigue=clamp(this.fatigue+amount)}
+  get tired(){return this.fatigue>=1}
+  rest(){
+    this.alone=this.reunion=this.calls=this.next=this.fatigue=0;
+    this.playtime=32+this.random()*9;this.callTime=107+this.random()*9;
+    this.energySpan=345+65*this.random();
+    this.tickle=this.feet=this.snack=this.surprise=this.sleepy=0;
+    this.joy=.18;
   }
   get bored(){return ramp(31,52,this.alone)}
   get lonely(){return ramp(95,133,this.alone)}

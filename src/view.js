@@ -88,6 +88,34 @@ function sweets(c,game,s,model,art) {
     c.restore();
   }
 }
+// One little memory drifts up during the nap. It has no hit target and
+// disappears immediately on waking, even with reduced motion enabled.
+function dreamBubble(c,g,s,art){
+  const a=g.action,t=a.time-a.dreamAt;
+  if(t<0||t>4.7||!art[a.dream])return;
+  const w=ramp(0,.62,t)*(1-ramp(3.683,4.7,t));
+  const sway=g.calm?0:sin(t*3);
+  const x=s.px(g.shownX),y=s.py(2.24),u=s.u;
+  const cx=clamp(x-.682*u,.57*u,s.w-.57*u),cy=max(.65*u,y-(.417+.024*sway)*u);
+  c.save();
+  c.translate(cx,cy);c.scale(u,u);
+  const tint='#fff9ffed';
+  for(let i=0;i<2;i++){
+    const r=(.051+i*.035)*ramp(0,.231,t+.051-i*.151)*w;
+    oval(c,.351-i*.111,.586-i*.141,r,r,tint);
+  }
+  c.scale(.69+.31*w,.69+.31*w);c.globalAlpha=w;
+  oval(c,0,.042,.469,.358,'#5d377b4d');
+  oval(c,0,0,.469,.358,tint);
+  oval(c,-.166,-.226,.114,.036,'#ffffff',-.36);
+  c.save();c.beginPath();c.ellipse(0,0,.454,.341,0,0,TAU);c.clip();
+  const jump=g.calm?0:Math.abs(sin(t*4.86));
+  const pos=g.calm?0:sin(t*3.1)*.142;
+  sticker(c,art[a.dream],pos,.073-.131*jump,.489,.129*sway+pos);
+  c.restore();
+  sparkle(c,.37,-.188,.083,'#fff2a1');
+  c.restore();
+}
 function danceLights(c,g,s,lights){
   if(g.calm)return;
   const t=g.jam.beat*.5,e=ramp(0,.7,t);
@@ -209,6 +237,7 @@ export class Scene {
     if(g.performing)danceLights(bg,g,s,lights);
     if(g.play?.mode==='bounce')trampoline(bg,g,s);
     drawShadow(bg,s,g,simple);
+    if(g.asleep)dreamBubble(bg,g,s,this.art);
     if(p.hits&&!simple)shadow(bg,s.px(g.shownX),s.floor+.036*u,1.817*u,.256*u,.519*p.instrumentScale,'#612852');
     const toy=companionToy(g);
     if(!simple&&toy&&!toy.held&&toy.size>.02)shadow(bg,s.px(toy.x),s.floor+.062*u,toy.size*u*.744,u*.117,.278/(1+toy.y*.526));

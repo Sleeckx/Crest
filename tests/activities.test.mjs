@@ -283,3 +283,79 @@ test('touching a projected foot or lifting interrupts a step without suspending 
     g.up(x,y+1.013);step(1.46);assert.equal(g.air,0);assert.equal(g.name,'idle');
   }
 });
+
+test('playing hard brings on a short nap after the last jump, never during the game',()=>{
+  for(const hz of [24,60,120]){
+    const {g,step,frame,until,events}=create('bounce',360,748,hz);
+    g.down(0,0);
+    for(let i=0;i<hz*27;i++){g.drag(g.x,0);frame();assert.equal(g.name,'watch')}
+    assert.ok(g.feelings.tired);assert.ok(g.score>9);
+    const stars=g.memory.stars;
+    g.up(g.x,0);g.endGame();step(2);
+    assert.ok(!g.asleep&&g.air===0);
+    until(()=>g.name==='yawn',9);until(()=>g.asleep,4);
+    assert.equal(g.action.dream,'trampoline');
+    assert.equal(g.action.auto,true);
+    const start=g.clock;
+    step(10);
+    assert.equal(g.feelings.fatigue,0);assert.equal(g.feelings.alone,0);
+    assert.equal(g.feelings.calls,0);assert.equal(g.feelings.reunion,0);
+    assert.equal(g.pose.tear,0);assert.equal(g.pose.sad,0);assert.equal(g.pose.open,0);
+    until(()=>g.name==='wake',16);
+    assert.ok(g.clock-start>=17&&g.clock-start<=24.05);
+    assert.ok(g.nextAsk-g.clock>=22);
+    assert.deepEqual(events.filter(([k,v])=>k==='say'&&['yawn','sleep','coo'].includes(v)).slice(-3).map(e=>e[1]),['yawn','sleep','coo']);
+    until(()=>g.name==='idle',3);
+    assert.ok(g.pose.smile>.8&&g.feelings.bored===0&&g.feelings.lonely===0);
+    assert.equal(g.memory.stars,stars);assert.equal(g.memory.tricks.length,0);
+  }
+  const quiet=create('pairs');quiet.step(27);
+  assert.ok(quiet.g.feelings.fatigue<.12);quiet.g.endGame();
+  quiet.step(12);assert.ok(!quiet.g.asleep&&!quiet.g.feelings.tired);
+});
+test('menu, snack, lift, song, game and leaving the app defer dozing off',()=>{
+  const {g,step,until}=create();g.feelings.exert(1);
+  let rail=true,panel=false;
+  g.events.controlsVisible=()=>rail;g.events.panel=()=>panel;
+  step(10);assert.ok(!g.asleep);
+  rail=false;panel=true;step(15);assert.ok(!g.asleep);
+  panel=false;
+  until(()=>g.name==='yawn',10);
+  g.drop(0,2.4);step(2.4);assert.ok(!g.asleep&&g.memory.candies===1);
+  until(()=>g.name==='yawn',11);
+  g.down(g.x,1.12);g.drag(g.x,2.48);step(5);
+  assert.equal(g.name,'lift');g.up(g.x,2.48);step(1);
+  g.act('sing');step(8);assert.ok(g.singing);
+  g.act('dance');step(12);assert.ok(g.dancing);
+  g.startGame('ball');step(11);assert.ok(g.gameActive&&!g.asleep);
+  g.endGame();until(()=>g.name==='yawn',11);g.resume(3500);
+  step(4);assert.ok(!g.asleep&&g.name!=='yawn');
+  until(()=>g.asleep,11);
+  g.down(0,1.23);assert.equal(g.name,'wake');
+  assert.equal(g.feelings.fatigue,0);step(6);
+  assert.ok(!g.asleep&&!g.feelings.tired);
+});
+test('voluntary sleep resets both clocks and keeps the selected wake-up gesture',()=>{
+  const {g,step}=create();
+  g.feelings.away(180);g.feelings.calls=2;g.feelings.exert(1);
+  g.act('nap');step(77);
+  assert.equal(g.name,'nap');assert.equal(g.feelings.calls,0);
+  assert.equal(g.feelings.fatigue,0);assert.equal(g.feelings.alone,0);
+  assert.equal(g.pose.tear,0);assert.equal(g.pose.sad,0);
+  g.act('nap');step(2.51);
+  assert.equal(g.feelings.lonely,0);assert.equal(g.feelings.bored,0);
+  assert.ok(g.feelings.fatigue<.02);assert.ok(g.nextAsk>g.clock+19);
+  const energy=g.feelings.fatigue;g.resume(36000);
+  assert.equal(g.feelings.fatigue,energy);
+});
+test('a long quiet visit ends with a peaceful rest, then a fresh idle cycle',()=>{
+  const {g,step,until}=create(undefined,390,746,30);
+  g.feelings.energySpan=355;
+  step(318);assert.ok(g.feelings.lonely===1&&g.feelings.calls===2);
+  until(()=>g.asleep,60);step(1.3);
+  assert.equal(g.feelings.alone,0);assert.equal(g.feelings.tired,false);
+  assert.equal(g.pose.sad,0);assert.equal(g.pose.tear,0);assert.equal(g.pose.drips,null);
+  until(()=>g.name==='wake',26);step(14);
+  assert.ok(!g.feelings.bored&&!g.feelings.lonely&&!g.feelings.calls);
+  assert.equal(g.memory.stars,0);assert.equal(g.memory.candies,0);
+});

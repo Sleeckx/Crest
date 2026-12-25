@@ -1,10 +1,10 @@
 // Crest. All gameplay, textures, fonts and sounds are in the HTML.
 // Atomically cache one complete release, checking its bytes before activation.
 const prefix = 'crest:' + self.registration.scope + '|';
-const cacheName = prefix + '084929af7eca9dcb4c9c';
-const revision = 'eaf6f89694bd5fad16eb';
+const cacheName = prefix + 'f78e7c2b9156967c33ae';
+const revision = 'db905e8d82ea3e9ef10b';
 const files = {
-  "index.html": "sha256-2dy0vHyiUpjdhwj8+XqhWhHDypfjisudGTOd8wQyNcM=",
+  "index.html": "sha256-VgGl95CTC58MQW3VQvOi/Hv+lAS2F7QH5Z8IHljSVnM=",
   "manifest.webmanifest": "sha256-PU8vmMFw+FwRF50lobQcjNLD18wro1zZuz5StATkX1k=",
   "icon-192.png": "sha256-wiF1SDMsfCoVkit/lMq7uOhEYSPOG7sN0NXzUOB7L4Y=",
   "icon-512.png": "sha256-mSl6nlpUvyZUWJok0UfYrdwgKRko67uMtd7J0Ge6vOI=",

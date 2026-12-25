@@ -142,7 +142,7 @@ export class Sound {
     this.voice=null;
   }
   hush(){
-    if(['ask','wonder','home','update','call','whimper','missing'].includes(this.wantedVoice)){
+    if(['ask','wonder','home','update','call','whimper','missing','sleep','yawn'].includes(this.wantedVoice)){
       this.voiceOrder++;this.cutVoice(.071);this.lastVoice=-10;this.wantedVoice=null;
     }
   }

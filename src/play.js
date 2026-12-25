@@ -73,6 +73,7 @@ export class Play {
     if(g.air>.015||this.time<this.jumpAt||height<=.091)return;
     const goal=min(height,s.fly-.08,s.ceiling-2.85);
     if(goal<.092)return;
+    g.feelings.exert(.017+.015*min(goal,3));
     g.air=.002;g.vy=Math.sqrt(2*GRAVITY*goal);
     this.jumpAt=this.time+2*g.vy/GRAVITY+.128;
     g.animator.jiggle(.52);
@@ -91,6 +92,9 @@ export class Play {
     this.joy=1;this.joyTime=0;
     if(pet)this.owned++;else this.shared++;
     g.score++;g.feelings.notice('cheer',.51);
+    // Catching the ball, popping bubbles and landing a jump take more
+    // energy than watching the player score or turning over a card.
+    g.feelings.exert(this.table?.008:pet?.032:.015);
     g.events.mode?.(g.mode,g.score);
     g.fx.spawn('twinkle',x,y,6,.692);
     g.buzz(big?2:1);
