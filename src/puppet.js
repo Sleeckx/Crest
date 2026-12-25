@@ -6,14 +6,14 @@ import {footRadii} from './feet.js';
 import {materials} from './materials.js';
 import {christmasHat} from './christmas.js';
 import {emblem,original,hornRoot,hornAngle,hornsOf,festive} from './looks.js';
-import {meshDetail,attach,ball,batchRigid,pear,plume,footEmblem,down,Limb,depthAt,facePatch,softenedStar} from './geometry.js';
+import {meshDetail,attach,ball,smallBall,paintedPiece,batchRigid,pear,plume,footEmblem,down,Limb,depthAt,facePatch,softenedStar} from './geometry.js';
 import {PI,TAU,sin,cos,min,max,clamp,mix} from './math.js';
 
 const sides=[-1,1];
 const group=(parent,...coords)=>attach(parent,new T.Group(),...coords);
 const tmp=new T.Vector3();
 
-function createMouth(parent) {
+function createMouth(parent,uniforms) {
   const c=document.createElement('canvas');
   const ctx=c.getContext('2d');
   const texture=new T.CanvasTexture(c);
@@ -23,30 +23,37 @@ function createMouth(parent) {
   const mouth=attach(parent,new T.Mesh(facePatch(.67,.57,-.056),mat));
   let prev='',scale=0;
   function draw(p,level) {
-    // At low resolution the entire mouth is only a few dozen pixels across.
-    const target=level>=4?.375:level>=2?.625:1;
+    const howOpen=clamp(p.mouth),sweet=clamp(p.smile),width=clamp(p.wide,.4,1.43);
+    const pout=clamp(p.pout,0,1.32)*(1-clamp(howOpen*2.19));
+    const crying=clamp(p.sad*1.52)*clamp((howOpen-.056)*5.312);
+    const w=width*(65+howOpen*17),d=howOpen*94;
+    const curve=sweet*34-pout*60;
+    const arc=mix(curve*.8-howOpen*5,-47-d*.22,crying);
+    const chin=mix(curve*.8+d*1.3,-24+d*.86,crying);
+    const line=howOpen<.16?25-44*howOpen:17;
+    mouth.visible=level<3;
+    if(!mouth.visible){
+      uniforms.mouthShape.value.set(w,d,arc,chin);
+      uniforms.lipShape.value.set(line*.5,curve,crying,pout*41+crying*41);
+      uniforms.lick.value=p.tongue;
+      return;
+    }
+    const target=level>=2?.625:1;
     if(target!==scale){
       if(scale)texture.dispose();
       scale=target;c.width=320*scale;c.height=272*scale;prev='';
     }
-    const howOpen=clamp(p.mouth),sweet=clamp(p.smile),width=clamp(p.wide,.4,1.43);
-    const pout=clamp(p.pout,0,1.32)*(1-clamp(howOpen*2.19));
-    const crying=clamp(p.sad*1.52)*clamp((howOpen-.056)*5.312);
     const key=[Math.round(howOpen*70),Math.round(sweet*30),Math.round(width*50),Math.round(p.tongue*40),Math.round(pout*24),Math.round(crying*24)].join('/');
     if(prev===key)return;
     prev=key;
     ctx.setTransform(scale,0,0,scale,0,0);ctx.clearRect(0,0,320,272);ctx.translate(160,94);
-    const w=width*(65+howOpen*17),d=howOpen*94;
-    const curve=sweet*34-pout*60;
     ctx.translate(0,pout*41+crying*41);
     ctx.lineJoin='round';ctx.lineCap='round';
     ctx.save();
     ctx.beginPath();ctx.moveTo(-w,0);
-    const arc=mix(curve*.8-howOpen*5,-47-d*.22,crying);
-    const chin=mix(curve*.8+d*1.3,-24+d*.86,crying);
     ctx.bezierCurveTo(-w*.54,arc,w*.54,arc,w,0);
     ctx.bezierCurveTo(w*(.66+.44*crying),chin,-w*(.66+.44*crying),chin,-w,0);ctx.closePath();
-    ctx.lineWidth=howOpen<.16?25-44*howOpen:17;
+    ctx.lineWidth=line;
     ctx.strokeStyle='#122139';ctx.stroke();
     ctx.save();
     ctx.clip();
@@ -67,54 +74,78 @@ function createMouth(parent) {
       ctx.beginPath();ctx.moveTo(0,y+3);ctx.lineTo(0,y+22*t);ctx.strokeStyle='#e26080';ctx.stroke();
     }
     texture.needsUpdate=true;
-    mouth.visible=true;
   }
   return draw;
 }
 
 export {neutral} from './pose.js';
 
-function accessories(body,toy) {
-  const set={plain:group(body)};
-  const bow=set.bow=group(body,-.608,.738,.49);
-  bow.rotation.set(-.34,-.32,.56);
-  for(const s of sides) {
-    const loop=ball(bow,toy('berry','',.4,1),s*.179,0,0,.195,.195,.092);
-    loop.rotation.z=s*.28;
-    const crease=ball(bow,toy('rose','',.4,.4),s*.142,.008,.072,.077,.034,.023);crease.rotation.z=s*.27;
-    const end=ball(bow,toy('berry'),s*.105,-.145,-.028,.076,.148,.037);end.rotation.z=s*.4;
+// Build just the selected accessory. On small renders, bake each rigid
+// ornament into one coloured mesh and keep the original for close-ups.
+function accessory(name,body,toy,compact) {
+  if(festive.includes(name))return christmasHat(name,body,toy,compact);
+  const piece=compact?smallBall:ball;
+  const star=(r,h)=>softenedStar(r,h,.55,compact?'tiny':'fine');
+  const finish=g=>compact?paintedPiece(g,toy):g;
+  if(name==='bow'){
+    const bow=group(body,-.608,.738,.49);
+    bow.rotation.set(-.34,-.32,.56);
+    for(const s of sides) {
+      const loop=piece(bow,toy('berry','',.4,1),s*.179,0,0,.195,.195,.092);
+      loop.rotation.z=s*.28;
+      const crease=piece(bow,toy('rose','',.4,.4),s*.142,.008,.072,.077,.034,.023);crease.rotation.z=s*.27;
+      const end=piece(bow,toy('berry'),s*.105,-.145,-.028,.076,.148,.037);end.rotation.z=s*.4;
+    }
+    piece(bow,toy('rose','',.4,1),0,0,.066,.102,.107,.079);
+    return finish(bow);
   }
-  ball(bow,toy('rose','',.4,1),0,0,.066,.102,.107,.079);
-  const clip=set.star=group(body,.641,.676,.48);
-  clip.rotation.set(-.38,.34,-.25);
-  attach(clip,new T.Mesh(softenedStar(.236,.03),toy('lemon','',.5,.9)));
-  attach(clip,new T.Mesh(softenedStar(.111,.022),toy('rose','',.5,.8)),-.27,.065,.028).rotation.z=.62;
-  const flower=set.bloom=group(body,.69,.66,.48);
-  flower.rotation.set(-.4,.48,-.4);
-  for(let i=0;i<6;i++) {
-    const a=TAU*i/6;
-    ball(flower,toy('white'),.154*sin(a),.154*cos(a),0,.1,.132,.068).rotation.z=-a;
+  if(name==='star'){
+    const clip=group(body,.641,.676,.48);
+    clip.rotation.set(-.38,.34,-.25);
+    attach(clip,new T.Mesh(star(.236,.03),toy('lemon','',.5,.9)));
+    attach(clip,new T.Mesh(star(.111,.022),toy('rose','',.5,.8)),-.27,.065,.028).rotation.z=.62;
+    return finish(clip);
   }
-  ball(flower,toy('lemon','',.4,.7),0,0,.047,.124,.124,.083);
-  const phones=set.phones=group(body);
-  const band=new T.Mesh(new T.TorusGeometry(1.075,.067,14,64,PI),toy('lilac','',.3,1));
-  attach(phones,band,0,.076,-.155);band.scale.y=.98;
-  for(const s of sides){
-    const cup=group(phones,s*1.014,.078,.164);cup.rotation.y=s*.47;
-    ball(cup,toy('night'),0,0,0,.161,.298,.271);
-    ball(cup,toy('lilac','',.2,1.1),s*.11,.018,0,.148,.261,.253);
-    const star=attach(cup,new T.Mesh(softenedStar(.13,.01),toy('vanilla')),s*.232,.018,.02);
-    star.rotation.y=s*PI*.5;
+  if(name==='bloom'){
+    const flower=group(body,.69,.66,.48);
+    flower.rotation.set(-.4,.48,-.4);
+    for(let i=0;i<6;i++) {
+      const a=TAU*i/6;
+      piece(flower,toy('white'),.154*sin(a),.154*cos(a),0,.1,.132,.068).rotation.z=-a;
+    }
+    piece(flower,toy('lemon','',.4,.7),0,0,.047,.124,.124,.083);
+    return finish(flower);
   }
-  const specs=set.glasses=group(body,0,.145,.93);
+  if(name==='phones'){
+    const phones=group(body);
+    const band=new T.Mesh(new T.TorusGeometry(1.075,.067,compact?6:14,compact?26:64,PI),toy('lilac','',.3,1));
+    attach(phones,band,0,.076,-.155);band.scale.y=.98;
+    for(const s of sides){
+      const cup=group(phones,s*1.014,.078,.164);cup.rotation.y=s*.47;
+      piece(cup,toy('night'),0,0,0,.161,.298,.271);
+      piece(cup,toy('lilac','',.2,1.1),s*.11,.018,0,.148,.261,.253);
+      const emblem=attach(cup,new T.Mesh(star(.13,.01),toy('vanilla')),s*.232,.018,.02);
+      emblem.rotation.y=s*PI*.5;
+      if(compact){
+        cup.updateMatrix();
+        for(const child of [...cup.children]){
+          child.applyMatrix4(cup.matrix);
+          phones.add(child);
+        }
+        cup.removeFromParent();
+      }
+    }
+    return finish(phones);
+  }
+  const specs=group(body,0,.145,.93);
   for (const s of sides) {
-    const ring=attach(specs,new T.Mesh(new T.TorusGeometry(.292,.033,14,55),toy('night','',.18,1.1)),s*.386,0,-.013);
+    const ring=attach(specs,new T.Mesh(new T.TorusGeometry(.292,.033,compact?6:14,compact?26:55),toy('night','',.18,1.1)),s*.386,0,-.013);
     ring.rotation.y=.18*s;
-    ball(specs,toy('lemon'),s*.683,.043,-.092,.047,.052,.044);
+    piece(specs,toy('lemon'),s*.683,.043,-.092,.047,.052,.044);
     new Limb(specs,toy('night'),10,5).bend(s*.689,.038,-.086,s*.959,.119,-.66,0,.03,0,.027);
   }
   new Limb(specs,toy('night'),12,8).bend(-.102,0,.03,.102,0,.03,0,.042,.026,.023);
-  return set;
+  return finish(specs);
 }
 
 // The model pivot is in the belly, so hands, face and crown move as a unit.
@@ -179,8 +210,8 @@ export class Puppet {
       ball(tear,toy('white','',0,1),-.013,.013,.041,.016,.018,.006);
       this.tears.push(tear);
     }
-    this.drawMouth=createMouth(this.body);
-    this.hats=accessories(this.body,toy);
+    this.drawMouth=createMouth(this.body,this.materials.global);
+    this.fullHats={};this.compactHats={};this.hats=this.fullHats;
     this.band=instruments(this.root,toy,this.body);
     this.lastHat='';
     this.full={body:this.skin.geometry,foot:this.foot[0].children[0].geometry,eye:this.eyes[0].geometry};
@@ -352,18 +383,20 @@ export class Puppet {
         lid.bend(x-.113,yy,depthAt(x-.113,yy)+.02,x+.113,yy,depthAt(x+.113,yy)+.02,0,h,.009,.035,.035);
       }
     }
-    if(this.lastHat!==p.hat){
-      if(!this.hats[p.hat]&&festive.includes(p.hat)){
-        this.hats[p.hat]=christmasHat(p.hat,this.body,this.materials.toy);
+    const hats=this.compact?this.compactHats:this.fullHats;
+    if(this.lastHat!==p.hat||this.hats!==hats){
+      this.hats[this.lastHat]?.removeFromParent();
+      this.hats=hats;this.lastHat=p.hat;
+      if(p.hat!=='plain'){
+        if(!hats[p.hat])hats[p.hat]=accessory(p.hat,body,this.materials.toy,this.compact);
+        else body.add(hats[p.hat]);
       }
-      for(const [name,obj] of Object.entries(this.hats))obj.visible=name===p.hat;
-      this.lastHat=p.hat;
     }
     // A soft hat follows Crest's head a fraction of a beat late.
     if(p.hat==='santa'||p.hat==='elf'){
       this.hats[p.hat].rotation.z=(p.hat==='elf'?.114:-.074)+p.plumes[1]*.135;
     }
-    this.band(p);this.drawMouth(p,this.level);
+    this.band(p,this.compact);this.drawMouth(p,this.level);
   }
   draw(p) {
     this.pose(p);

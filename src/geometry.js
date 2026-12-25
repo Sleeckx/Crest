@@ -19,6 +19,15 @@ export function ball(parent,mat,x,y,z,w,h=w,d=w){
   mesh.scale.set(w,h,d);
   return mesh;
 }
+// Small beads and studs are only a few pixels wide on a struggling phone.
+// Keep their shape and per-vertex shading, sharing two meshes across props.
+let bead,round;
+export function smallBall(parent,mat,x,y,z,w,h=w,d=w){
+  const sphere=max(w,h,d)<.113?(bead??=new T.SphereGeometry(1,6,4)):(round??=new T.SphereGeometry(1,11,7));
+  const mesh=attach(parent,new T.Mesh(sphere,mat),x,y,z);
+  mesh.scale.set(w,h,d);
+  return mesh;
+}
 // Bake only rigid children. Parent transforms still animate on the beat.
 export function batchRigid(group){
   const sets=new Map();
@@ -218,7 +227,7 @@ export function facePatch(w,h,y=0) {
   return g;
 }
 
-export function softenedStar(radius,thickness=.065,inner=.55,compact=false) {
+export function softenedStar(radius,thickness=.065,inner=.55,detail='fine') {
   const pts=Array.from({length:10},(_,i)=>{
     const a=PI*.5+PI*.2*i,r=radius*(i%2?inner:1);return new T.Vector2(r*cos(a),r*sin(a));
   });
@@ -229,7 +238,9 @@ export function softenedStar(radius,thickness=.065,inner=.55,compact=false) {
     s.quadraticCurveTo(p.x,p.y,b.x,b.y);
   }
   s.closePath();
-  const g=new T.ExtrudeGeometry(s,{depth:thickness,bevelSegments:compact?2:5,bevelSize:radius*.104,bevelThickness:radius*.11,curveSegments:compact?3:5});
+  const bevelSegments=detail==='tiny'?1:detail==='small'?2:5;
+  const curveSegments=detail==='tiny'?1:detail==='small'?3:5;
+  const g=new T.ExtrudeGeometry(s,{depth:thickness,bevelSegments,bevelSize:radius*.104,bevelThickness:radius*.11,curveSegments});
   g.center();return g;
 }
 

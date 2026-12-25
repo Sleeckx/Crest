@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {attach,ball,softenedStar,batchRigid,paintedPiece} from './geometry.js';
+import {attach,ball as fullBall,smallBall,softenedStar,batchRigid,paintedPiece} from './geometry.js';
 import {projectPoint} from './rig.js';
 import {PI,cos,sin,max} from './math.js';
 import {kit} from './jam.js';
@@ -7,14 +7,21 @@ import {kit} from './jam.js';
 const group=(root,...xyz)=>attach(root,new T.Group(),...xyz);
 const mesh=(root,geo,material,...xyz)=>attach(root,new T.Mesh(geo,material),...xyz);
 const box=(root,material,x,y,z,w,h,d)=>mesh(root,new T.BoxGeometry(w,h,d),material,x,y,z);
-const cylinder=(root,m,x,y,z,r,h,ratio=1)=>mesh(root,new T.CylinderGeometry(r,r*ratio,h,r<.05?9:24),m,x,y,z);
-function stick(parent,m,a,b,r){
-  const v=new T.Vector3(...a),d=new T.Vector3(...b).sub(v);
-  const c=cylinder(parent,m,...v.addScaledVector(d,.5).toArray(),r,d.length());
-  c.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),d.normalize());
-  return c;
+function solids(compact) {
+  function cylinder(root,m,x,y,z,r,h,ratio=1){
+    const sides=compact?(r<.1?6:15):(r<.05?9:24);
+    return mesh(root,new T.CylinderGeometry(r,r*ratio,h,sides),m,x,y,z);
+  }
+  function stick(parent,m,a,b,r){
+    const v=new T.Vector3(...a),d=new T.Vector3(...b).sub(v);
+    const c=cylinder(parent,m,...v.addScaledVector(d,.5).toArray(),r,d.length());
+    c.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),d.normalize());
+    return c;
+  }
+  return {cylinder,stick,ball:compact?smallBall:fullBall};
 }
-function guitar(root,toy){
+function guitar(root,toy,compact){
+  const {ball}=solids(compact);
   const g=group(root);
   const red=toy('berry','',.09,.92),yellow=toy('lemon','',.18,.87),white=toy('vanilla','',.1,.68),black=toy('night','',.153,.4);
   const path=new T.Shape();
@@ -26,7 +33,7 @@ function guitar(root,toy){
   path.bezierCurveTo(.271,.107,.301,.168,.445,.257);
   path.bezierCurveTo(.131,.432,.121,.254,-.044,.303);
   path.bezierCurveTo(-.109,.321,-.155,.374,-.22,.362);
-  const body=mesh(g,new T.ExtrudeGeometry(path,{depth:.107,bevelSize:.034,bevelThickness:.033,bevelSegments:3,curveSegments:7}),red,0,0,-.076);
+  const body=mesh(g,new T.ExtrudeGeometry(path,{depth:.107,bevelSize:.034,bevelThickness:.033,bevelSegments:compact?1:3,curveSegments:compact?4:7}),red,0,0,-.076);
   const guard=mesh(g,body.geometry,white,.019,-.016,.031);guard.scale.set(.729,.814,.788);
   box(g,yellow,1.016,0,.023,1.452,.184,.076);
   box(g,black,1.01,0,.069,1.416,.154,.041);
@@ -36,11 +43,12 @@ function guitar(root,toy){
   for(let i=0;i<3;i++)for(const s of [-1,1])ball(g,white,1.731+i*.099,s*.127+.014*i,.063,.034,.051,.035);
   for(const x of [-.249,-.081,.181])box(g,black,x,0,.123,.064,.209,.029);
   for(let i=-1;i<=1;i++)box(g,white,.822,i*.046,.153,2.173,.009,.006);
-  mesh(g,softenedStar(.107,.023,.55,true),yellow,-.253,.183,.118);
+  mesh(g,softenedStar(.107,.023,.55,compact?'tiny':'small'),yellow,-.253,.183,.118);
   for(let i=0;i<2;i++)ball(g,yellow,-.105+i*.104,-.209,.116,.037);
-  return paintedPiece(g,toy);
+  return {g:paintedPiece(g,toy)};
 }
-function drumkit(root,toy){
+function drumkit(root,toy,compact){
+  const {cylinder,stick,ball}=solids(compact);
   const g=group(root),brass=toy('lemon','',.1,1.08),ivory=toy('white','',.15,.84),
     dark=toy('night','',.1,.73),wood=toy('vanilla','',.028,.77),pink=toy('rose','',.153,.97);
   const stand=group(g);
@@ -58,7 +66,7 @@ function drumkit(root,toy){
       cylinder(part,pink,0,0,0,.39,.244).rotation.x=PI*.5;
       cylinder(part,brass,0,0,.13,.4,.06).rotation.x=PI*.5;
       cylinder(part,ivory,0,0,.164,.349,.029).rotation.x=PI*.5;
-      mesh(part,softenedStar(.218,.044,.55,true),pink,0,0,.181);
+      mesh(part,softenedStar(.218,.044,.55,compact?'tiny':'small'),pink,0,0,.181);
     }else{
       part.rotation.x=.298;part.rotation.z=(i-2)*.091;
       const paint=toy(i===1?'sky':'lilac','',.164,.95);
@@ -80,7 +88,8 @@ function drumkit(root,toy){
   });
   return {g,pieces,sticks};
 }
-function microphone(body,toy){
+function microphone(body,toy,compact){
+  const {cylinder,ball}=solids(compact);
   const mic=group(body);
   const gold=toy('lemon','',.08,.93),cream=toy('vanilla','',.11,.96);
   const paint=toy('berry','',.21,.78);
@@ -90,41 +99,48 @@ function microphone(body,toy){
   cylinder(mic,gold,0,-.166,0,.056,.043);
   cylinder(mic,gold,0,.159,0,.073,.06);
   ball(handle,paint,0,.293,0,.143,.163,.143);
-  const ring=mesh(mic,new T.TorusGeometry(.141,.012,6,24),cream,0,.294,0);
+  const ring=mesh(mic,new T.TorusGeometry(.141,.012,compact?4:6,compact?12:24),cream,0,.294,0);
   ring.rotation.x=PI/2;
-  mesh(mic,softenedStar(.06,.018,.55,true),gold,0,.279,.136);
+  mesh(mic,softenedStar(.06,.018,.55,compact?'tiny':'small'),gold,0,.279,.136);
   ball(mic,cream,-.051,.367,.115,.021,.029,.012);
   const styles={sing:paint,groove:toy('lilac','',.15,.88),skip:toy('sky','',.13,.77)};
   batchRigid(mic);batchRigid(handle);
-  return {mic,styles,coating:handle.children[0]};
+  return {g:mic,styles,coating:handle.children[0]};
 }
 export function instruments(root,toy,body){
-  let axe,drums,micro;
-  const up=new T.Vector3(0,1,0),v=new T.Vector3();
-  return p=>{
-    if(p.mic&&!micro)micro=microphone(body,toy);
-    if(micro){
-      const {mic,coating,styles}=micro;
-      mic.visible=!!p.mic;
-      if(p.mic){
-        const [x,y,z]=p.arms[0].b;
-        mic.position.set(x,y,z+.155);
-        mic.scale.setScalar(max(.001,p.mic.scale));
-        mic.rotation.set(.105,.082,p.mic.angle);
-        coating.material=styles[p.mic.style];
-      }
+  // Geometry changes with the graphics tier. Only the active instrument is
+  // attached to the rig. Restore cached pieces for photos and song changes.
+  const cache=new Map(),up=new T.Vector3(0,1,0),v=new T.Vector3();
+  let active,kind,lite;
+  return (p,compact)=>{
+    const build=p.mic?microphone:p.guitar?guitar:p.hits?drumkit:null;
+    if(build!==kind||compact!==lite){
+      active?.g.removeFromParent();
+      kind=build;lite=compact;
+      if(!build){active=null;return}
+      const parent=p.mic?body:root;
+      if(!cache.has(build))cache.set(build,[]);
+      const parts=cache.get(build),slot=compact?1:0;
+      active=parts[slot]??=build(parent,toy,compact);
+      if(!active.g.parent)parent.add(active.g);
     }
-    if(p.guitar&&!axe)axe=guitar(root,toy);
-    if(p.hits&&!drums)drums=drumkit(root,toy);
-    if(axe)axe.visible=!!p.guitar;
-    if(drums)drums.g.visible=!!p.hits;
+    if(!active)return;
+    const {g}=active;
+    if(p.mic){
+      const [x,y,z]=p.arms[0].b;
+      g.position.set(x,y,z+.155);
+      g.scale.setScalar(max(.001,p.mic.scale));
+      g.rotation.set(.105,.082,p.mic.angle);
+      active.coating.material=active.styles[p.mic.style];
+      return;
+    }
     if(p.guitar){
       const a=p.guitar;
-      axe.position.set(a.x,a.y,1.158);axe.rotation.z=a.angle;
-      axe.scale.setScalar(max(.001,p.instrumentScale));
+      g.position.set(a.x,a.y,1.158);g.rotation.z=a.angle;
+      g.scale.setScalar(max(.001,p.instrumentScale));
+      return;
     }
-    if(!p.hits)return;
-    const {g,pieces,sticks}=drums;
+    const {pieces,sticks}=active;
     const w=max(.001,p.instrumentScale);
     g.position.y=-p.air;g.scale.setScalar(w);
     for(let i=0;i<5;i++){

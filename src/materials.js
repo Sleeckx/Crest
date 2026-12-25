@@ -49,6 +49,16 @@ const plushHeel = /* glsl */ `
     }
   #endif
 `;
+// The belly shades the inner side of a foot, even as the heel rolls away
+// from the floor. Use the same contact axis as the squish. In the compact
+// shader this costs one dot product per vertex and no extra render pass.
+const heelLight = /* glsl */ `
+  #ifdef FOOT
+    float underBelly(vec3 pos){
+      return 1.-.33*smoothstep(-.095,1.04,dot(pos,heel));
+    }
+  #endif
+`;
 const vertex = /* glsl */ `
   ${plushHeel}
   varying vec3 vN, vP, vWorld;
@@ -100,10 +110,68 @@ const details = /* glsl */ `
   }
 `;
 
+// On a small render the mouth fits into a few dozen pixels. Evaluate the
+// two symmetric cubic Beziers directly on the moving cheek, avoiding a
+// separate canvas upload and draw call per frame of speech or singing.
+const smile = /* glsl */ `
+  uniform vec4 mouthShape,lipShape;
+  uniform float lick;
+  float ellipse(vec2 p,vec2 radii,float angle,float aa){
+    p=mat2(1.,angle,-angle,1.)*p;
+    return 1.-smoothstep(-aa,aa,(length(p/radii)-1.)*min(radii.x,radii.y));
+  }
+  vec3 expression(vec3 base,vec2 at,float aa){
+    float w=mouthShape.x,d=mouthShape.y,stroke=lipShape.x;
+    float curve=lipShape.y,crying=lipShape.z;
+    vec2 p=vec2(477.612*at.x,15.277-477.193*at.y-lipShape.w);
+    // Each arch has x(t)=w*t*(k+(1-k)*t*t), y(t)=height*(1-t*t).
+    // Solve for both t's together, then use the slopes to round the edges.
+    float x=abs(p.x),f=min(x/w,1.);
+    vec2 k=vec2(1.155,1.245+.33*crying),h=mouthShape.zw*.75;
+    vec2 t=f*(1.-(k-1.)*(1.-f*f)*.84);
+    // Relax along the tangents to find the nearest point on each lip.
+    // Clamping to the span makes a round cap at each corner.
+    for(int i=0;i<3;i++){
+      vec2 b=(1.-k)*t*t;
+      vec2 dx=w*(k+3.*b),dy=-2.*h*t;
+      vec2 xx=x-w*t*(k+b),yy=p.y-h*(1.-t*t);
+      t=clamp(t+(xx*dx+yy*dy)/max(vec2(1.),dx*dx+dy*dy),0.,1.);
+    }
+    vec2 b=(1.-k)*t*t;
+    vec2 dx=w*(k+3.*b),dy=-2.*h*t;
+    vec2 xx=x-w*t*(k+b),yy=p.y-h*(1.-t*t);
+    vec2 dist=sqrt(xx*xx+yy*yy);
+    vec2 signAt=sign(xx*dy-yy*dx);
+    float edge=max(dist.x*signAt.x,-dist.y*signAt.y);
+    float outline=min(min(dist.x,dist.y),x<w?edge:1000.)-stroke;
+    vec3 fill=mix(vec3(.106,.082,.173),vec3(.447,.157,.267),clamp(p.y/max(1.,d+curve),0.,1.));
+    if(d>15.04&&crying<.34){
+      float pink=ellipse(p-vec2(4.,curve*.56+d*.95),vec2(w*.64,d*.43),.10,aa);
+      float gleam=ellipse(p-vec2(-10.,curve*.56+d*.68),vec2(14.,6.),.2,aa);
+      fill=mix(fill,vec3(1.,.51,.588),pink);
+      fill=mix(fill,vec3(1.,.702,.686),gleam);
+    }
+    float inside=(1.-smoothstep(-aa,aa,edge))*(1.-smoothstep(w-aa,w+aa,x));
+    vec3 ink=mix(vec3(.071,.129,.224),fill,inside);
+    vec3 col=mix(base,ink,1.-smoothstep(-aa,aa,outline));
+    if(lick>.015){
+      vec2 q=p-vec2(0.,curve*.63+d*.47);
+      vec2 r=vec2(38.,73.5)*lick;
+      float tongue=max((length(q/r)-1.)*r.x,-q.y-9.*(1.-q.x*q.x/(r.x*r.x)));
+      float fold=length(vec2(q.x,q.y-clamp(q.y,2.,max(2.,22.*lick))))-2.5;
+      vec3 rose=mix(vec3(1.,.553,.635),vec3(.878,.376,.502),1.-smoothstep(-aa,aa,fold));
+      if(q.y>=0.)col=mix(col,vec3(.596,.18,.333),1.-smoothstep(2.5-aa,2.5+aa,tongue));
+      col=mix(col,rose,1.-smoothstep(-aa,aa,tongue));
+    }
+    return col;
+  }
+`;
+
 // For small screens, calculate the broad pools of coloured light once per
 // vertex. Keep the face, glints and blush sharp at the final pixel resolution.
 const lightVertex = /* glsl */ `
   ${plushHeel}
+  ${heelLight}
   varying vec3 vPaint;
   #ifdef PAINT
     attribute vec4 baseColor, middleColor, topColor, glossColor;
@@ -156,7 +224,11 @@ const lightVertex = /* glsl */ `
     color+=edge*edge*mix(vec3(.14,.145,.13),vec3(.43,.33,.25),smoothstep(-.47,.69,N.y));
     color=mix(color,color*vec3(.52,.61,.68)+low*.10,clamp(ao,0.,1.));
     float spec=smoothstep(.89,1.,dot(N,normalize(L+vec3(0.,0.,1.))));
-    vPaint=finishColor(color+spec*spec*glaze*vec3(.25,.23,.21),N);
+    color+=spec*spec*glaze*vec3(.25,.23,.21);
+    #ifdef FOOT
+      color*=underBelly(pos);
+    #endif
+    vPaint=finishColor(color,N);
     gl_Position=projectionMatrix*modelViewMatrix*vec4(pos,1.);
   }
 `;
@@ -168,10 +240,15 @@ const lightSurface = /* glsl */ `
     uniform vec3 shine;
     uniform float blush,dusk;
     ${details}
+    ${smile}
   #endif
   void main(){
     vec3 color=vPaint;
     #ifdef BODY
+      float aa=clamp(253.*fwidth(vLocal.y),.7,7.);
+      if(abs(vLocal.x)<.31 && abs(vLocal.y+.056)<.29 && vLocal.z>.48){
+        color=expression(color,vLocal.xy,aa);
+      }
       if(abs(vLocal.x)>.23 && abs(vLocal.y)<.53 && vLocal.z>.2){
         vec3 face=cheeks(color,vLocal,shine,blush,vLight,0.);
         color+=(face-color)*(1.-.24*dusk);
@@ -190,6 +267,10 @@ const surface = /* glsl */ `
   uniform sampler2D grain;
   uniform float blush,air,fuzziness,glaze;
   uniform bool simple;
+  #ifdef FOOT
+    uniform vec3 heel;
+  #endif
+  ${heelLight}
   ${lighting}
   ${details}
   float shade(int i,float expand) {
@@ -241,6 +322,9 @@ const surface = /* glsl */ `
     color=mix(color,color*vec3(.52,.61,.68)+low*.10,clamp(ao,0.,1.));
     color+=pow(max(0.,dot(N,normalize(L+vec3(0.,0.,1.)))),27.)*glaze*vec3(.25,.23,.21);
     color+=noise*.09;
+    #ifdef FOOT
+      color*=underBelly(vP);
+    #endif
     #ifdef FLAKE
       color+=vec3(.035,.05,.039)*vUV.y;
     #endif
@@ -296,6 +380,7 @@ const eye = /* glsl */ `
 
 export function materials() {
   const global={
+    mouthShape:{value:new T.Vector4()},lipShape:{value:new T.Vector4()},lick:{value:0},
     simple:{value:false},grain:{value:grainTexture()},joints:{value:Array.from({length:8},()=>new T.Vector4())},
     center:{value:new T.Vector3()},gaze:{value:new T.Vector2()},glint:{value:1},
     dusk:{value:0},tint:{value:new T.Vector3()},blush:{value:.67},air:{value:0},dew:{value:0}

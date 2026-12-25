@@ -28,7 +28,7 @@ Choose **Paw → Sing** for Milu Pop, Space Funk or Star Swing. Crest sings in a
 
 The arrows beside the song title switch tracks in the current mode. Tap the title to pick a specific song, or the square to stop. Music is optional. Sound effects begin with the first interaction.
 
-Crest targets 30 FPS or better during play. It measures delivered frames and reduces the cost of shadows, lights, fur, particles and rendering resolution when needed. It restores detail gradually as performance recovers. Tilt, vibration and screen wake lock depend on device and browser permissions. Crest needs WebGL 2.
+Crest targets 30 FPS or better during play. It measures delivered frames and reduces the cost of shadows, lights, fur, particles and rendering resolution when needed. On slower phones, the game also simplifies instruments and accessories and draws facial expressions directly on the body. Detail returns gradually as performance recovers. Photos always use the detailed model. Tilt, vibration and screen wake lock depend on device and browser permissions. Crest needs WebGL 2.
 
 ## Development
 
@@ -37,6 +37,7 @@ Use Node.js 24 and run `npm ci`, then `npm test`. The unbundled game lives in `s
 - `npm run build` writes the standalone game to `dist/Crest.html`.
 - `npm run pages` also builds the installable version under `build/pages/`.
 - After building, set `CHROME` to a recent Chrome for Testing executable. Run `npm run check:pwa` to test the phone layout, cache, offline play and HTML download. Run `npm run check:install` for a full install and offline restart with an isolated Chrome profile. Both use a temporary local server by default.
+- `npm run check:graphics` compares 16 facial expressions and checks instruments, hats and full-detail photos while switching graphics levels.
 - `npm run check:treats` checks queued treats, distinct calls and lip movements with the music off in offline Chrome.
 - `npm run check:feet` checks that the feet stay connected and match the touch targets across 64 phone poses. Use `LEVEL=6 npm run check:feet` for the lightest graphics setting.
 - `npm run check:outfit` verifies live colours, matching feet, horn shapes, saved looks, custom portraits and both Christmas date boundaries. `npm run check:nap` checks the yawn, music, dreaming, early wake and timer resets.

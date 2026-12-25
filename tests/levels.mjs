@@ -4,6 +4,7 @@ import {resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import assert from 'node:assert/strict';
 import {profiles} from '../src/quality.js';
+import {festive,coversHorns} from '../src/looks.js';
 
 const browser=await chromium.launch({executablePath:process.env.CHROME,args:['--enable-unsafe-swiftshader']});
 const errors=[];
@@ -12,13 +13,19 @@ try {
   await fs.mkdir('check-results',{recursive:true});
   page.on('pageerror',e=>errors.push(String(e.message).slice(0,340)));
   page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,470))});
-  await page.addInitScript(()=>{window.requestAnimationFrame=()=>1});
+  await page.clock.setFixedTime(new Date('2026-12-20T12:00:00Z'));
+  await page.addInitScript(()=>{
+    window.requestAnimationFrame=()=>1;
+    let seed=3814;
+    Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+  });
   await page.goto(pathToFileURL(resolve('build/test.html')).href);
   await page.waitForFunction(()=>window.__crest,null,{polling:100});
   await page.evaluate(()=>{
     const {game:g,ui}=__crest;g.inviting=false;g.showPaw=false;ui.controls(false);
-    window.perform=(song,hat)=>{
-      g.memory.hat=hat;g.animator.nextBlink=1e6;
+    window.perform=(song,hat,holiday)=>{
+      Object.assign(g.memory,holiday?{hat:'plain',season:2026,festive:hat}:{hat,season:0,festive:'everyday'});
+      g.animator.nextBlink=1e6;
       g.begin(['sing','groove','skip'].includes(song)?'sing':'dance',{song});
       for(let i=0;i<127;i++)g.step(1/60);
       ui.prompt();
@@ -41,29 +48,87 @@ try {
       if(pixels[i]>190&&pixels[i+1]>177&&pixels[i+2]<225)cream++;
     }
     const before=[pet.level,pet.arms[0].segments,pet.skin.geometry,pet.canvas.width];
-    const shot=l===6&&g.singing?s.photo():null;
+    const shot=l===6?s.photo():null;
+    const worn=[...Object.values(pet.fullHats),...Object.values(pet.compactHats)]
+      .filter(h=>h.parent===pet.body);
+    const hat=pet.lastHat;
+    const single=hat==='plain'?worn.length===0:worn.length===1&&worn[0]===pet.hats[hat];
     const restored=before[0]===pet.level&&before[1]===pet.arms[0].segments&&before[2]===pet.skin.geometry&&before[3]===pet.canvas.width;
-    return {calls,triangles,solid,teal,pink,cream,restored,width:shot?.width,level:pet.level,small:pet.compact};
+    return {calls,triangles,solid,teal,pink,cream,restored,hat,single,width:shot?.width,level:pet.level,small:pet.compact};
   },l);
   const lowest=profiles.length-1;
-  for(const [song,hat] of [['drumset','bow'],['rock','phones'],['sing','plain'],['groove','star'],['skip','bloom'],['techno','glasses'],['dance','plain']]){
-    await page.evaluate(args=>perform(...args),[song,hat]);
-    const quality=[0,lowest,2,3,1,4,5,lowest,0];
+  const performances=[
+    ['drumset','bow'],['rock','phones'],['sing','plain'],['groove','star'],
+    ['skip','bloom'],['techno','glasses'],['dance','plain'],
+    ['sing','elf'],['rock','santa'],['drumset','reindeer'],['techno','holly'],['skip','frost']
+  ];
+  for(const [song,hat] of performances){
+    const holiday=festive.includes(hat);
+    await page.evaluate(args=>perform(...args),[song,hat,holiday]);
+    const quality=holiday?[0,lowest,3,1,lowest,0]:[0,lowest,2,3,1,4,5,lowest,0];
     const frames=[];
     for(const l of quality){
       const stats=await level(l);
       assert.deepEqual(errors,[]);
       assert.equal(stats.level,l);assert.equal(stats.small,l>=3);
-      assert.ok(stats.solid>4000&&stats.teal>1700&&stats.pink>50&&stats.cream>40,JSON.stringify({song,l,stats}));
+      assert.equal(stats.hat,hat);assert.ok(stats.single);
+      assert.ok(stats.solid>4000&&stats.teal>1700&&stats.pink>50&&(coversHorns(hat)||stats.cream>40),
+        JSON.stringify({song,l,stats}));
       assert.ok(stats.restored);
       if(stats.width)assert.ok(stats.width>800);
-      if(frames.length<2)await page.screenshot({path:'check-results/quality-'+song+'-'+l+'.png',scale:'css'});
+      if(frames.length<2)await page.screenshot({path:'check-results/quality-'+song+(holiday?'-'+hat:'')+'-'+l+'.png',scale:'css'});
       frames.push(stats);
     }
     const [max,min]=frames;
-    assert.ok(min.triangles<max.triangles);
+    assert.ok(min.triangles<max.triangles*.7);
+    assert.ok(min.calls<max.calls);
+    assert.deepEqual(min,frames.at(-2));
     assert.deepEqual(max,frames.at(-1));
     console.log(song,hat,'full',max.triangles,'minimum',min.triangles,'draw calls',min.calls);
   }
+  // Compare the mobile shader with the full-resolution outline in a common
+  // crop. A missing tongue, flat smile or broken frown changes this mask.
+  const expressions=await page.evaluate(()=>{
+    const {game:g,scene:{pet}}=__crest;
+    perform('dance','plain',false);
+    g.begin('idle');
+    for(let i=0;i<130;i++)g.step(1/60);
+    const p=g.pose;
+    Object.assign(p,{bodyY:1,near:0,turn:0,tilt:0,pitch:0,bend:0,spin:0,open:1,height:1,width:1,tint:[0,0,0]});
+    const cases=[
+      [.07],[.46],[.96],[.34,1,1,.97],[.2,.72],[.954,.62,0],[.92,1.14,1,.54],[1,.68,.21],
+      [.018,.93,.3,0,1.09,1],[.14,.77,.1,0,.99,1],[.65,.85,.23,0,0,1],[.11,1.16],
+      [.13,.6,.23],[.235,1.04],[.58,.85,.12],[.913,1.12]
+    ];
+    const gl=pet.renderer.getContext();
+    const render=level=>{
+      pet.resize(1,151,0,level);
+      const {left,right,bottom}=pet.camera,unit=gl.drawingBufferWidth/(right-left);
+      const w=Math.round(.48*unit),h=Math.round(.34*unit);
+      const pixels=new Uint8Array(w*h*4);
+      return cases.map(([mouth,wide=1,smile=1,tongue=0,pout=0,sad=0])=>{
+        Object.assign(p,{mouth,wide,smile,tongue,pout,sad});
+        pet.draw(p);
+        gl.readPixels(Math.round((-.24-left)*unit),Math.round((.73-bottom)*unit),w,h,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
+        const mask=[];
+        for(let i=0;i<pixels.length;i+=4){
+          const [r,b]=[pixels[i],pixels[i+2]];
+          mask.push(r<90&&pixels[i+1]<90&&b<116?1:r>180&&b>105?2:0);
+        }
+        return mask;
+      });
+    };
+    const full=render(2),small=render(6);
+    return full.map((mask,i)=>{
+      let union=0,common=0;
+      mask.forEach((v,j)=>{
+        if(v||small[i][j])union++;
+        if(v&&v===small[i][j])common++;
+      });
+      return {pose:cases[i],common,overlap:common/union};
+    });
+  });
+  for(const e of expressions)assert.ok(e.common>20&&e.overlap>.75,JSON.stringify(e));
+  console.log(expressions.length,'mouth shapes, minimum mask agreement',Math.min(...expressions.map(e=>e.overlap)));
   assert.deepEqual(errors,[]);
 }finally {await browser.close()}
