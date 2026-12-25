@@ -152,3 +152,50 @@ test('open hands keep a steady lateral position on repeated beats and angle inwa
     prev=hits;
   }
 });
+
+test('both paws track the rendered guitar through the solo, every string crossing and the 40 second seam',()=>{
+  const {draw,g}=setup('rock');
+  let edge=0,crossings=0,previous;
+  for(let n=0;n<41*60;n++){
+    g.tiltX=Math.sin(n*.031);g.tiltY=.88*Math.cos(n*.023);
+    if(n===2067)g.down(0,1.3,1,true);
+    if(n>2067&&n<2150)g.drag(n%2?-.36:.36,1.25,1);
+    if(n===2150){assert.ok(g.response.ticklish);g.up(0,1.25,false,1)}
+    const {p,prop}=draw(1/60,n%121<60);
+    if(p.instrumentScale<1)continue;
+    const [pick,hold]=p.arms.map((arm,i)=>{
+      assert.ok(footClearance(p,arm,i,32)<.007);
+      const hand=new T.Vector3(...bellyPoint(p,...arm.b));
+      return prop.g.worldToLocal(hand);
+    });
+    assert.ok(hold.x>.689&&hold.x<1.6);close(hold.y,-.009);
+    if(previous)assert.ok(Math.abs(hold.x-previous.x)<.069);
+    previous=hold;
+    close(hold.z,.33);close(pick.z,.33);
+    assert.ok(pick.x>-.055&&pick.x<.144);
+    if(Math.abs(pick.y)>.074&&Math.sign(pick.y)!==edge){
+      edge=Math.sign(pick.y);crossings++;
+    }
+  }
+  assert.ok(crossings>190);
+});
+
+test('each guitar touch plays and sparkles on the strings as the paw sweeps past',()=>{
+  const {draw,clips,fx,g}=setup('rock',true);
+  draw(2.4);
+  for(const x of [-1.4,.05,1.1,-.82,1.43]){
+    fx.length=0;clips.length=0;
+    g.down(x,1.43);g.up(x,1.43);
+    assert.equal(clips.length,1);
+    const dt=clips[0][4];
+    assert.ok(dt>0&&dt<.08);
+    const {p,prop}=draw(dt+.00001,true);
+    const hand=new T.Vector3(...bellyPoint(p,...p.arms[0].b));
+    const pick=prop.g.worldToLocal(hand);
+    close(pick.y,.014,.001);
+    const [,u,v]=fx.findLast(([k])=>k==='twinkle');
+    const flash=prop.g.worldToLocal(new T.Vector3(u-g.shownX,v-p.air,0));
+    close(flash.x,pick.x+.067,.001);close(flash.y,0,.001);
+    draw(.131);
+  }
+});

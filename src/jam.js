@@ -1,4 +1,4 @@
-import {clamp,max,min,abs,rand,PI,TAU,sin,cos,ramp,bell} from './math.js';
+import {clamp,max,min,abs,rand,PI,TAU,sin,cos,ramp,bell,mix} from './math.js';
 import {Singer,vocalSongs} from './singing.js';
 import {kit,Drummer,padAt} from './drums.js';
 export const playlists={dance:['dance','techno','rock','drumset'],sing:vocalSongs};
@@ -9,14 +9,32 @@ export const colors={dance:'#ed4b84',techno:'#7a4adb',rock:'#c44263',drumset:'#0
 export const tracks=['home','moon',...songs];
 export {kit};
 export const beatIntro=(beat)=>ramp(.01,.56,beat);
-export function guitarTarget(beat,lift=0){
-  const solo=bell(beat%96,86,7);
-  const a=.342+.053*sin(PI*beat+.34)+.046*sin(beat*PI*.5)+.207*solo+.071*lift;
-  return {x:-.459+.025*sin(beat*PI),y:.516+.049*cos(beat*TAU)+.081*lift,angle:a,solo};
+// All distances on the guitar are measured along and across the strings.
+// Change positions between beats and settle just behind the next fret.
+const frets=[7,7,9,7,5,5,8,7,7,9,9,7,8,8,5,5];
+const fretAt=n=>.435+.097*frets[(n+frets.length)%frets.length]+.049;
+export const pickDelay=.053;
+export function guitarTarget(beat,pluck){
+  const solo=bell((beat+58)%96,48,7); // Peak at beat 86, wrapping into the next loop.
+  const age=pluck?(beat-pluck.beat)/pluck.tempo:Infinity;
+  const lift=pluck?mix(pluck.lift,1,ramp(0,.129,age))*(1-ramp(.19,.396,age)):0;
+  const angle=.294+.039*sin(PI*beat+.34)+.034*sin(beat*PI*.5)+.154*solo+.036*lift;
+  const x=-.459+.025*sin(beat*PI),y=.603+.036*cos(beat*TAU)+.048*lift;
+  const pos=Math.floor(beat),w=ramp(.54,.91,beat-pos);
+  const home=mix(fretAt(pos),fretAt(pos+1),w)-.186*solo;
+  const fret=pluck?mix(mix(pluck.oldFret,pluck.fret,ramp(0,.097,age)),home,ramp(.194,.412,age)):home;
+  const pick=.119+.028*cos(PI*beat);
+  let stroke=-.139*sin(TAU*beat)-.012*solo;
+  if(age<.268){
+    const sweep=age<pickDelay?pluck.start*(1-ramp(0,pickDelay,age)):
+      pluck.end*ramp(pickDelay,.131,age);
+    stroke=mix(sweep,stroke,ramp(.129,.268,age));
+  }
+  return {x,y,z:1.158,angle,solo,pick,stroke,fret,lift};
 }
-export function localGuitar(target,d,h=0){
-  const {x,y,angle}=target;
-  return [x+cos(angle)*d-sin(angle)*h,y+sin(angle)*d+cos(angle)*h,1.472];
+export function localGuitar(target,d,h=0,depth=.33){
+  const {x,y,z,angle}=target;
+  return [x+cos(angle)*d-sin(angle)*h,y+sin(angle)*d+cos(angle)*h,z+depth];
 }
 function slotFor(g,x,y) {
   if(g.singing)return clamp(Math.floor((x/g.stage.half+1)*2.5),0,4);
@@ -59,16 +77,19 @@ export class Jam {
       if(delay===null)return false;
       s.clip(sound,(sound==='splash'?.453:sound==='snare'?.404:.287)*strength,pitch*rand(.982,1.024),'fx',delay);
     }else if(song==='rock'){
-      s.clip(i>1?'strum':'chunk',.218*strength,i>1?.899:1.006);
-      const [dx,dy]=localGuitar(guitarTarget(this.beat,g.flourish),i*.302,.075);
-      x=g.shownX+dx;y=g.pose.air+dy;
+      const beat=max(this.beat,(s.songTime()??0)*this.tempo);
+      if(this.pluck&&(beat-this.pluck.beat)/this.tempo<.077)return false;
+      const a=guitarTarget(beat,this.pluck);
+      const end=a.stroke>0?-.145:.145;
+      this.pluck={beat,tempo:this.tempo,start:a.stroke,end,fret:.435+.097*(5+i)+.049,oldFret:a.fret,lift:a.lift};
+      s.clip(i>1?'strum':'chunk',.218*strength,i>1?.899:1.006,'fx',pickDelay);
     }else if(song==='techno')s.laser(i,strength);
     else s.drum(i%3,.88*strength);
     if(!friend){
       this.output++;this.echo=1;
       if(song!=='rock'&&song!=='drumset'){x=g.shownX+(i-2)*.49;y=g.pose.air+1.253}
     }
-    if(!this.drummer)this.flash(x,y);
+    if(!this.drummer&&song!=='rock')this.flash(x,y);
     if(friend)g.buzz(0);
   }
   release(cancel=false){
@@ -106,6 +127,13 @@ export class Jam {
       g.fx.spawn('heart',g.shownX,1.91,2,.75);
       if(this.count>1){g.fx.spawn('paper',g.shownX,2.1,10);g.buzz(1)}
     }
+  }
+  played(pose){
+    if(!pose.guitar||!this.pluck||this.pluck.played||
+      this.beat<this.pluck.beat+pickDelay*this.tempo)return;
+    this.pluck.played=true;
+    const a=pose.guitar,[x,y]=localGuitar(a,a.pick);
+    this.flash(this.g.shownX+x,pose.air+y);
   }
   step(time,dt) {
     const old=this.beat,g=this.g;

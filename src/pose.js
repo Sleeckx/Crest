@@ -231,7 +231,7 @@ function jamPose(p,state,t){
     p.air+=.093*flair*(1-bounce);
     p.tilt+=pop*side*.101;
   }else if(song==='rock'){
-    const a=guitarTarget(b,pop),riff=a.solo;
+    const a=guitarTarget(b,j.pluck),riff=a.solo;
     const solo=rise(b%16,8.514,10.38,13.156,15.791);
     stand(p,1,b*PI,.266);
     p.feet[0][0]-=.111;p.feet[1][0]+=.09;
@@ -242,8 +242,7 @@ function jamPose(p,state,t){
     p.gazeY=mix(-.43,.418,riff);p.gazeX=.36+.253*dance;
     squeeze(p,.044*bounce+.019*energy);
     p.guitar=a;
-    p.targets=[localGuitar(a,.056+.058*cos(PI*b),.079+.183*sin(TAU*b+.21)-.113*pop),
-       localGuitar(a,1.149+.143*sin(PI*b*.54)-.248*riff,.013)];
+    p.targets=[localGuitar(a,a.pick-.067,a.stroke+.014),localGuitar(a,a.fret,-.009)];
     p.instrumentScale=beatIntro(b);
     p.mouth=.52+.19*sin(b*PI)+.17*riff;p.blush+=.18;
   }else{

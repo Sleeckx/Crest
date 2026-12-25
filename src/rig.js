@@ -67,6 +67,28 @@ export function footClearance(p,arm,i,samples=16) {
   }
   return lift;
 }
+function bellyLocal(p,x,y,z){
+  const u=x-p.bend,v=y-p.bodyY;
+  const ax=u*cos(p.turn)-z*sin(p.turn),az=u*sin(p.turn)+z*cos(p.turn);
+  const ay=v*cos(p.pitch)+az*sin(p.pitch),depth=az*cos(p.pitch)-v*sin(p.pitch);
+  return [(ax*cos(p.tilt)+ay*sin(p.tilt))/p.width,
+    (ay*cos(p.tilt)-ax*sin(p.tilt))/p.height,depth/(1+(p.width-1)*.52)];
+}
+function guitarArm(p,arm,i){
+  const g=p.guitar,w=p.instrumentScale;
+  // Bring the strumming elbow over the top of the guitar and curl the
+  // fretting arm under the neck. The midpoint is in guitar coordinates.
+  const along=i?g.fret+.081:-.242;
+  const across=i?-.348:.514+.066*g.stroke;
+  const c=cos(g.angle),s=sin(g.angle);
+  const mid=bellyLocal(p,g.x+along*c-across*s,g.y+along*s+across*c,g.z+(i?.122:.263));
+  const shoulder=i?[.756,-.346,.581]:[-.775,-.166,.558];
+  for(let k=0;k<3;k++){
+    arm.a[k]=mix(arm.a[k],shoulder[k],w);
+    arm.c[k]=mix(arm.c[k],mid[k]-.5*(arm.a[k]+arm.b[k]),w);
+  }
+  arm.r1+=.006*w;
+}
 export function solveRig(p) {
   if(p.arms)return p;
   settleFeet(p);
@@ -74,28 +96,17 @@ export function solveRig(p) {
   if(p.targets){
     // Invert the belly transform and keep the pick or stick at the paw tip.
     for(const [i,[x,y,z]] of p.targets.entries()){
-      const u=x-p.bend,v=y-p.bodyY;
-      const ax=u*cos(p.turn)-z*sin(p.turn),az=u*sin(p.turn)+z*cos(p.turn);
-      const ay=v*cos(p.pitch)+az*sin(p.pitch),depth=az*cos(p.pitch)-v*sin(p.pitch);
-      const target=[(ax*cos(p.tilt)+ay*sin(p.tilt))/p.width,
-        (ay*cos(p.tilt)-ax*sin(p.tilt))/p.height,depth/(1+(p.width-1)*.52)];
+      const target=bellyLocal(p,x,y,z);
       p.hands[i]=p.hands[i].map((k,j)=>mix(k,target[j],p.instrumentScale));
     }
   }
   for(let i=0;i<2;i++){
     const arm=forearm(p,i);
-    if(p.guitar){
-      // Drop the picking shoulder towards the strings as the pick sweeps
-      // downwards. Both paws still land exactly on the moving instrument.
-      const dip=clamp((arm.a[1]-arm.b[1]-.12)*.57)*p.instrumentScale;
-      arm.a[1]-=dip*.58;
-      arm.a[2]+=.146*p.instrumentScale;
-      arm.c[2]+=.31*p.instrumentScale;
-    }
+    // The instrument pose already sits clear of the face. The free wave
+    // constraints here would move the grip off the neck or stick.
+    if(p.targets)arm.b=p.hands[i].slice();
+    if(p.guitar)guitarArm(p,arm,i);
     if(p.hits){
-      // These grip targets already sit in front of the face. The normal
-      // outward wave constraint would knock a stick sideways on each lift.
-      arm.b=p.hands[i].slice();
       // End at the wrist, inside the separate rotating closed fist.
       // Keep the forward tangent monotone so the limb can't fold over.
       arm.r1-=.043*p.instrumentScale;

@@ -151,7 +151,7 @@ export function instruments(root,toy,body,plush=toy('lagoon','LIMB')){
     }
     if(p.guitar){
       const a=p.guitar;
-      g.position.set(a.x,a.y,1.158);g.rotation.z=a.angle;
+      g.position.set(a.x,a.y,a.z);g.rotation.z=a.angle;
       g.scale.setScalar(max(.001,p.instrumentScale));
       return active;
     }

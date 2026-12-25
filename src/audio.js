@@ -55,6 +55,7 @@ export class Sound {
     const changed=name!==this.song;
     if(changed)this.stopSinging();
     this.song=songs.includes(name)?name:'dance';
+    if(name==='rock')for(const chord of ['strum','chunk'])this.buffer(chord);
     if(name==='drumset')for(const pad of ['tom','splash','snare','kick'])this.buffer(pad);
     if(vocalSongs.includes(name))for(const word of vowels)this.buffer('vo-'+word);
     if(changed&&this.mode==='performance')this.setScene('performance',true);

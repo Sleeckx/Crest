@@ -814,6 +814,7 @@ export class Game {
     }
     this.fx.step(dt);
     this.pose=this.animator.frame(this,dt);
+    if(this.pose.guitar)this.jam?.played(this.pose);
     if(this.crumbs){
       const {x,y}=mouthPoint(this);
       this.fx.spawn('crumb',x,y,this.crumbs,.56);
