@@ -2,7 +2,7 @@
   "name": "Crest · Pocket Pet",
   "short_name": "Crest",
   "description": "Play with Crest, a tiny teal pet who loves candy, games and making music with you.",
-  "id": "./",
+  "id": "/Crest/",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
