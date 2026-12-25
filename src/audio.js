@@ -1,5 +1,5 @@
 import {clamp,rand} from './math.js';
-import {phrases,pronounce,laughs} from './chirp.js';
+import {phrases,pronounce,laughs,treatVoices} from './chirp.js';
 import {tracks,songs,bpm} from './jam.js';
 import {vocalSongs,vowels,pitchAt} from './singing.js';
 const samples=__CLIPS__;
@@ -103,7 +103,7 @@ export class Sound {
     const order=++this.voiceOrder;
     this.lastVoice=when;this.wantedVoice=name;
     const rate=pitch*rand(.979,1.037);
-    const speaking=Object.hasOwn(phrases,name);
+    const speaking=Object.hasOwn(phrases,name),treat=treatVoices[name]?.style;
     const parts=speaking?pronounce(name,++this.sequence*2.347,rate)
       :[{name,pitch:rate,gain:1,pause:0,wide:1}];
     const buffers=await Promise.all(parts.map(p=>this.buffer(p.name)));
@@ -118,13 +118,13 @@ export class Sound {
       at=note.end+p.pause;
       return note;
     });
-    this.voice={name,notes,start,end:notes.at(-1).end,speaking,laugh,preview};
+    this.voice={name,notes,start,end:notes.at(-1).end,speaking,laugh,preview,treat};
     return this.voice;
   }
   // Drive the mouth with a short window of the actual recorded waveforms.
   mouth(){
     const v=this.voice;
-    if(!v||(!v.speaking&&!v.laugh)||v.preview||!this.ctx||this.ctx.state!=='running')return;
+    if(!v||(!v.speaking&&!v.laugh&&!v.treat)||v.preview||!this.ctx||this.ctx.state!=='running')return;
     const time=this.ctx.currentTime;
     if(time<v.start||time>v.end)return;
     const n=v.notes.find(note=>time>=note.time&&time<=note.end);
@@ -134,7 +134,10 @@ export class Sound {
     let power=0;
     for(let i=from;i<to;i+=8)power+=y[i]*y[i];
     const drive=v.laugh&&laughs[v.name].gain<.9?6.72:4.42;
-    return {level:clamp(Math.sqrt(power*8/Math.max(1,to-from))*drive),wide:n.wide,laugh:v.laugh};
+    const level=clamp(Math.sqrt(power*8/Math.max(1,to-from))*drive);
+    // A contented hum is mostly closed-mouth, with a tiny smiling flutter.
+    if(v.treat==='savor')return {level:level*.19,wide:1.04};
+    return {level,wide:n.wide,laugh:v.laugh};
   }
   cutVoice(fade){
     if(!this.voice)return;

@@ -217,6 +217,8 @@ Hello, friend!|Hoi, maatje!|Olá, amiguinho!
 Play with me?|Speel je mee?|Brincas comigo?
 Can we play together?|Zullen we samen spelen?|Podemos brincar juntos?
 So yummy!|Zo lekker!|Que delícia!
+Thank you!|Dank je wel!|Obrigado!
+My favorite!|Mijn favoriet!|O meu preferido!
 Another treat?|Nog een hapje?|Mais um docinho?
 I did it!|Het is gelukt!|Consegui!
 We did it together!|Samen gelukt!|Conseguimos juntos!

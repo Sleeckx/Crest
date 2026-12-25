@@ -245,12 +245,12 @@ export class Snacks extends Activity {
       p.watch(0,1.028,.617);
       if(t>.408&&!this.munch.bit){
         this.munch.bit=true;
-        g.sound.clip(this.goal==='berry'?'nibble':'bite',.419,1.12);
+        g.bite(this.goal,0,.419);
         g.fx.spawn('crumb',0,1,7,.6);g.buzz();
       }
       if(t>.704&&!this.munch.chewed){
         this.munch.chewed=true;
-        g.sound.clip('crunch',.403,1.191);g.fx.spawn('crumb',0,1,4,.55);
+        g.bite(this.goal,1,.403);g.fx.spawn('crumb',0,1,4,.55);
         g.feelings.notice('food');p.celebrate(0,1.2,true);
         g.events.fed?.(this.goal);
       }

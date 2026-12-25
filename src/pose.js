@@ -50,28 +50,62 @@ function surprise(p,w) {
   p.smile=mix(p.smile,.07,w);p.mouth=mix(p.mouth,.53,w);
   p.wide=mix(p.wide,.51,w);p.open=mix(p.open,1.116,w);
 }
+function relish(p,style,t,side) {
+  if(!style||t<0||t>.568)return;
+  const w=rise(t,0,.123,.336,.562),wiggle=sin(26*t);
+  p.blush+=w*.22;
+  if(style==='savor'){
+    smile(p,w,.103);
+    p.pitch-=w*.085;p.tilt+=side*.094*w;
+    squeeze(p,.054*w);
+    pair(p,.232,-.344,.954,w);
+  }else if(style==='hug'){
+    p.tilt+=.163*w*side;p.glint+=.251*w;
+    pair(p,.204,-.228,.985,w,.5);
+    p.open+=.111*w;
+  }else if(style==='bounce'){
+    const hop=arc(t,.096,.326);
+    p.air+=.126*hop;
+    squeeze(p,.073*bell(t,.072,.054)-.037*hop+.063*bell(t,.444,.057));
+    pair(p,.93,.068,.59,w,.96);
+    smile(p,w*.92,.756);
+  }else if(style==='giggle'){
+    smile(p,w,.57+.194*wiggle);
+    p.tilt+=side*.094*wiggle*w;
+    squeeze(p,(.038+.037*wiggle)*w);
+    pair(p,.362,-.174+.042*wiggle,.973,w);
+  }else{
+    p.tongue=.709*bell(t,.146,.094);
+    p.tilt+=side*.095*w;
+    p.wink=w;
+  }
+}
 function stand(p,w,phase=0,speed=0) {
   p.stance=w;
-  p.bodyY+=w*(.219+abs(sin(phase))*.095*speed);
+  // Rise onto the planted foot. Shift the hips toward it while the other toe rolls up.
+  p.bodyY+=w*(.307+abs(sin(phase))*.146*speed);
   p.width-=.047*w;p.height+=.019*w;
   p.tilt+=sin(phase)*w*.116*speed;
-  p.bend+=sin(phase)*w*.077*speed;
+  p.bend-=sin(phase)*w*.027*speed;
   for(let i=0;i<2;i++){
     const s=sides[i],swing=cos(phase)*s*speed,step=max(0,sin(phase)*s)*speed;
-    const dest=[s*(.516+.079*speed)+.108*swing,.224+.162*step,.213+.241*swing,-.102*s+.17*swing,1.22-.311*step];
+    const dest=[s*(.454+.042*speed)+.069*swing,.224+.098*step,.172+.162*swing+.09*step,-.102*s+.17*swing,1.22-.311*step];
     p.feet[i]=p.feet[i].map((v,k)=>mix(v,dest[k],w));
   }
 }
 
 function victory(p,t,isSpin=false,one=false) {
-  let jump=0,squash=0;
+  let jump=0,squash=0,tuck=0;
   const beats=one?[[.18,.524,.574]]:isSpin?[[.246,.788,.551]]:[[.18,.417,.33],[.77,.494,.53],[1.45,.49,.436]];
   for(const [a,d,h] of beats){
     jump+=arc(t,a,d)*h;
+    // Unfold the feet across the landing, including a little follow-through
+    // during the first squash, instead of snapping into a sit at touchdown.
+    tuck+=rise(t,a-.039,a+.157,a+d-.132,a+d+.061);
     squash+=bell(t,a-.069,.085)*.135+bell(t,a+d+.039,.077)*.175-bell(t,a+.055,.087)*.074;
   }
   p.air+=jump;squeeze(p,squash);
-  stand(p,clamp(jump*3.4));
+  stand(p,clamp(tuck));
   const w=ramp(0,.27,jump);
   pair(p,1.079+.08*w,.46,.39,w,1,.053);
   p.tilt+=sin(t*11)*.13*w;
@@ -171,7 +205,7 @@ function jamPose(p,state,t){
     p.mouth=.52+.19*sin(b*PI)+.17*riff;p.blush+=.18;
   }else{
     stand(p,.984,b*PI,.196);
-    p.bodyY+=.115;p.turn=.172*dance;p.tilt=.093*dance-.089*side*pop;
+    p.bodyY+=.042;p.turn=.172*dance;p.tilt=.093*dance-.089*side*pop;
     p.pitch=.062*bounce-.063*flair;
     squeeze(p,.038*bounce-.063*pop);
     p.gazeX=.217*dance+(j.aim-2)*.233*pop;p.gazeY=-.438+.631*delighted;
@@ -210,7 +244,9 @@ function singPose(p,state){
   const belt=voice*(.33+.67*lift);
   const vibrato=sin(b*32/j.tempo)*voice;
   const sustain=s.sustain;
-  stand(p,w*(swing?.91:pop?.48+.33*solo:.086),b*PI,(swing?.647:.33)*w);
+  // Milu Pop and Star Swing are standing numbers. Keep the feet under
+  // the belly throughout each phrase. Space Funk gets a seated toe tap.
+  stand(p,w*(swing?.954:pop?.91+.09*solo:.086),b*PI,(swing?.647:.33)*w);
   squeeze(p,w*((swing?.045:.062)*pulse-.049*belt+.024*s.breath));
   p.tilt+=w*(sway*(swing?.114:.152)+.058*dance+.042*delight+.023*vibrato);
   p.turn+=w*(sway*.135+.095*j.side*delight);
@@ -567,6 +603,7 @@ export class Animator {
           }
         }
         if(play.mode==='snacks'){
+          if(play.reaction)relish(p,play.reaction,play.joyTime,play.side);
           const t=play.phaseTime;
           if(play.phase==='show'){
             const ask=rise(t,0,.276,play.extra.showTime-.26,play.extra.showTime);
@@ -952,7 +989,7 @@ export class Animator {
         p.open=1-rise(t,.34,.503,1.131,1.357);
         p.tilt+=.068*chew+.118*bell(t,1.442,.184);
         p.blush+=.428*munch;
-        p.tongue=.647*bell(t,1.387,.121);
+        relish(p,a.reaction,t-1.239,side);
         p.glint+=.17*bell(t,1.52,.265);
         break;
       }
@@ -1043,7 +1080,7 @@ export class Animator {
     }
     if(name==='idle'||(name==='hi'&&!a.home&&state.inviting))beckon(p,state);
     const speech=state.sound?.mouth?.();
-    if(speech?.laugh&&['tickling','tickle','cuddle','boop','bashful','proud','jump'].includes(name)){
+    if(speech?.laugh&&['tickling','tickle','cuddle','boop','bashful','proud','jump','eat','watch'].includes(name)){
       // Match the little rests between peals, including a laugh that carries
       // over from a moving finger into the release animation.
       p.mouth=mix(p.mouth,.222+.741*speech.level,.86);

@@ -7,6 +7,8 @@ export const phrases={
   ask:['Rri-pu?','Play with me?','rri pu','ball'],
   wonder:['Mi rri-pu?','Can we play together?','mi rri pu','bubbles'],
   yum:['Ma-ma!','So yummy!','ma ma','berry'],
+  thanks:['Lu-bi!','Thank you!','lu bi','heart'],
+  favorite:['Ki-ma!','My favorite!','ki ma','donut'],
   more:['Ma-pu?','Another treat?','ma pu','sweet'],
   found:['Ki-bi!','I did it!','ki bi','star'],
   duet:['Rri-ki-bi!','We did it together!','rri ki bi','drum'],
@@ -62,5 +64,64 @@ export class Laughter {
     const clip=laughs[name];
     const pitch=.938+.108*random()+energy*(clip.style==='kick'?.064:.115);
     return {name,pitch,style:clip.style,gain:clip.gain,seconds:clip.seconds/pitch};
+  }
+}
+
+// Treat reactions use distinct recordings, meanings and gestures. Keep the
+// two hums and the two peals of laughter apart even in a long candy queue.
+export const treatVoices={
+  yum:      {style:'lick',gain:.296},
+  mmm:      {style:'savor',gain:.266},
+  chirrup:  {style:'bounce',gain:.297},
+  thanks:   {style:'hug',gain:.286},
+  teehee:   {style:'giggle',gain:.265},
+  favorite: {style:'bounce',gain:.278},
+  savor:    {style:'savor',gain:.245},
+  love:     {style:'hug',gain:.273},
+  lilt:     {style:'lick',gain:.27},
+  chuckle:  {style:'giggle',gain:.267}
+};
+const tasting={
+  sweet:['chirrup','favorite','teehee'],
+  berry:['yum','mmm','lilt'],
+  donut:['savor','love','chuckle'],
+  cookie:['thanks','favorite','mmm']
+};
+const bites={
+  sweet:['bite','crunch','nibble'],
+  berry:['nibble','nibble','bite'],
+  donut:['bite','nibble','nibble'],
+  cookie:['crunch','bite','crunch']
+};
+export class TreatReactions {
+  recent=[];
+  greeting='';
+  spot(random=Math.random){
+    const choices=['ki','mi','rri','pi'].filter(name=>name!==this.greeting);
+    this.greeting=choices[Math.floor(random()*choices.length)];
+    return this.greeting;
+  }
+  bite(kind,i,random=Math.random){
+    const name=bites[kind][i];
+    const pitch=(kind==='berry'?1.158:kind==='cookie'?.963:1.04)+.043*i+.156*(random()-.5);
+    return {name,pitch};
+  }
+  choose(kind,mood,random=Math.random){
+    const previous=treatVoices[this.recent[0]];
+    const choices=Object.keys(treatVoices).filter(k=>!this.recent.includes(k)
+      &&treatVoices[k].style!==previous?.style);
+    const pool=choices.slice();
+    for(const k of choices){
+      const style=treatVoices[k].style;
+      if(tasting[kind].includes(k))pool.push(k);
+      if(mood.joy>.63&&(style==='giggle'||style==='bounce'))pool.push(k);
+      if((mood.trust>.67||mood.sleepy>.38)&&(style==='savor'||style==='hug'))pool.push(k);
+    }
+    const name=pool[Math.floor(random()*pool.length)];
+    this.recent.unshift(name);
+    this.recent.length=Math.min(5,this.recent.length);
+    const {style,gain}=treatVoices[name];
+    const pitch=.974+.092*random()+.055*mood.joy;
+    return {name,style,gain,pitch};
   }
 }

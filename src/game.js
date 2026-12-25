@@ -1,6 +1,6 @@
 import {tr} from './lang.js';
 import {hornRoot,hornAngle,hornsOf,hatOf,coversHorns} from './looks.js';
-import {Laughter} from './chirp.js';
+import {Laughter,TreatReactions} from './chirp.js';
 import {Jam,playlists} from './jam.js';
 import {Animator,lengths,apparentSize} from './pose.js';
 import {Play,games,gameArt} from './play.js';
@@ -15,13 +15,13 @@ export class Game {
     this.stage=stage;this.memory=memory;this.sound=sound;this.fx=effects;
     this.events=events;
     this.animator=new Animator();this.clock=0;this.x=0;this.air=0;this.id=0;
-    this.feelings=new Personality();this.laughter=new Laughter();
+    this.feelings=new Personality();this.laughter=new Laughter();this.tasting=new TreatReactions();
     // Only visible, unoccupied play time contributes to loneliness.
     if(memory.lastSeen>0&&!memory.calm)this.feelings.reunion=.85;
     this.tiltX=this.tiltY=this.vx=this.vy=this.rubs=this.flourish=this.night=0;
     this.dim=0;this.tint=[0,0,0];this.stride=0;this.speed=0;this.facing=1;
     this.inviting=false;this.introTime=0;this.pawTime=-1;this.showPaw=false;this.firstTap=true;this.jam=null;
-    this.treats=[];this.mode='home';this.bubbles=[];this.ball=null;this.score=0;
+    this.treats=[];this.tastingUntil=0;this.mode='home';this.bubbles=[];this.ball=null;this.score=0;
     this.nextEmote=6;this.idleSince=0;this.touch=null;this.pointer=null;
     this.nextAsk=rand(14,22);this.lastGame=null;this.returnX=0;
     this.lastPlay=-Infinity;this.quietAfter=0;
@@ -191,7 +191,18 @@ export class Game {
       const x=treat.position?.x??treat.startX,y=treat.position?.y??treat.startY;
       Object.assign(treat,{startX:x,startY:y,waiting:false});
     }
-    this.sound.say('ki',.215,1.061);
+    // A follow-up candy should never cut off the response to the last bite.
+    if(this.clock>=this.tastingUntil)this.sound.say(this.tasting.spot(),.217,rand(.979,1.118));
+  }
+  bite(kind,index,volume){
+    const {name,pitch}=this.tasting.bite(kind,index);
+    this.sound.clip(name,volume,pitch);
+  }
+  enjoy(kind){
+    const {name,style,gain,pitch}=this.tasting.choose(kind,this.feelings);
+    this.tastingUntil=this.clock+1.178;
+    this.sound.say(name,gain,pitch);
+    return style;
   }
   candyPosition(i=0){
     const t=this.treats[i];if(!t)return null;
@@ -565,7 +576,7 @@ export class Game {
     if(this.performing)this.jam.step(t,t-old);
     if(n==='eat'){
       if(at(.473)||at(.762)||at(1.038)){
-        s.clip(a.treat.kind==='berry'?'nibble':t<.62?'bite':'crunch',.59,rand(.918,1.16));
+        this.bite(a.treat.kind,t<.62?0:t<.92?1:2,.59);
         burst('crumb',.945,6,.56);this.buzz(0);
       }
       if(at(1.043)&&!a.counted){
@@ -575,7 +586,11 @@ export class Game {
         this.events.fed?.(a.treat.kind);
         this.announce(m.candies===1?tr('Yum! One treat eaten.'):tr('Yum! {0} treats eaten.',m.candies));
       }
-      if(at(1.34)){s.say('yum',.302,1.07);burst('heart',1.661,3,.847)}
+      if(at(1.239)){
+        a.reaction=this.enjoy(a.treat.kind);
+        this.animator.jiggle(a.reaction==='bounce'?.78:.32);
+        burst(a.reaction==='bounce'?'star':'heart',1.661,a.reaction==='savor'?2:3,.847);
+      }
     }
   }
   spendEnergy(dt){
@@ -660,7 +675,7 @@ export class Game {
       else if(this.gameActive)this.begin('watch');
       else {
         const pending=!this.calm&&!a.auto&&!panel?this.feelings.pick(this.clock):null;
-        this.begin('idle',{pending,gap:rand(.054,.263),side:a.side});
+        this.begin('idle',{pending,gap:max(rand(.054,.263),this.tastingUntil-this.clock),side:a.side});
       }
     }else if(a.name==='idle'&&a.pending&&a.time>=a.gap){
       const follow=a.pending;a.pending=null;

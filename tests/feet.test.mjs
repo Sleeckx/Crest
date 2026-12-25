@@ -28,7 +28,7 @@ function check(p,where){
     .scale(point.set(p.width,p.height,1+(p.width-1)*.52))
     .setPosition(p.bend,p.bodyY,0).invert();
   for(let i=0;i<2;i++){
-    const [x,y,z]=p.feet[i],{matrix:m,height}=p.footShape[i];
+    const [x,y,z]=p.feet[i],{matrix:m,height,heel}=p.footShape[i];
     foot.set(m[0],m[1],m[2],x,m[3],m[4],m[5],y,m[6],m[7],m[8],z,0,0,0,1)
       .scale(point.fromArray(footRadii)).premultiply(body);
     let closest=Infinity;
@@ -39,6 +39,11 @@ function check(p,where){
       const distance=(q.x/bellyX)**2+(q.z/bellyZ)**2-radiusAt(q.y)**2+Math.max(0,-1-q.y)*2;
       if(distance<closest)closest=distance;
     }
+    // The soft heel extends only on the inside. Its rounded cap needs room
+    // inside the body even when the visible part of the foot just touches.
+    assert.ok(Math.abs(Math.hypot(...heel)-1)<1e-6);
+    const q=point.fromArray(heel).multiplyScalar(1.56).applyMatrix4(foot);
+    assert.ok((q.x/bellyX)**2+(q.z/bellyZ)**2<radiusAt(q.y)**2-.108,where+' loose heel '+i);
     assert.ok(closest<0,where+' detached foot '+i+' '+closest);
     assert.ok(closest>-.083,where+' buried foot '+i+' '+closest);
     assert.ok(y+p.air-height>=-.00201,where+' below floor');
@@ -77,6 +82,57 @@ test('contact is solved once after blends, without moving the next animation tar
     assert.equal(solveRig(p).feet,solved);
   }
   assert.deepEqual([a,b],before);
+});
+test('standing moves both feet under the hips and sitting rolls the pads forward again',()=>{
+  const g=game();
+  g.begin('stretch');
+  let raised=0,seated=0;
+  for(let i=0;i<190;i++){
+    g.tiltX=Math.sin(i/17);g.tiltY=.97*Math.cos(i/25);
+    g.step(1/60);
+    const p=solveRig(g.pose);
+    for(const [j,[x,y,z,,roll]] of p.feet.entries()){
+      const {height,squash}=p.footShape[j];
+      if(p.stance>.98){
+        assert.ok(Math.abs(x-p.bend)<.57&&Math.abs(z)<.29);
+        assert.ok(roll>1.17&&squash>.23);
+        assert.ok(Math.abs(y-height)<.004,'raised heel during a stationary stretch');
+        raised++;
+      }else if(p.stance<.01&&i>172){
+        assert.ok(Math.abs(x-p.bend)>.71&&z>.6&&roll<.02);
+        seated++;
+      }
+    }
+  }
+  assert.ok(raised>100&&seated>=16);
+});
+test('Crest alternates a planted and a raised foot during a dance step',()=>{
+  const g=game(),lifted=[0,0];
+  g.begin('dance',{song:'dance'});
+  for(let j=0;j<90;j++){
+    g.step(1/60);
+    if(j<10)continue;
+    const p=solveRig(g.pose);
+    const gaps=p.feet.map((f,i)=>f[1]-p.footShape[i].height);
+    for(let i=0;i<2;i++){
+      if(gaps[i]>.05&&gaps[1-i]<.005)lifted[i]++;
+      assert.ok(Math.abs(p.feet[i][0]-p.bend)<.679);
+      assert.ok(Math.abs(p.feet[i][2])<.411);
+    }
+  }
+  assert.ok(lifted.every(n=>n>9),JSON.stringify(lifted));
+});
+test('Milu Pop keeps both feet underneath even on a deep sway',()=>{
+  const g=game();
+  g.begin('sing',{song:'sing'});
+  for(let j=0;j<1100;j++){
+    g.tiltX=Math.sin(.078*j);g.tiltY=Math.cos(.083*j);
+    g.step(1/60);if(j<40)continue;
+    const p=solveRig(g.pose);
+    for(const [x,,z] of p.feet){
+      assert.ok(Math.abs(x-p.bend)<.68&&Math.abs(z)<.41);
+    }
+  }
 });
 function run(g,seconds,label){
   for(let i=0;i<60*seconds;i++){

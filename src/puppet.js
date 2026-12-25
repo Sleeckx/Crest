@@ -131,7 +131,9 @@ export class Puppet {
     this.lite=lite;meshDetail(lite||modest);
     this.renderer=new T.WebGLRenderer({canvas,context,alpha:true,antialias});
     this.scene=new T.Scene();
-    this.camera=new T.OrthographicCamera(-1.92,1.92,3.26,-.58,.1,18);
+    // Leave room for hats during the two steps toward the player. Keep
+    // the same world extent so the model and touch targets retain their size.
+    this.camera=new T.OrthographicCamera(-1.92,1.92,3.46,-.38,.1,18);
     this.camera.position.z=7;
     this.canvas=canvas;
     this.materials=materials();
@@ -145,7 +147,6 @@ export class Puppet {
     this.hornShapes=new Map([['classic',spike]]);
     const horn=tint('hornColor',toy('vanilla','CREST',.82,.38));
     const arm=tint('coat',toy('lagoon','LIMB'));
-    const foot=arm;
     this.padMaterial=tint('padColor',toy('rose','PAD',.51,.61));
     this.prints=new Map();
     this.crest=[-1,0,1].map(s=>{
@@ -157,6 +158,7 @@ export class Puppet {
     this.arms=[];this.eyes=[];this.foot=[];this.lids=[];this.mitts=[];this.soles=[];
     this.brows=[];this.tears=[];
     for(const s of sides) {
+      const foot=tint('coat',toy('lagoon','LIMB FOOT',1,.18,s));
       const ft=group(this.root);
       ft.matrixAutoUpdate=false;
       ball(ft,foot,0,0,0,...footRadii);
@@ -217,7 +219,7 @@ export class Puppet {
     if(this.lastUnit===unit&&this.lastX===x&&this.lastY===y)return;
     if(this.lastUnit!==unit)this.canvas.style.width=this.canvas.style.height=3.84*unit+'px';
     this.lastUnit=unit;this.lastX=x;this.lastY=y;
-    this.canvas.style.transform='translate3d('+(x-1.92*unit)+'px,'+(y-3.26*unit)+'px,0)';
+    this.canvas.style.transform='translate3d('+(x+this.camera.left*unit)+'px,'+(y-this.camera.top*unit)+'px,0)';
   }
   dress(look=original){
     this.materials.dress(look);
@@ -298,7 +300,8 @@ export class Puppet {
     for(let i=0;i<2;i++){
       const s=sides[i];
       const f=p.feet[i],ft=this.foot[i];
-      const {matrix:m,height}=p.footShape[i];
+      const {matrix:m,height,heel}=p.footShape[i];
+      ft.children[0].material.uniforms.heel.value.fromArray(heel);
       ft.position.set(f[0],f[1],f[2]);
       ft.matrix.set(m[0],m[1],m[2],f[0],m[3],m[4],m[5],f[1],m[6],m[7],m[8],f[2],0,0,0,1);
       ft.matrixWorldNeedsUpdate=true;

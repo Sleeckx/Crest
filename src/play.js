@@ -99,12 +99,14 @@ export class Play {
     g.fx.spawn('twinkle',x,y,6,.692);
     g.buzz(big?2:1);
     const great=big||g.score%5===0;
-    if(great||pet&&this.time>this.nextSound){
+    if(this.mode==='snacks'){
+      this.reaction=g.enjoy(this.extra.goal);
+    }else if(great||pet&&this.time>this.nextSound){
       this.nextSound=this.time+1.768;
       if(!great&&Math.random()<.32)g.laugh(.63,.281);
-      else g.sound.say(great?(this.mode==='snacks'?'yum':'duet'):pick(['lilt','found','brrp','coo']),great?.302:.281,rand(.997,1.105));
-      if(great)g.sound.sparkle(.846);
+      else g.sound.say(great?'duet':pick(['lilt','found','brrp','coo']),great?.302:.281,rand(.997,1.105));
     }
+    if(great)g.sound.sparkle(.846);
     if(great||pet){
       this.applause=great?1:.649;
       g.fx.spawn('heart',g.x,g.air+1.73,great?3:1,.675);

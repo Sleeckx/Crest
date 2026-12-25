@@ -34,15 +34,35 @@ function grainTexture() {
   return t;
 }
 
+// Round the back of each foot into its attachment with a smooth, one-sided
+// stretch. The inverse transpose of that stretch keeps the lighting continuous
+// while the foot rolls. Both graphics paths use the same deformation.
+const plushHeel = /* glsl */ `
+  #ifdef FOOT
+    uniform vec3 heel;
+    void tuck(inout vec3 p,inout vec3 n){
+      float a=dot(p,heel);
+      float t=clamp((a-.14)/.86,0.,1.);
+      float gradient=(.56*6./.86)*t*(1.-t);
+      p+=heel*(.56*t*t*(3.-2.*t));
+      n-=heel*(dot(n,heel)*gradient/(1.+gradient));
+    }
+  #endif
+`;
 const vertex = /* glsl */ `
+  ${plushHeel}
   varying vec3 vN, vP, vWorld;
   varying vec2 vUV;
   void main() {
-    vN=normalize(normalMatrix*normal);
-    vP=position;
-    vWorld=(modelMatrix*vec4(position,1.)).xyz;
+    vec3 pos=position,norm=normal;
+    #ifdef FOOT
+      tuck(pos,norm);
+    #endif
+    vN=normalize(normalMatrix*norm);
+    vP=pos;
+    vWorld=(modelMatrix*vec4(pos,1.)).xyz;
     vUV=uv;
-    gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+    gl_Position=projectionMatrix*modelViewMatrix*vec4(pos,1.);
   }
 `;
 const lighting = /* glsl */ `
@@ -83,6 +103,7 @@ const details = /* glsl */ `
 // For small screens, calculate the broad pools of coloured light once per
 // vertex. Keep the face, glints and blush sharp at the final pixel resolution.
 const lightVertex = /* glsl */ `
+  ${plushHeel}
   varying vec3 vPaint;
   #ifdef PAINT
     attribute vec4 baseColor, middleColor, topColor, glossColor;
@@ -103,8 +124,12 @@ const lightVertex = /* glsl */ `
       vec3 low=baseColor.rgb,mid=middleColor.rgb,high=topColor.rgb,shine=glossColor.rgb;
       float glaze=glossColor.a*1.25;
     #endif
-    vec3 N=normalize(normalMatrix*normal);
-    vec3 world=(modelMatrix*vec4(position,1.)).xyz;
+    vec3 pos=position,norm=normal;
+    #ifdef FOOT
+      tuck(pos,norm);
+    #endif
+    vec3 N=normalize(normalMatrix*norm);
+    vec3 world=(modelMatrix*vec4(pos,1.)).xyz;
     vec3 L=normalize(vec3(-.55,.78,.62));
     float nd=dot(N,L);
     vec3 color=mix(low,mid,smoothstep(-.86,.19,nd));
@@ -132,7 +157,7 @@ const lightVertex = /* glsl */ `
     color=mix(color,color*vec3(.52,.61,.68)+low*.10,clamp(ao,0.,1.));
     float spec=smoothstep(.89,1.,dot(N,normalize(L+vec3(0.,0.,1.))));
     vPaint=finishColor(color+spec*spec*glaze*vec3(.25,.23,.21),N);
-    gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+    gl_Position=projectionMatrix*modelViewMatrix*vec4(pos,1.);
   }
 `;
 const lightSurface = /* glsl */ `
@@ -309,8 +334,8 @@ export function materials() {
       if(!mat.defines.PAINT&&!mat.defines.EYE&&!mat.defines.FLAKE)setLighting(mat);
     }
   }
-  function toy(name='lagoon',kind='',soft=1,gloss=.18){
-    const key=[name,kind,soft,gloss].join('/');
+  function toy(name='lagoon',kind='',soft=1,gloss=.18,slot=''){
+    const key=[name,kind,soft,gloss,slot].join('/');
     if(kind!=='EYE'&&shared.has(key))return shared.get(key);
     const [low,mid,high,shine]=palettes[name].map(rgb);
     const mat=new T.ShaderMaterial({
@@ -318,6 +343,7 @@ export function materials() {
       uniforms:{...global,aperture:{value:1},curve:{value:1},low:{value:low},mid:{value:mid},high:{value:high},shine:{value:shine},fuzziness:{value:soft},glaze:{value:gloss}},
       side:kind.includes('FLAKE')?T.DoubleSide:T.FrontSide
     });
+    if(mat.defines.FOOT)mat.uniforms.heel={value:new T.Vector3()};
     setLighting(mat);
     shared.set(key,mat);
     return mat;

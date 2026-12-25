@@ -285,7 +285,8 @@ export class Scene {
     ctx.drawImage(this.bgCanvas,0,0,w,h);
     this.pet.resize(u,max(2.27,extra));
     this.pet.draw(g.pose);
-    ctx.drawImage(this.glass,x-1.92*u,y-3.26*u,3.84*u,3.84*u);
+    const {left,top,right,bottom}=this.pet.camera;
+    ctx.drawImage(this.glass,x+left*u,y-top*u,(right-left)*u,(top-bottom)*u);
     ctx.drawImage(this.fxCanvas,0,0,w,h);
     this.fitPet();
     this.pet.draw(g.pose);
