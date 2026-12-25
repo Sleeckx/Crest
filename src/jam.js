@@ -1,19 +1,13 @@
 import {clamp,max,min,abs,rand,PI,TAU,sin,cos,ramp,bell} from './math.js';
 import {Singer,vocalSongs} from './singing.js';
+import {kit,Drummer,padAt} from './drums.js';
 export const playlists={dance:['dance','techno','rock','drumset'],sing:vocalSongs};
 export const songs=[...playlists.dance,...playlists.sing];
 export const bpm={dance:120,techno:128,rock:144,drumset:120,sing:120,groove:100,skip:150};
 export const labels={dance:'Candy Pop',techno:'Techno',rock:'Hard Rock',drumset:'Drum solo',sing:'Milu Pop',groove:'Space Funk',skip:'Star Swing'};
 export const colors={dance:'#ed4b84',techno:'#7a4adb',rock:'#c44263',drumset:'#037c88',sing:'#d84976',groove:'#7b5ace',skip:'#d68125'};
 export const tracks=['home','moon',...songs];
-// Centres and radii of the five playable pieces, in the same units as the rig.
-export const kit=[
-  {x:-1.141,y:1.13,r:.473,sound:'splash',pitch:1.21},
-  {x:-.639,y:.561,r:.438,sound:'snare',pitch:1.001},
-  {x:0,y:.283,r:.438,sound:'kick',pitch:1.106},
-  {x:.664,y:.537,r:.432,sound:'tom',pitch:.952},
-  {x:1.149,y:1.1,r:.46,sound:'splash',pitch:.887}
-];
+export {kit};
 export const beatIntro=(beat)=>ramp(.01,.56,beat);
 export function guitarTarget(beat,lift=0){
   const solo=bell(beat%96,86,7);
@@ -27,24 +21,8 @@ export function localGuitar(target,d,h=0){
 function slotFor(g,x,y) {
   if(g.singing)return clamp(Math.floor((x/g.stage.half+1)*2.5),0,4);
   const local=x-g.shownX;
-  if(g.jam.song==='drumset'){
-    let nearest=Infinity,slot=2;
-    for(const [i,t] of kit.entries()){
-      const dist=Math.hypot((local-t.x)/t.r,(y-t.y)/t.r);
-      if(dist<nearest){nearest=dist;slot=i}
-    }
-    return slot;
-  }
+  if(g.jam.drummer)return padAt(local,y);
   return clamp(Math.floor((local+1.54)/.616),0,4);
-}
-export function beatStroke(beat,side) {
-  // 4-bar phrases with 8th-note replies and a small tom fill in the last bar.
-  const pos=(beat+16)%16,fill=pos>=13.776;
-  const phase=side<0?(fill?2*beat:beat*.5+.5):(fill?beat*2+.5:beat);
-  const f=(phase+100)%1;
-  const strike=bell(f,0,.139)+bell(f,1,.143);
-  const cymbal=!fill&&(side>0?pos<.53||pos>15.758||Math.floor(pos+.4)%4===2:pos>8.62&&pos<9.46);
-  return {strike,cymbal,fill};
 }
 export class Jam {
   constructor(game,song){
@@ -56,6 +34,18 @@ export class Jam {
     this.startX=game.x;this.flair=0;this.lastSlot=-1;this.lastSwipe=-4;
     this.nextFlair=7.6;this.aim=0;
     if(vocalSongs.includes(this.song))this.singer=new Singer(this);
+    if(this.song==='drumset'){
+      this.drummer=new Drummer();this.pointers=new Set();
+    }
+  }
+  onKit(x,y){
+    return this.drummer&&padAt(x-this.g.shownX,y,true)>=0;
+  }
+  flash(x,y){
+    const g=this.g;
+    g.fx.spawn('twinkle',x,y,4,.83);
+    const side=x<g.shownX?-1:1;
+    g.fx.spawn('dance',g.shownX+side*max(1.02,abs(x-g.shownX)),y,1,.625);
   }
   hit(i,friend,x,y,length,hold=false){
     const g=this.g,s=g.sound,song=this.song;
@@ -64,9 +54,10 @@ export class Jam {
     const strength=friend?1:.69;
     if(this.singer)this.singer.hit(i,friend,length,hold);
     else if(song==='drumset'){
-      const {x:dx,y:dy,sound,pitch}=kit[i];
-      s.clip(sound,(sound==='splash'?.453:sound==='snare'?.404:.287)*strength,pitch*rand(.982,1.024));
-      x=g.shownX+dx;y=dy+(i===2?.272:.096);
+      const {sound,pitch}=kit[i];
+      const delay=this.drummer.tap(i,max(this.beat/this.tempo,s.songTime()??0));
+      if(delay===null)return false;
+      s.clip(sound,(sound==='splash'?.453:sound==='snare'?.404:.287)*strength,pitch*rand(.982,1.024),'fx',delay);
     }else if(song==='rock'){
       s.clip(i>1?'strum':'chunk',.218*strength,i>1?.899:1.006);
       const [dx,dy]=localGuitar(guitarTarget(this.beat,g.flourish),i*.302,.075);
@@ -77,9 +68,7 @@ export class Jam {
       this.output++;this.echo=1;
       if(song!=='rock'&&song!=='drumset'){x=g.shownX+(i-2)*.49;y=g.pose.air+1.253}
     }
-    g.fx.spawn('twinkle',x,y,4,.83);
-    const side=x<g.shownX?-1:1;
-    g.fx.spawn('dance',g.shownX+side*max(1.02,abs(x-g.shownX)),y,1,.625);
+    if(!this.drummer)this.flash(x,y);
     if(friend)g.buzz(0);
   }
   release(cancel=false){
@@ -102,7 +91,8 @@ export class Jam {
     this.answers.length=0;this.lastInput=b;
     const note={i,b};
     if(this.singer&&hold)this.held=note;
-    this.hit(i,true,x,y,null,hold);this.count++;
+    if(this.hit(i,true,x,y,null,hold)===false)return;
+    this.count++;
     const close=abs(b-Math.round(b*2)*.5)<.136;
     this.energy=clamp(this.energy+.221+(close?.079:0));this.joy=1;
     this.notes.push(note);if(this.notes.length>5)this.notes.shift();
@@ -150,6 +140,7 @@ export class Jam {
         }
       }
     }
+    this.drummer?.impacts(time,(x,y)=>this.flash(g.shownX+x,y));
     this.singer?.step();
     if(Math.floor(b)!==Math.floor(old)){
       const beat=Math.floor(b);

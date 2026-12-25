@@ -30,6 +30,8 @@ Tap Crest’s name and then the portrait to save a square PNG. The installed ver
 
 Choose **Paw → Sing** for Milu Pop, Space Funk or Star Swing. Crest sings in a little alien language. Hold a syllable to sing a long note, then slide to another to join them. Pause after two or more notes to hear Crest sing the rhythm back. The pitches follow the backing chords, including across long holds and replies. A quiet instrumental line doubles the melody an octave lower. Singing uses touch and never needs microphone access. Choose **Paw → Dance** for Candy Pop, Techno, Hard Rock or a drum solo. You can join in by tapping or swiping during any song.
 
+In **Drum solo**, tap either cymbal, the blue snare, the purple tom or the star on the bass drum. Try two thumbs at once. Crest grips each stick low, brings it upright between hits and uses a foot pedal for the bass drum.
+
 The arrows beside the song title switch tracks in the current mode. Tap the title to pick a specific song, or the square to stop. Music is optional. Sound effects begin with the first interaction.
 
 Crest targets 30 FPS or better during play. It measures delivered frames and reduces the cost of shadows, lights, fur, particles and rendering resolution when needed. On slower phones, the game also simplifies instruments and accessories and draws facial expressions directly on the body. Detail returns gradually as performance recovers. Photos always use the detailed model. Tilt, vibration and screen wake lock depend on device and browser permissions. Crest needs WebGL 2.

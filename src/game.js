@@ -168,6 +168,7 @@ export class Game {
   }
   release(){
     this.jam?.release(true);
+    this.jam?.pointers?.clear();
     if(this.response)this.sound.caress(false);
     this.driver=null;this.response=null;
     this.touch=null;this.rubs=0;
@@ -293,6 +294,12 @@ export class Game {
     }
     const woke=this.asleep;
     if(woke)this.act('nap');
+    // Each pad gets its own pointer. Two thumbs can strike together,
+    // leaving the upper, exposed part of Crest free to pet.
+    if(!petOnly&&this.jam?.onKit(x,y)){
+      this.jam.pointers.add(id);
+      this.jam.input(x,y);return;
+    }
     const music=!petOnly&&this.performing&&this.driver===null;
     if(music){this.driver=id;this.jam.input(x,y,false,true)}
     if(!hit){
@@ -354,6 +361,10 @@ export class Game {
     this.fx.spawn('heart',this.shownX+d.side*.693*this.petScale,this.pathY+this.pose.air+1.462*this.petScale,1,.524);
   }
   drag(x,y,id=0) {
+    if(this.jam?.pointers?.has(id)){
+      if(this.jam.onKit(x,y))this.jam.input(x,y,true);
+      return;
+    }
     if(this.driver===id){
       this.look(x,y);
       if(this.gameActive)this.toyDrag(x,y);
@@ -401,6 +412,7 @@ export class Game {
     return speed;
   }
   up(x,y,cancel=false,id=0) {
+    if(this.jam?.pointers?.delete(id))return;
     if(this.driver===id){
       this.driver=null;
       if(this.gameActive)this.toyUp(x,y,cancel);

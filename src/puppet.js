@@ -180,7 +180,7 @@ export class Puppet {
       m.scale.set(s?.97:1.04,s?.718:.741,1);
       return g;
     });
-    this.arms=[];this.eyes=[];this.foot=[];this.lids=[];this.mitts=[];this.soles=[];
+    this.thumbs=[];this.arms=[];this.eyes=[];this.foot=[];this.lids=[];this.mitts=[];this.soles=[];
     this.brows=[];this.tears=[];
     for(const s of sides) {
       const foot=tint('coat',toy('lagoon','LIMB FOOT',1,.18,s));
@@ -191,6 +191,7 @@ export class Puppet {
       this.foot.push(ft);
       const hand=new Limb(this.body,arm,lite||modest?13:24,lite||modest?6:15);
       this.arms.push(hand);
+      this.thumbs.push(smallBall(this.body,arm,0,0,0,.1));
       const pad=group(this.body);
       this.mitts.push(pad);
       const eye=ball(this.body,toy('ink','EYE'),0,.164,0,.169,.19,.106);
@@ -339,6 +340,16 @@ export class Puppet {
       arm.bend(...a,...end,...c,r0,r1);
       joint(i,tmp.copy(arm.b).applyMatrix4(matrix),.18);
       if(contacts)joint(2+i,tmp.copy(arm.mid).applyMatrix4(matrix),.164);
+      // Curl the thumb across the handle, following the wrist through
+      // its forward roll. Use the same plush material as the rest of the paw.
+      const thumb=this.thumbs[i];
+      thumb.visible=!!p.hits;
+      if(p.hits){
+        const lift=p.hits[i].lift,w=p.instrumentScale;
+        thumb.position.set(end[0]-s*.081,end[1]+.071*lift-.017,end[2]+.137);
+        thumb.rotation.z=s*(.356+.395*lift);
+        thumb.scale.set(.093*w,.069*w,.069*w);
+      }
       const pad=this.mitts[i];
       const padSize=clamp((p.paws[i]-.45)*2.1)*clamp((end[1]+.307)*8.55);
       pad.position.set(end[0],end[1],end[2]+r1-.006);

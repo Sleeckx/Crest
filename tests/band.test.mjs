@@ -1,0 +1,127 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as T from 'three';
+import {Game} from '../src/game.js';
+import {Stage} from '../src/layout.js';
+import {normalize} from '../src/memory.js';
+import {bellyPoint,solveRig,footClearance} from '../src/rig.js';
+import {instruments} from '../src/instruments.js';
+import {materials} from '../src/materials.js';
+import {meshDetail} from '../src/geometry.js';
+import {kit,pedal,Drummer,cymbal,tipRadius,stickLength,gripDepth,padAt} from '../src/drums.js';
+
+function setup(song,calm=false){
+  const clips=[],fx=[];
+  const audio=new Proxy({songTime:()=>null,mouth:()=>null,clip:(...args)=>clips.push(args)},
+    {get:(t,k)=>t[k]??(()=>{})});
+  const g=new Game(new Stage(360,750,72,95),normalize({hat:'glasses',calm}),audio,
+    {step(){},spawn:(...args)=>fx.push(args)});
+  g.act('dance',{song});
+  meshDetail(false);
+  const root=new T.Group(),band=instruments(root,materials().toy,new T.Group());
+  function draw(dt,compact=false){
+    g.step(dt);
+    const p=solveRig(g.pose);
+    const prop=band(p,compact);root.updateMatrixWorld(true);
+    return {p,prop};
+  }
+  return {g,clips,fx,draw};
+}
+const close=(v,t=0,error=1e-6)=>assert.ok(Math.abs(v-t)<error,v+' vs '+t);
+const position=(obj,x=0,y=0,z=0)=>obj.localToWorld(new T.Vector3(x,y,z));
+
+function verifyStick(p,prop,i){
+  const stick=prop.sticks[i],arm=p.arms[i],hand=p.hits[i];
+  const grip=position(stick),tip=position(stick,0,stickLength);
+  const wrist=new T.Vector3(...bellyPoint(p,...arm.b));
+  close(grip.distanceTo(wrist),gripDepth);
+  close(tip.distanceTo(grip),stickLength*p.instrumentScale);
+  if(p.instrumentScale<1)return;
+  close(tip.distanceTo(new T.Vector3(hand.x,hand.y,hand.z)));
+  if(hand.lift>.954){
+    close(tip.x,grip.x);
+    assert.ok(tip.y-grip.y>.496);
+  }
+  assert.ok(footClearance(p,arm,i,32)<.007);
+  // Use the rendered hierarchy to undo tilt, bank and animation.
+  for(const slot of i?[3,4]:[0,1]){
+    const v=prop.pieces[slot].worldToLocal(tip.clone()),r=kit[slot].r;
+    const d=Math.hypot(v.x/r,v.z/(r*(cymbal(slot)?.846:1)));
+    const surface=cymbal(slot)?.02+.051*Math.sqrt(Math.max(0,1-d*d)):.0365;
+    if(hand.lift<1e-6&&hand.slot===slot){
+      close(v.y,surface+tipRadius,.0015);
+      assert.ok(d<.8);
+      if(cymbal(slot))assert.ok(d>.39);
+    }
+    if(d<(cymbal(slot)?1.05:.878))assert.ok(v.y>=surface+tipRadius-.003);
+  }
+}
+
+test('the 3D sticks stay in the fists, stand upright between beats and clear the rim through a full loop',()=>{
+  const {draw,g}=setup('drumset');
+  const struck=new Set();
+  for(let n=0;n<49*60;n++){
+    g.tiltX=Math.sin(n*.031);g.tiltY=.88*Math.cos(n*.023);
+    if(n===90)g.down(0,1.3,1,true);
+    if(n>90&&n<137)g.drag(n%2?-.36:.36,1.25,1);
+    if(n===137){assert.ok(g.response.ticklish);g.up(0,1.25,false,1)}
+    const {p,prop}=draw(1/60,n%121<60);
+    for(const i of [0,1]){
+      verifyStick(p,prop,i);
+      if(p.hits[i].lift<1e-6)struck.add(p.hits[i].slot);
+    }
+    if(p.kitPulse[2]>.99999&&p.instrumentScale===1){
+      const contact=position(prop.beater,0,pedal.length);
+      const local=prop.pieces[2].worldToLocal(contact);
+      close(local.z+pedal.radius,-.122,.0001);
+      struck.add(2);
+    }
+  }
+  assert.deepEqual([...struck].sort(),[0,1,2,3,4]);
+});
+
+test('each tapped surface sounds and flashes at contact, including simultaneous thumbs',()=>{
+  const {g,clips,fx,draw}=setup('drumset',true);
+  draw(.68);
+  for(const pads of [[0,3],[1,4],[2],[0,4],[1,3]]){
+    clips.length=0;fx.length=0;
+    for(const slot of pads){
+      const {x,y}=kit[slot];
+      assert.equal(padAt(x,y,true),slot);
+      g.down(x,y,slot);
+    }
+    assert.equal(g.responding,false);
+    assert.deepEqual(clips.map(c=>c[0]),pads.map(i=>kit[i].sound));
+    assert.equal(fx.some(([k])=>k==='twinkle'),false);
+    const {p,prop}=draw(clips[0][4]+.00001,true);
+    for(const slot of pads){
+      assert.ok(p.kitPulse[slot]>.999);
+      if(slot!==2){
+        const i=slot<2?0:1;
+        assert.equal(p.hits[i].slot,slot);verifyStick(p,prop,i);
+      }
+      g.up(0,0,false,slot);
+    }
+    assert.equal(fx.filter(([k])=>k==='twinkle').length,pads.length);
+    assert.equal(g.jam.pointers.size,0);
+    draw(.163);
+  }
+});
+
+test('rapid tap changes respect the previous downstroke even across the loop seam',()=>{
+  const d=new Drummer();
+  for(const start of [7.825,15.92,47.87,96]){
+    const times=[];
+    for(const [j,slot] of [1,0,1].entries()){
+      const at=start+j*.109;
+      const delay=d.tap(slot,at);
+      assert.ok(delay&&delay<.2);
+      times.push([at+delay,slot]);
+    }
+    for(const [t,i] of times){
+      const h=d.frame(t).hits[0];close(h.lift);assert.equal(h.slot,i);
+    }
+    const a=d.frame(start+.8),b=new Drummer().frame(start+.8);
+    assert.deepEqual(a,b);
+  }
+});

@@ -1,8 +1,8 @@
 import * as T from 'three';
 import {attach,ball as fullBall,smallBall,softenedStar,batchRigid,paintedPiece} from './geometry.js';
-import {projectPoint} from './rig.js';
-import {PI,cos,sin,max} from './math.js';
-import {kit} from './jam.js';
+import {bellyPoint} from './rig.js';
+import {PI,max,sin} from './math.js';
+import {kit,pedal,contactPoint,drumTilt,bank,gripDepth,stickLength,tipRadius} from './drums.js';
 
 const group=(root,...xyz)=>attach(root,new T.Group(),...xyz);
 const mesh=(root,geo,material,...xyz)=>attach(root,new T.Mesh(geo,material),...xyz);
@@ -52,23 +52,22 @@ function drumkit(root,toy,compact){
   const g=group(root),brass=toy('lemon','',.1,1.08),ivory=toy('white','',.15,.84),
     dark=toy('night','',.1,.73),wood=toy('vanilla','',.028,.77),pink=toy('rose','',.153,.97);
   const stand=group(g);
-  const pieces=kit.map(({x,y,r},i)=>{
-    const part=group(g,x,y,1.302);
+  const pieces=kit.map(({x,y,z,r},i)=>{
+    const part=group(g,x,y,z);
     if(i===0||i===4){
-      cylinder(stand,dark,x,y*.5,1.238,.023,y+.103);
-      for(const d of [-1,1])stick(stand,dark,[x,.191,1.238],[x+d*.193,.007,1.25],.022);
+      cylinder(stand,dark,x,y*.5,z,.023,y+.103);
+      for(const d of [-1,1])stick(stand,dark,[x,.191,z],[x+d*.193,.007,z+.012],.022);
       ball(part,brass,0,.02,0,r,.051,r*.846);
       ball(part,brass,0,.066,0,r*.352,.075,r*.352);
       ball(part,dark,0,.139,.014,.041);
-      part.rotation.x=.25;
+      part.rotation.x=drumTilt(i);part.rotation.z=bank(i);
     }else if(i===2){
-      part.position.z=1.692;part.position.y=.36;
       cylinder(part,pink,0,0,0,.39,.244).rotation.x=PI*.5;
       cylinder(part,brass,0,0,.13,.4,.06).rotation.x=PI*.5;
       cylinder(part,ivory,0,0,.164,.349,.029).rotation.x=PI*.5;
       mesh(part,softenedStar(.218,.044,.55,compact?'tiny':'small'),pink,0,0,.181);
     }else{
-      part.rotation.x=.298;part.rotation.z=(i-2)*.091;
+      part.rotation.x=drumTilt(i);part.rotation.z=bank(i);
       const paint=toy(i===1?'sky':'lilac','',.164,.95);
       cylinder(part,paint,0,-.202,0,r*.842,.419,.889);
       cylinder(part,dark,0,-.384,0,r*.801,.053);
@@ -78,15 +77,22 @@ function drumkit(root,toy,compact){
     }
     return paintedPiece(part,toy);
   });
-  batchRigid(stand);
+  // A foot drives the beater on the rear head, facing the drummer.
+  const {length:leg,angle,x,y,radius}=pedal;
+  const beater=group(g,x,y,contactPoint(2)[2]-leg*sin(angle));
+  stick(stand,dark,[.242,.043,.811],[x,y,beater.position.z],.034);
+  cylinder(beater,brass,0,.5*leg,0,.023,leg);
+  ball(beater,ivory,0,leg,0,radius);
+  paintedPiece(beater,toy);batchRigid(stand);
   const sticks=[0,1].map(()=>{
-    const piece=group(g);
-    cylinder(piece,wood,0,.36,0,.025,.933,.859);
-    ball(piece,pink,0,.833,0,.063);
-    ball(piece,brass,0,-.119,0,.039);
+    const piece=group(g),tail=.266;
+    cylinder(piece,wood,0,(stickLength-tail)*.5,0,.026,stickLength+tail,1.185);
+    ball(piece,pink,0,stickLength,0,tipRadius);
+    cylinder(piece,brass,0,stickLength-.082,0,.031,.042);
+    ball(piece,wood,0,-tail,0,.033);
     return paintedPiece(piece,toy);
   });
-  return {g,pieces,sticks};
+  return {g,pieces,sticks,beater,angle};
 }
 function microphone(body,toy,compact){
   const {cylinder,ball}=solids(compact);
@@ -138,23 +144,26 @@ export function instruments(root,toy,body){
       const a=p.guitar;
       g.position.set(a.x,a.y,1.158);g.rotation.z=a.angle;
       g.scale.setScalar(max(.001,p.instrumentScale));
-      return;
+      return active;
     }
-    const {pieces,sticks}=active;
+    const {pieces,sticks,beater,angle}=active;
+    beater.rotation.x=-.448+(angle+.448)*p.kitPulse[2];
     const w=max(.001,p.instrumentScale);
     g.position.y=-p.air;g.scale.setScalar(w);
     for(let i=0;i<5;i++){
-      const drum=pieces[i],[left,right]=p.hits;
-      const kick=max(p.kitPulse[i],left.slot===i?left.hit:0,right.slot===i?right.hit:0);
-      if(i===0||i===4)drum.rotation.z=(i===0?-1:1)*(.087+.179*kick);
-      else if(i===2)drum.scale.setScalar(1+.058*max(p.beat,kick));
-      else drum.scale.y=1-kick*.094;
+      const drum=pieces[i],kick=p.kitPulse[i];
+      if(i===0||i===4)drum.rotation.z=bank(i)*(1+1.24*p.ring[i]);
+      else if(i===2)drum.scale.set(1+.037*kick,1+.037*kick,1);
+      else drum.scale.y=1-p.ring[i]*.05;
     }
     for(const [i,s] of sticks.entries()){
-      const a=projectPoint(p,...p.arms[i].b),hit=p.hits[i];
-      s.position.set(a.x,a.y+p.air,a.z+.114);
-      v.set(hit.x-a.x,hit.y-a.y,1.622-a.z-.114);
-      s.scale.y=v.length()/.833;s.quaternion.setFromUnitVectors(up,v.normalize());
+      // Grip the stick inside the actual solved paw. The kit is fixed to
+      // the ground, so undo its entrance scale and floor offset here.
+      const [x,y,z]=bellyPoint(p,...p.arms[i].b),hit=p.hits[i];
+      s.position.set(x/w,(y+p.air)/w,(z+gripDepth)/w);
+      v.set(hit.x-hit.grip[0],hit.y-hit.grip[1],hit.z-hit.grip[2]-gripDepth);
+      s.quaternion.setFromUnitVectors(up,v.normalize());
     }
+    return active;
   };
 }

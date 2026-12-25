@@ -1,5 +1,5 @@
 import {PI,TAU,sin,cos,abs,min,max,clamp,mix,ease,ramp,rise,bell,damp,rand,Spring} from "./math.js";
-import {beatStroke,guitarTarget,localGuitar,kit,beatIntro} from './jam.js';
+import {guitarTarget,localGuitar,beatIntro} from './jam.js';
 import {trip,soloPlay} from './companion.js';
 import {firstBite,lastBite} from './mouth.js';
 const sides=[-1,1];
@@ -252,21 +252,10 @@ function jamPose(p,state,t){
     p.pitch=.062*bounce-.063*flair;
     squeeze(p,.038*bounce-.063*pop);
     p.gazeX=.217*dance+(j.aim-2)*.233*pop;p.gazeY=-.438+.631*delighted;
-    p.hits=[];p.targets=[];p.kitPulse=j.pulses;
-    for(const dir of sides){
-      const k=beatStroke(b,dir),accent=max(pop,j.pulses[j.aim]);
-      const own=dir===side&&accent>.08;
-      const slot=own?j.aim:k.cymbal?dir<0?0:4:dir<0?1:3;
-      const drum=kit[slot],up=1-max(k.strike,own?accent:0);
-      const height=slot===2?.614:slot===0||slot===4?drum.y:drum.y+.073;
-      const wx=dir*mix(.626,.793,slot===0||slot===4?1:0);
-      const wy=.922+up*.226+(k.fill?.031:0);
-      const reach=slot===2?.692:.583;
-      const angle=Math.atan2(height-wy,drum.x-wx)+dir*(1.138*up);
-      const px=wx+reach*cos(angle),py=wy+reach*sin(angle);
-      p.hits.push({x:mix(drum.x,px,up),y:mix(height,py,up),slot,hit:1-up});
-      p.targets.push([wx,wy,1.079]);
-    }
+    const {hits,pulse,ring}=j.drummer.frame(t);
+    p.hits=hits;p.kitPulse=pulse;p.ring=ring;
+    p.targets=hits.map(h=>h.grip);
+    p.feet[1][4]+=.227*pulse[2];
     p.mouth=.478+.177*dance+.18*grin;
     p.instrumentScale=beatIntro(b);
   }
@@ -1133,6 +1122,11 @@ export class Animator {
       q.plumes[i]=clamp(this.fringe[i].step(target,dt,15+i*2,.375),-.478,.478);
     }
     const localAir=q.air;q.air+=state.air;
+    if(q.hits&&q.air>0){
+      // The kit stays on the floor when a song starts during a jump.
+      q.instrumentScale*=1-ramp(.016,.262,q.air);
+      q.targets=q.hits.map(({grip:[x,y,z]})=>[x,y-q.air,z]);
+    }
     q.drips=null;
     q.night=state.night;
     q.tint=state.tint;
