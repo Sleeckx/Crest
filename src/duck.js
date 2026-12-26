@@ -1,4 +1,4 @@
-import {abs,clamp,damp,exp,hypot,max,min,ramp,rand,sin} from './math.js';
+import {abs,clamp,cos,damp,exp,hypot,max,min,ramp,rand,sin} from './math.js';
 
 // A duck drifts between the two paws. Crest can make a short rally,
 // but the player always gets first dibs, even halfway through a stroke.
@@ -13,9 +13,21 @@ export class Duck {
     this.paddle=null;
     this.reply=false;this.passes=0;
   }
-  hit(x,y){
-    // Leave room to scrub the coat right above the duck.
-    return hypot(x-this.x,y-this.y)<(this.bath.tool?.251:.372);
+  get scaleX(){return (this.facing>0?1:-1)*(.674+.326*abs(this.facing))}
+  get angle(){
+    return .124*sin(this.bath.time*3.21)+.229*this.hop+.103*Math.sign(this.scaleX)*clamp(this.v,-2,2);
+  }
+  hit(x,y,overFoam=false){
+    // Keep a generous grab radius in the clear. Where it overlaps the
+    // foam, test the bill, head and body in the duck drawing's 120 px box.
+    const dx=x-this.x,dy=this.y-y;
+    if(!overFoam)return hypot(dx,dy)<(this.bath.tool?.251:.372);
+    if(abs(dx)>.35||abs(dy)>.35)return false;
+    const a=this.angle,c=cos(a),s=sin(a),u=dx/this.scaleX;
+    const X=60+(u*c+dy*s)*120/.619,Y=60+(dy*c-u*s)*120/.619;
+    return (X-45)**2+(Y-48)**2<34**2||
+      ((X-63)/51)**2+((Y-80)/26)**2<1||
+      (X>0&&X<27&&Y>=45&&Y<=64)||(X>80&&X<109&&Y>=52&&Y<=77);
   }
   peep(byPlayer=true){
     const b=this.bath,g=b.g;

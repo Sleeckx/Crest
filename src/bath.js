@@ -254,10 +254,10 @@ export class Bath {
       this.tracking=true;
       return;
     }
-    if(this.duck.hit(x,y)){
+    const foam=foamAt(this,x,y,coatFrame(this.g.pose));
+    if(this.duck.hit(x,y,!!foam)){
       this.held='duck';this.duck.grab();return;
     }
-    const foam=foamAt(this,x,y,coatFrame(this.g.pose));
     if(foam){this.pop(foam);return}
     if(this.tool&&this.inReach(x,y)){
       this.tracking=true;this.use(x,y);return;

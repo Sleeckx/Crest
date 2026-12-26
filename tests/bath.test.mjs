@@ -239,6 +239,24 @@ test('tapping the moving foam on either rim pops a little cluster and leaves ope
   }
 });
 
+test('foam below the duck pops without grabbing it, and both sides of the duck can still be picked up',()=>{
+  for(const side of [-1,1]){
+    const {b,g,tap}=bath();
+    b.bubbles.length=0;
+    const d=b.duck;
+    d.x=side*1.126;d.y=.529;d.facing=side;
+    tap(d.x,.21);
+    assert.ok(b.popAt>0&&b.rim.some(v=>v.refill>b.time));
+    assert.equal(d.quack,-8);assert.ok(!d.reply);
+    // Moving the duck over the waterline still leaves its belly grabbable.
+    d.x=.25*side;d.y=.505;
+    g.down(d.x,d.y-.154);
+    assert.equal(b.held,'duck');assert.ok(d.quack>0);
+    g.up(d.x,d.y);
+    assert.ok(!b.held&&d.reply);
+  }
+});
+
 test('visible bubbles in front of Crest pop without petting, faded bubbles let a pat through',()=>{
   const {g,b,tap,step,events}=bath();
   b.bubbles.length=0;

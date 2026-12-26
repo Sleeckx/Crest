@@ -97,6 +97,12 @@ try{
     await touch('touchEnd');await advance(.65);
 
     const duck=await advance(.2);
+    const below=pt(duck.duck.x,.203);
+    await p.touchscreen.tap(below.x,below.y);
+    assert.ok(await p.evaluate(()=>{
+      const b=__crest.game.play.extra;
+      return b.popAt===b.time&&b.duck.quack===-8;
+    }));
     await touch('touchStart',pt(duck.duck.x,duck.duck.y));
     await touch('touchMove',pt(.749,.5));
     const caught=await advance(.66);

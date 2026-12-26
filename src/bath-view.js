@@ -243,11 +243,11 @@ export function bathView(c,g,s,art,photo=false){
   }
   c.restore();
   hairstyle(c,g,b,small);
-  const duck=b.duck,turn=duck.facing>0?1:-1;
+  const duck=b.duck;
   if(!small)shadow(c,duck.x,-.336,.319,.082,.351,'#4356ab');
   c.save();c.translate(duck.x,-duck.y);
-  c.scale(turn*(.674+.326*abs(duck.facing)),1);
-  c.rotate(.124*sin(t*3.21)+.229*duck.hop+.103*turn*clamp(duck.v,-2,2));
+  c.scale(duck.scaleX,1);
+  c.rotate(duck.angle);
   sticker(c,art.duck,0,0,.619);
   bead(c,.139,.191,.063);bead(c,-.114,.193,.047);
   c.restore();
