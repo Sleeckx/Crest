@@ -34,7 +34,7 @@ export class Game {
     this.pose.hat=this.hat;this.pose.look=memory;
     this.begin(memory.calm?'idle':'hi',{side:-1,auto:true});
   }
-  get hat(){return hatOf(this.memory)}
+  get hat(){return this.mode==='bath'?'plain':hatOf(this.memory)}
   get calm(){return this.memory.calm}
   get name(){return this.action.name}
   get asleep(){return this.name==='nap'}
@@ -426,6 +426,7 @@ export class Game {
       if(!d.layered&&this.name==='cuddle')this.rub(d);
     }
     if(d.layered){
+      if(this.mode==='bath'&&!d.petOnly&&d.distance>.098)this.play.extra.stroke(x,y,movement);
       if(d.distance>(d.pad?.066:.192)&&!d.ticklish)this.rub(d);
     }else if(this.name==='lift'&&d.swing)this.wiggle(d,x,y);
     else if(d.groundStart&&y-d.y>(d.pad?.687:.424)&&y-d.y>abs(x-d.x)*.58&&d.distance<2.48){
@@ -1004,6 +1005,12 @@ export class Game {
     this.mode='home';this.bubbles=[];this.ball=this.play=null;
     this.nextAsk=this.clock+rand(47,97);
     this.begin('idle');this.events.mode?.(this.mode,0);
+  }
+  bathTool(tool,x,y,id){
+    if(this.mode!=='bath'||this.driver!==null||this.events.panel?.())return false;
+    this.driver=id;
+    this.play.extra.down(x,y,tool);
+    return true;
   }
   repeatEcho(){if(this.mode==='echo')this.play.startEcho(true)}
   toyDown(x,y){this.play.down(x,y)}

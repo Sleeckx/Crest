@@ -16,7 +16,8 @@ export const milestones=[
   ['cup','Star scout',s=>s.cups>=3,'Find three stars'],
   ['trampoline','Sky high',s=>s.bounce>=5,'Bounce five times'],
   ['berry','Snack pal',s=>s.snacks>=4,'Guess four cravings'],
-  ['cards','Twins',s=>s.pairs>=4,'Match four pairs']
+  ['cards','Twins',s=>s.pairs>=4,'Match four pairs'],
+  ['bath','Bubble buddy',s=>s.bath>=1,'Finish a bubble bath']
 ];
 
 // Each game choice is a vote for one of three bedtime companions.
@@ -40,7 +41,7 @@ export function normalize(raw={},prefersCalm=false,phone=false){
     candies:count(raw.candies),stars:count(raw.stars),cuddles:count(raw.cuddles),
     dances:count(raw.dances),volley:count(raw.volley),bubbles:count(raw.bubbles),
     flies:count(raw.flies),cups:count(raw.cups),echo:count(raw.echo),
-    bounce:count(raw.bounce),snacks:count(raw.snacks),pairs:count(raw.pairs),
+    bounce:count(raw.bounce),bath:count(raw.bath),snacks:count(raw.snacks),pairs:count(raw.pairs),
     bear:count(raw.bear),duck:count(raw.duck),bunny:count(raw.bunny),
     tricks:tricks.filter(n=>Array.isArray(raw.tricks)&&raw.tricks.includes(n)),
     music:bool('music',true),motion:bool('motion',phone&&!prefersCalm),
@@ -61,7 +62,7 @@ export function bond(s){
 // A regular tab can outlive an installed window. Preserve entries earned
 // in either window and only publish preferences that changed here.
 const saves=new WeakMap();
-const totals=['bear','duck','bunny','candies','stars','cuddles','dances','bubbles','flies','cups','bounce','snacks','pairs'];
+const totals=['bath','bear','duck','bunny','candies','stars','cuddles','dances','bubbles','flies','cups','bounce','snacks','pairs'];
 const choices=['name','hat','festive','season',...styleKeys,'snack','lang','music','motion','haptics','awake','calm','light'];
 function remember(m,text){
   saves.set(m,{text,base:{...m,tricks:[...m.tricks]}});

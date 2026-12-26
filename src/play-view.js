@@ -1,6 +1,7 @@
 import {PI,TAU,sin,cos,min,max,ramp,mix,clamp,abs} from './math.js';
 import {sticker,sparkle,shadow,oval} from './effects.js';
 import {drumArt} from './play.js';
+import {bathView} from './bath-view.js';
 
 function halo(c,x,y,size,core,edge){
   const light=c.createRadialGradient(x,y,0,x,y,size);
@@ -88,6 +89,7 @@ function cups(c,g,s,art){
 }
 export function playView(c,g,s,art){
   const p=g.play;if(!p)return;
+  if(p.mode==='bath')bathView(c,g,s,art);
   if(p.mode==='flies')fireflies(c,g,s,art);
   if(p.mode==='cups')cups(c,g,s,art);
   if(p.mode==='echo')drums(c,g,s,art);

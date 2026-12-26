@@ -9,7 +9,10 @@ export class Stage {
     this.mode=mode;
     this.table=['cups','echo','pairs','snacks'].includes(mode);
     const playing=mode!=='home';
-    if(mode==='pairs'){
+    if(mode==='bath'){
+      this.u=min(w*.291,free*.225,212);
+      this.floor=top+.5*free+1.237*this.u;
+    }else if(mode==='pairs'){
       this.u=min(w*.211,free*.161,198);
       this.floor=top+.526*free;
     }else if(this.table){

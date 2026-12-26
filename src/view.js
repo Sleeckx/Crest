@@ -6,6 +6,7 @@ import {PI,TAU,sin,cos,min,max,ramp,mix,clamp} from './math.js';
 import {sticker,sparkle,shadow,oval} from './effects.js';
 import {landscape,daylight,ornaments} from './sky.js';
 import {playView,trampoline} from './play-view.js';
+import {behindTub} from './bath-view.js';
 import {companionToy} from './companion.js';
 
 function film(canvas,w,h,dpr){
@@ -344,7 +345,8 @@ export class Scene {
     if(lights!=='low'||!g.performing)ornaments(bg,s,this.art,g);
     if(g.performing)danceLights(bg,g,s,lights);
     if(g.play?.mode==='bounce')trampoline(bg,g,s);
-    drawShadow(bg,s,g,simple);
+    if(g.play?.mode==='bath')behindTub(bg,g,s,simple);
+    else drawShadow(bg,s,g,simple);
     if(g.asleep)dreamBubble(bg,g,s,this.art);
     const dizzy=g.name==='dizzy'&&g.action.time<1.418;
     if(dizzy)dizzyStars(bg,g,s,this.art,false);

@@ -5,6 +5,7 @@ import {resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {createServer} from 'node:http';
 import assert from 'node:assert/strict';
+import {games} from '../src/play.js';
 import {createHash} from 'node:crypto';
 const hash = data=>createHash('sha256').update(data).digest('hex');
 const chrome=process.env.CHROME||'/usr/bin/chromium';
@@ -143,7 +144,7 @@ try {
   console.log('Offline HTML download is identical to standalone build');
   await second.tap('#dialog .dismiss');
   await tap(second,'play');
-  assert.equal(await second.locator('#choices button').count(),8);
+  assert.deepEqual(await second.locator('#choices button').evaluateAll(nodes=>nodes.map(el=>el.dataset.choice)),games);
   await second.tap('[data-choice=bubbles]');
   await second.waitForFunction(()=>Number(document.querySelector('#playScore').textContent)>0);
   await second.screenshot({path:'check-results/pwa-offline-play.png'});

@@ -8,6 +8,7 @@ import {toyData} from './effects.js';
 import {tricks,treats,wardrobe,bond,milestones,saveMemory,tidyName} from './memory.js';
 import {clamp} from './math.js';
 import {games,gameArt} from './play.js';
+import {bathTools} from './bath-art.js';
 
 const $=s=>document.querySelector(s);
 const glyphs={
@@ -41,11 +42,11 @@ const words={
   nap:'Nap',outfit:'Dress up',dance:'Dance',sing:'Sing',plain:'None',bow:'Bow',bloom:'Daisy',phones:'Beats',glasses:'Specs',star:'Stars',
   wave:'Wave',cheer:'Cheer',beg:'Beg',peekaboo:'Peekaboo',sneeze:'Sneeze',stretch:'Stretch',
   jump:'Jump',spin:'Spin',bubbles:'Bubbles',ball:'Catch',flies:'Fireflies',echo:'Echo',cups:'Cups',
-  bounce:'Bounce',pairs:'Pairs',snacks:'Cravings'
+  bounce:'Bounce',pairs:'Pairs',snacks:'Cravings',bath:'Bubble Bath'
 };
 const pictures={feed:'sweet',play:'ball',outfit:'dress',...gameArt};
 const asks={ball:'Play catch?',bubbles:'Pop bubbles?',flies:'Find fireflies?',echo:'Play the drums?',
-  cups:'Find the star?',bounce:'Bounce with me?',pairs:'Play pairs?',snacks:'Guess my snack?'};
+  cups:'Find the star?',bounce:'Bounce with me?',pairs:'Play pairs?',snacks:'Guess my snack?',bath:'Bath time?'};
 const trayTitles={dance:'Pick a song',sing:'Sing',feed:'Pick a treat',play:'Play together',tricks:'Pick a trick',outfit:'Dress up'};
 const trayOptions={...playlists,feed:treats,play:games,tricks:[...tricks,'jump','spin'],outfit:wardrobe};
 const controls=['feed','play','tricks','dance','sing','outfit','nap'];
@@ -57,6 +58,7 @@ const modes={
   cups:['Keep an eye on the star','cup'],
   bounce:['Slide the trampoline to catch me','star'],
   pairs:['Find two of a kind','cards'],
+  bath:['Rub Crest to make bubbles','heart'],
   snacks:['Guess the treat I’m craving','berry'],
   nap:['Tap to wake up','moon'],
   dance:['Tap to add a little bounce','music'],
@@ -99,6 +101,8 @@ export class UI {
     this.install=window.crestInstall?.connect(this,tr,icon);
     if(!this.install)document.querySelector('link[rel=icon]').href=toyData.crest;
     this.outfit=new Outfit(this,icon);
+    $('#bathTools').innerHTML=Object.entries(bathTools).map(([id,t])=>
+      '<button data-bath="'+id+'" aria-pressed="false">'+t.svg+'<span></span></button>').join('');
     this.saved=true;
     this.setLanguage(this.m.lang);this.controls(false);
     document.addEventListener('click',e=>this.click(e));
@@ -189,6 +193,8 @@ export class UI {
     $('#world').setAttribute('aria-label',tr("Crest's candy garden"));
     $('#touch').setAttribute('aria-label',tr('Tap to play. Rub to pet, drag up to lift.'));
     $('#dock').setAttribute('aria-label',tr('Activities'));
+    $('#bathTools').setAttribute('aria-label',tr('Bubble Bath'));
+    for(const b of $('#bathTools').children)b.querySelector('span').textContent=tr(bathTools[b.dataset.bath].name);
     $('#tray .dismiss').setAttribute('aria-label',tr('Back to activities'));
     $('#dialog .dismiss').setAttribute('aria-label',tr('Close dialog'));
     $('#finishText').textContent=tr('Finish');$('[data-do="repeat"]').textContent=tr('Again');
@@ -203,6 +209,10 @@ export class UI {
     }
     $('#fab').setAttribute('aria-label',tr(this.showing?'Hide controls':'Show controls'));
     this.updateMemory(persist);this.action();
+    if(this.game.gameActive){
+      $('#gameName').textContent=tr(words[this.game.mode]);
+      this.playGuide(this.game.play?.text||modes[this.game.mode][0]);
+    }
     if(this.page==='settings')this.settings();
     if(this.page==='help')this.help();
     if(this.page==='phrases')this.phrases();
@@ -307,7 +317,7 @@ export class UI {
     const help=modes[key]||(g.feelings.bored>.4?['Tap a paw for a high five','tap']:
         this.m.intro?['Rub to pet or drag up to lift','tap']:modes.home);
     this.setGuide(...help);
-    $('#touch').setAttribute('aria-label',g.performing?tr(help[0]):tr('Tap to play. Rub to pet, drag up to lift.'));
+    $('#touch').setAttribute('aria-label',g.performing||g.mode==='bath'?tr(help[0]):tr('Tap to play. Rub to pet, drag up to lift.'));
     $('meta[name=theme-color]').content=g.asleep?'#232758':'#ffb4c9';
   }
   mode(mode,score){
@@ -315,6 +325,8 @@ export class UI {
     document.body.dataset.mode=mode;
     document.body.classList.toggle('playing',active);$('#modeBar').hidden=!active;
     $('#gameTip').hidden=!active;
+    $('#bathTools').hidden=mode!=='bath';
+    if(changed&&mode==='bath')this.bathTool('wash');
     $('#playScore').textContent=score;
     if(changed){
       if(!active)this.controls(true);
@@ -326,6 +338,9 @@ export class UI {
       $('.playScore').animate([{transform:'scale(1)'},{transform:'scale(1.19) rotate(-5deg)'},{transform:'scale(1)'}],{duration:280});
     }
     this.action();this.announce(active?tr(words[mode])+', '+score:tr('Back in the garden'));
+  }
+  bathTool(tool){
+    for(const b of $('#bathTools').children)b.setAttribute('aria-pressed',String(b.dataset.bath===tool));
   }
   playGuide(msg){
     if($('#playHint').textContent!==tr(msg))$('#playHint').textContent=tr(msg);
@@ -347,7 +362,7 @@ export class UI {
     this.page=page;
     this.curtain.hidden=false;this.dialog.dataset.page=page;
     $('#dialogTitle').textContent=tr(title);this.dialog.scrollTop=0;
-    for(const n of ['#hud','#dockWrap','#touch','#modeBar','#gameTip','#fab','#player'])$(n).inert=true;
+    for(const n of ['#hud','#dockWrap','#touch','#modeBar','#gameTip','#bathTools','#fab','#player'])$(n).inert=true;
     if(document.documentElement.matches(':focus-within'))this.dialog.querySelector('.dismiss').focus({preventScroll:true});
   }
   close(refocus=true) {
@@ -357,7 +372,7 @@ export class UI {
     this.curtain.hidden=this.trayEl.hidden=true;
     this.photo=null;this.content.replaceChildren();$('#choices').replaceChildren();
     $('#dockWrap').classList.remove('hidden');
-    for(const n of ['#hud','#dockWrap','#touch','#modeBar','#gameTip','#fab','#player'])$(n).inert=false;
+    for(const n of ['#hud','#dockWrap','#touch','#modeBar','#gameTip','#bathTools','#fab','#player'])$(n).inert=false;
     document.body.classList.remove('selecting');
     this.controls(this.showing);
     if(refocus&&trigger?.isConnected)trigger.focus({preventScroll:true});
@@ -503,6 +518,12 @@ export class UI {
     const el=e.target.closest('button,a');
     if(!el||el.disabled)return;
     const key=el.dataset.do;
+    if(el.dataset.bath){
+      // A pointer starts a drag on press. The native click is only needed
+      // for a keyboard or an accessibility activation.
+      if(e.detail===0&&this.game.mode==='bath')this.game.play.extra.choose(el.dataset.bath);
+      return;
+    }
     if(el.dataset.word){
       this.audio.say(el.dataset.word,.352,1,0,true);
       if(!this.m.calm)el.querySelector('.glyph').animate([{scale:1},{scale:1.28},{scale:1}],{duration:415});
@@ -584,7 +605,8 @@ export class UI {
     if(g.performing&&(e.code==='ArrowRight'||e.code==='ArrowLeft')){
       g.changeSong(e.code==='ArrowRight'?1:-1);
     }else if(g.gameActive&&['Digit1','Digit2','Digit3'].includes(e.code)){
-      g.toyDown((Number(e.code.at(-1))-2)*g.stage.spread,g.stage.tableY);
+      if(g.mode==='bath')g.play.extra.choose(Object.keys(bathTools)[Number(e.code.at(-1))-1]);
+      else g.toyDown((Number(e.code.at(-1))-2)*g.stage.spread,g.stage.tableY);
     }else if(e.code==='Space'){
       if(g.mode==='bubbles'&&g.bubbles.length){const b=g.bubbles[0];g.toyDown(b.x,b.y)}
       else if(g.ball)g.tossTo(g.x,1.24);

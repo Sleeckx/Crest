@@ -31,7 +31,7 @@ async function init(){
       ui?.mode(mode,score);
       if(ui&&stage.mode!==mode)fit();
     },
-    guide:msg=>ui?.playGuide(msg),
+    guide:msg=>ui?.playGuide(msg),bathTool:tool=>ui?.bathTool(tool),
     announce:msg=>ui?.announce(msg),hint:(msg,icon)=>ui?.hint(msg,icon),
     panel:()=>ui?.open,controlsVisible:()=>ui?.showing||ui?.install?.reserved(),railOpen:()=>ui?.showing&&!ui.open,change:()=>ui?.updateMemory(),fed:()=>ui?.fed()
   });
@@ -47,7 +47,7 @@ async function init(){
   function fit(){
     const w=innerWidth,h=innerHeight,portrait=h>w,small=!portrait&&h<610;
     const top=$(game.gameActive?'#modeBar':'#hud').getBoundingClientRect();
-    const dock=$(game.gameActive?'#gameTip':'#guide').getBoundingClientRect();
+    const dock=$(game.mode==='bath'?'#bathTools':game.gameActive?'#gameTip':'#guide').getBoundingClientRect();
     const baseBottom=h-dock.top;
     const bottom=game.gameActive?baseBottom+5:ui?.tray?Math.max(h-$('#tray').offsetTop-11,baseBottom):baseBottom;
     const topInset=game.gameActive?top.bottom+8:small?Math.min(h*.13,top.bottom):portrait?top.bottom:Math.min(top.bottom,h*.123);
@@ -95,7 +95,9 @@ async function init(){
       ui.tuck();
       if(document.activeElement instanceof HTMLElement)document.activeElement.blur();
     }
-    if(game.down(x,y,e.pointerId,petOnly,max(e.width,e.height))===false)return;
+    const tool=e.currentTarget.dataset.bath;
+    if(tool?!game.bathTool(tool,x,y,e.pointerId):
+       game.down(x,y,e.pointerId,petOnly,max(e.width,e.height))===false)return;
     active.add(e.pointerId);
     e.currentTarget.setPointerCapture(e.pointerId);
     if(game.touch||game.responding)touch.dataset.drag='1';
@@ -115,7 +117,7 @@ async function init(){
     for(const id of active)game.up(0,0,true,id);
     active.clear();game.peek.reset();delete touch.dataset.drag;
   }
-  for(const surface of [touch,ui.curtain]){
+  for(const surface of [touch,ui.curtain,...document.querySelectorAll('[data-bath]')]){
     surface.addEventListener('pointerdown',down);
     surface.addEventListener('pointermove',move);
     surface.addEventListener('pointerup',e=>up(e));

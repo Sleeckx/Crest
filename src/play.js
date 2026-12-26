@@ -1,10 +1,11 @@
 import {tr} from './lang.js';
 import {PI,TAU,sin,cos,min,max,hypot,clamp,mix,ramp,damp,rand,pick,abs} from './math.js';
 import {Bounce,Pairs,Snacks} from './more-play.js';
+import {Bath} from './bath.js';
 
-export const games=['ball','bubbles','flies','bounce','echo','cups','snacks','pairs'];
+export const games=['ball','bubbles','flies','bounce','echo','cups','snacks','pairs','bath'];
 export const gameArt={ball:'ball',bubbles:'bubbles',flies:'firefly',bounce:'trampoline',
-  echo:'drum',cups:'cup',snacks:'berry',pairs:'cards'};
+  echo:'drum',cups:'cup',snacks:'berry',pairs:'cards',bath:'bath'};
 const GRAVITY=14.6,BALL_G=11.46;
 const sign=x=>x<0?-1:1;
 const slots=[0,1,2],drums=['drum-blue','drum','drum-purple'];
@@ -24,7 +25,7 @@ export class Play {
     this.bugs=[];this.trail=[];this.halo=null;this.flash=[0,0,0];
     this.round=0;this.phase='';this.phaseTime=0;this.bonk=0;
     this.table=['cups','echo','pairs','snacks'].includes(mode);
-    if(this.table)game.x=0;
+    if(this.table||mode==='bath')game.x=0;
     game.events.mode?.(game.mode,0);
     const s=this.stage;
     if(mode==='bubbles'){
@@ -43,6 +44,7 @@ export class Play {
     else if(mode==='bounce')this.extra=new Bounce(this);
     else if(mode==='pairs')this.extra=new Pairs(this);
     else if(mode==='snacks')this.extra=new Snacks(this);
+    else if(mode==='bath')this.extra=new Bath(this);
   }
   guide(msg){
     if(this.text===msg)return;
@@ -119,6 +121,7 @@ export class Play {
       else if(this.mode==='cups')m.cups++;
       else if(this.mode==='bounce')m.bounce++;
       else if(this.mode==='pairs')m.pairs++;
+      else if(this.mode==='bath')m.bath++;
       else if(this.mode==='snacks'){m.snacks++;m.candies++}
       else if(this.mode==='echo')m.echo=max(m.echo,this.pattern.length);
     });
@@ -534,6 +537,7 @@ export class Play {
     if(this.mode==='flies')return !!this.bugAt(x,y,false);
     if(this.mode==='bounce')return y<=.116;
     if(this.mode==='pairs')return !!this.extra.cardAt(x,y);
+    if(this.mode==='bath')return this.extra.over(x,y);
     if(this.mode==='snacks')return this.extra.overFood(x,y);
     return abs(y-this.stage.tableY)<.553&&abs(x)<this.stage.spread*1.5;
   }

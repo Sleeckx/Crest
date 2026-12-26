@@ -8,5 +8,5 @@
 - [x] Let Crest roll over in its sleep and hug a favourite toy.
 - [x] Let two fingers gently squeeze Crest’s cheeks.
 - [x] Make a rub along the horns send a happy shiver through Crest.
-- [ ] Add Bubble Bath with washing, foam hairstyles and rinsing.
+- [x] Add Bubble Bath with washing, foam hairstyles and rinsing.
 - [x] Let Crest giggle and burst out laughing when jiggled in the air or held during a phone shake.

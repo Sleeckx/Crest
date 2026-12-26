@@ -1,6 +1,8 @@
 import {PI,TAU,sin,cos,min,max,ramp,rand,pick,clamp} from './math.js';
 
-export const toyData=__ART__;
+import {bathArt} from './bath-art.js';
+
+export const toyData={...__ART__,...bathArt};
 export async function loadToys(){
   const graphics={};
   await Promise.all(Object.entries(toyData).map(async([name,src])=>{

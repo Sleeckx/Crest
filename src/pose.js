@@ -119,6 +119,36 @@ function surprise(p,w) {
   p.smile=mix(p.smile,.07,w);p.mouth=mix(p.mouth,.53,w);
   p.wide=mix(p.wide,.51,w);p.open=mix(p.open,1.116,w);
 }
+function splashPose(p,b,calm){
+  const t=b.time,rock=sin(t*3.153);
+  const splash=b.splash,dry=b.dry,wet=b.wet,wash=b.scrub;
+  const wriggle=sin(28*t)*dry*(calm?.176:1);
+  const quack=rise(t-b.quack,0,.187,.624,1.219);
+  const pride=rise(t-b.lastStyle,0,.286,.851,1.443);
+  const scrub=sin(t*17)*wash;
+  p.turn*=.462;p.tilt*=.616;
+  p.tilt+=.028*rock+.045*scrub+.128*wriggle-b.bend*.192+.162*pride;
+  p.turn+=.177*wriggle+.069*scrub;
+  p.pitch+=.152*wet+.044*wash-.077*pride;
+  p.blush+=.207*wash+.246*pride;
+  p.bodyY+=.031*rock+.061*splash-.043*wet;
+  p.bend+=.04*rock+.069*wriggle;
+  p.mouth+=.119*quack+.126*b.bob+.042*rock;
+  p.open+=.116*pride;
+  p.glint+=.277*pride;
+  p.gazeY=mix(p.gazeY,.797,pride);
+  smile(p,max(wet,splash,dry),.564+.204*wriggle+.13*splash);
+  for(let i=0;i<2;i++){
+    const s=sides[i],stroke=sin(t*15+i*PI)*splash;
+    hand(p,i,.757+.109*stroke,-.454+.127*stroke+.041*rock,.667,.725);
+    hand(p,i,.463,-.217+.028*scrub,.944,wet);
+    hand(p,i,1.051,.174+.11*s*wriggle,.596,dry,.94);
+    hand(p,i,.568,-.129+.023*rock,.923,pride*.874);
+    if(b.duckX*s>0)hand(p,i,.89,-.304+.065*rock,.701,quack);
+  }
+  squeeze(p,.029*splash+.021*wash+.073*wet-.051*pride+.037*wriggle);
+}
+
 function hornShiver(p,state,biting){
   const a=state.tingle,t=state.clock-a.start;
   const startle=rise(t,0,.088,.181,.307),enjoy=rise(t,.168,.34,.745,1.103);
@@ -861,6 +891,7 @@ export class Animator {
             pair(p,.351,-.127,.954,.739,.55);p.mouth=.91;
           }
         }
+        if(play.mode==='bath')splashPose(p,play.extra,calm);
         if(play.mode==='bounce'&&play.phase==='up'){
           const w=clamp(state.air*.89);
           const wind=clamp(state.vy*.127,-1,1);
