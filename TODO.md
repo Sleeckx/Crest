@@ -12,5 +12,5 @@
 - [x] Toggle bath tools and let players apply and rinse foam by hand.
 - [x] Squint at soapy eyes, sneeze away a few suds and blink after the shower.
 - [x] Have Crest play with the duckie and bat it back to the player.
-- [ ] Give the shower a gentle stream of water that follows your touch.
+- [x] Give the shower a gentle stream of water that follows your touch.
 - [x] Let Crest giggle and burst out laughing when jiggled in the air or held during a phone shake.

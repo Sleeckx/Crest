@@ -132,6 +132,26 @@ test('the comb only shapes existing foam and a local rinse can remove one bunny 
   assert.equal(g.score,1);assert.equal(b.height,0);assert.equal(b.foam,0);
 });
 
+test('one continuous water sound per stroke, with no spray between strokes',()=>{
+  const {b,g,step,events}=bath();
+  const stream=()=>events.filter(([key])=>key==='rinse').map(([,on])=>on);
+  b.choose('rinse');step(.46);
+  assert.deepEqual(stream(),[]);
+  g.down(0,1.3);
+  for(let i=0;i<80;i++){
+    g.drag(.37*Math.sin(i/9),1.66);step(.025);
+  }
+  assert.deepEqual(stream(),[true]);
+  assert.ok(events.some(([key,x,y])=>key==='water'&&x>.31&&y===1.66));
+  assert.ok(!events.some(([key])=>key==='puff'));
+  g.drag(1.48,1.61);step(.49);g.drag(1.49,1.41);
+  assert.deepEqual(stream(),[true,false]);
+  g.drag(-.4,1.26);step(.178);g.up(-.4,1.26,true);
+  assert.deepEqual(stream(),[true,false,true,false]);
+  g.down(.34,1.41);g.up(.34,1.41);
+  assert.deepEqual(stream(),[true,false,true,false,true,false]);
+});
+
 test('a shower follows the captured pointer, pauses off the fur, and stops on release, cancel or exit',()=>{
   const {g,b,step,tool,tap}=bath();
   b.choose('wash');

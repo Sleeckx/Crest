@@ -362,6 +362,9 @@ export class UI {
     this.timer=setTimeout(()=>{this.tip.hidden=true},2050);
   }
   navigate(page,title) {
+    // A picture can be taken with a second finger during a rinse.
+    // Once the modal covers the tub, end any captured tool stroke.
+    if(this.game.mode==='bath'&&this.game.driver!==null)this.game.up(0,0,true,this.game.driver);
     this.page=page;
     this.curtain.hidden=false;this.dialog.dataset.page=page;
     $('#dialogTitle').textContent=tr(title);this.dialog.scrollTop=0;

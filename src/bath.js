@@ -58,10 +58,11 @@ export class Bath {
     this.style=0;this.bend=0;this.bendTo=0;this.height=0;
     this.wiggle=0;this.splash=0;this.scrub=0;this.wet=0;
     this.duck=new Duck(this);this.bob=0;
-    this.lastFroth=-1;this.nextBubble=.342;this.nextSoap=this.nextWash=this.nextWater=this.nextDrop=0;
+    this.lastFroth=-1;this.nextBubble=.342;this.nextSoap=this.nextWash=this.nextPlip=this.nextDrop=0;
     this.lastStyle=-3;this.done=-4;this.dry=0;this.effort=0;
     this.p.phaseTo('play');this.p.guide(pickTool);
     this.g.sound.clip('froth',.158,.841);
+    this.g.sound.buffer?.('rinse');
   }
   get time(){return this.p.time}
   get glee(){return this.time-this.done}
@@ -237,7 +238,7 @@ export class Bath {
   }
   use(x,y){
     if(!this.inReach(x,y)){
-      if(this.shower)this.waterOff=this.time;
+      if(this.shower)this.stopWater();
       this.held=null;this.x=x;this.y=y;
       return;
     }
@@ -248,6 +249,7 @@ export class Bath {
     this.x=x;this.y=y;
     if(start){
       this.held=this.tool;this.fromX=x;this.fromY=y;this.moved=false;
+      if(this.shower)this.g.sound.rinse(true);
     }else if(hypot(x-this.fromX,y-this.fromY)>.105)this.moved=true;
     if(this.held==='style'){
       if(!this.hasFoam)return;
@@ -291,7 +293,7 @@ export class Bath {
     }
     if(!cancel&&this.held==='style'&&!this.moved)this.styleHair(1);
     if(this.held==='duck')this.duck.release(cancel);
-    if(this.shower)this.waterOff=this.time;
+    if(this.shower)this.stopWater();
     this.button=this.held=null;this.tracking=this.moved=false;
   }
   shake(){
@@ -309,9 +311,14 @@ export class Bath {
   }
   rinse(x,y,amount){
     if(!this.hasFoam)return;
+    const before=this.suds.length;
     for(let i=this.suds.length-1;i>=0;i--){
       const tuft=this.suds[i];
       if((x-tuft.x)**2+(y-tuft.y)**2<rinseRadius**2)this.suds.splice(i,1);
+    }
+    if(this.suds.length<before&&this.time>=this.nextPlip){
+      this.nextPlip=this.time+rand(.227,.433);
+      this.g.sound.clip('plip',rand(.059,.082),rand(.827,1.281));
     }
     // Rinse the near bun, tuft or ear independently of the other side.
     // The three locks retain their shapes and never grow back on release.
@@ -335,11 +342,13 @@ export class Bath {
       this.g.sound.bubble(.306);this.guide();
     }
   }
+  stopWater(){
+    this.waterOff=this.time;
+    this.g.sound.rinse(false);
+  }
   water(){
     this.wet=1;this.scrub=0;this.bob=.458;
-    if(this.time>=this.nextWater){
-      this.g.sound.puff(.11,rand(1918,2693),.19);this.nextWater=this.time+.126;
-    }
+    this.g.sound.water(this.x,this.y);
     if(this.time>=this.nextDrop){
       this.nextDrop=this.time+.065;
       this.spray(this.x,this.y,2);

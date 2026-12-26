@@ -164,13 +164,25 @@ try{
     const armed=await advance(3.41);
     assert.equal(armed.foam,before.foam);
     assert.ok(!armed.shower&&armed.score===0);
+    const running=()=>p.evaluate(()=>__crest.audio.loops.has('rinse'));
+    assert.equal(await running(),false);
+    // The effect must also be audible with background music switched off.
+    if(width===320)await p.evaluate(()=>__crest.audio.setMusic(false));
+    await p.evaluate(()=>{window.beforeRinse=__crest.audio.loops.get('home')});
     await touch('touchStart',pt(-.58,1.659));
     const local=await advance(.32);assert.ok(local.suds>0&&local.suds<armed.suds);
     assert.ok(local.shower&&local.open===0);
+    await p.waitForFunction(()=>(__crest.audio.loops.get('rinse')?.g.gain.value??0)>.005,null,{polling:68,timeout:3800});
+    assert.ok(await p.evaluate(()=>{
+      const a=__crest.audio,record=a.loops.get('rinse');
+      return a.loops.get('home')===window.beforeRinse&&record.src.loop&&record.src.buffer.duration>4.8&&
+        record.stream.type==='lowpass'&&record.src.buffer.numberOfChannels===1&&record.g.gain.value>.005;
+    }));
     await shot('rinse');
     await touch('touchCancel');
     const interrupted=await advance(.32);assert.equal(interrupted.driver,null);
     assert.equal(interrupted.held,null);assert.ok(!interrupted.shower);
+    assert.equal(await running(),false);
     assert.equal((await advance(3.75)).suds,local.suds);
     assert.equal((await select('rinse')).tool,null);
     await shot('partial');
@@ -216,7 +228,29 @@ try{
     const done=await advance(1.14);
     assert.equal(done.baths,1);assert.equal(done.score,1);assert.equal(done.tool,'rinse');
     assert.equal(done.foam,0);assert.equal(done.driver,null);assert.equal(done.shower,false);
+    assert.equal(await running(),false);
     await shot('done');
+    // Rapid stop while decoding, window blur and opening a snapshot
+    // must not leave the stream audible in a different screen.
+    await p.evaluate(async()=>{
+      const {game:g,audio:a}=__crest;
+      a.buffers.delete('rinse');
+      g.down(.3,1.346,8);g.up(.3,1.346,false,8);
+      await a.buffer('rinse');
+    });
+    assert.equal(await running(),false);
+    await touch('touchStart',pt(0,1.3));await advance(.167);
+    assert.equal(await running(),true);
+    await p.evaluate(()=>window.dispatchEvent(new Event('blur')));
+    assert.equal(await running(),false);
+    await touch('touchEnd');
+    await touch('touchStart',pt(.45,1.58));await advance(.137);
+    assert.equal(await running(),true);
+    await p.evaluate(()=>__crest.ui.takePhoto());
+    assert.equal(await running(),false);
+    assert.equal((await advance(.09)).driver,null);
+    await touch('touchEnd');
+    await p.evaluate(()=>__crest.ui.close());
     // Resume the game loop for the last native button. Chrome suppresses
     // a tap immediately after a synthetic flick while frames are frozen.
     const time=await p.evaluate(()=>{

@@ -82,6 +82,7 @@ export class Sound {
   suspend(value){
     this.pause=value;
     if(!this.ctx)return;
+    if(value&&this.desired.get('rinse')?.wanted)this.rinse(false);
     if(value)this.ctx.suspend().catch(()=>{});
     else this.ctx.resume().catch(()=>{});
   }
@@ -164,17 +165,19 @@ export class Sound {
     try{src.stop(t+fade+.02)}catch{}
   }
   async loop(name,wanted,volume,offset=0){
-    const channel=name==='purr'?'purr':'music';
+    // Touch loops need their own channels so washing, petting and the
+    // music switch can all be used independently.
+    const channel=name==='purr'||name==='rinse'?name:'music';
     const request={name,wanted};
     const last=this.desired.get(channel);
     this.desired.set(channel,request);
     const c=this.ctx;
     if(!c)return;
-    const current=channel==='purr'?'purr':this.playingTrack;
+    const current=channel==='music'?this.playingTrack:channel;
     const prev=this.loops.get(current);
     const stop=()=>{
       if(!prev)return;
-      this.end(prev,channel==='purr'?.054:.185);
+      this.end(prev,channel==='music'?.185:channel==='rinse'?.082:.054);
       this.loops.delete(current);
       if(channel==='music')this.playingTrack=null;
     };
@@ -201,15 +204,42 @@ export class Sound {
     if(transition)stop();
     if(channel==='music')this.playingTrack=name;
     const g=c.createGain(),src=c.createBufferSource();
-    src.buffer=buffer;src.loop=true;src.connect(g);g.connect(this.master);
-    g.gain.value=0;g.gain.setTargetAtTime(volume,c.currentTime,transition?.035:songs.includes(name)?.009:.134);
+    src.buffer=buffer;src.loop=true;g.connect(this.master);
+    let stream;
+    if(name==='rinse'){
+      // One soft spray with a different starting point on each stroke.
+      stream=c.createBiquadFilter();stream.type='lowpass';
+      stream.frequency.value=6700;stream.Q.value=-.8;
+      src.connect(stream);stream.connect(g);
+      src.playbackRate.value=rand(.942,1.016);
+      offset=rand(0,buffer.duration);
+    }else src.connect(g);
+    const attack=name==='rinse'?.016:transition?.035:songs.includes(name)?.009:.134;
+    g.gain.value=0;g.gain.setTargetAtTime(volume,c.currentTime,attack);
     const start=c.currentTime;
     if(songs.includes(name))offset+=start-requested;
     // Chrome can round a resampled loop by a frame. Align each repeat to
     // exactly eight bars so the vocal stays in step after many encores.
     if(vocalSongs.includes(name))src.playbackRate.value=buffer.duration*bpm[name]/(32*60);
     src.start(start,(offset*src.playbackRate.value)%buffer.duration);
-    this.loops.set(name,{src,g,start,offset,request});
+    this.loops.set(name,{src,g,start,offset,request,stream});
+  }
+  rinse(on){
+    return this.loop('rinse',on,.365);
+  }
+  water(x,y){
+    const flow=this.loops.get('rinse');
+    if(!flow||this.pause)return;
+    const t=this.ctx.currentTime,dt=t-(flow.changed??-1);
+    if(dt<.045)return;
+    // A faster sweep opens the spray, then it settles back onto soft
+    // fur. Aiming down at the bath brings out the sound of the droplets.
+    const speed=flow.changed===undefined?0:clamp(Math.hypot(x-flow.x,y-flow.y)/(4*dt));
+    const splash=clamp((1.17-y)*1.78);
+    flow.changed=t;flow.x=x;flow.y=y;
+    flow.stream.frequency.setTargetAtTime(5780+1760*speed+2320*splash,t,.069);
+    flow.g.gain.setTargetAtTime(.345+.111*speed+.032*splash,t,.065);
+    flow.src.playbackRate.setTargetAtTime(.954+.048*speed+.039*splash,t,.111);
   }
   pet(energy,head){
     const purr=this.loops.get('purr');
