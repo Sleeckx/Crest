@@ -45,6 +45,7 @@ export class Game {
   get dancing(){return this.name==='dance'}
   get singing(){return this.name==='sing'}
   get performing(){return !!this.jam}
+  get onCall(){return this.name==='phone'||!!this.action.goodbye}
   get busy(){return this.mode!=='home'||['approach','eat','lift','fall','press','cuddle','tickling','roll'].includes(this.name)}
   get gameActive(){return this.mode!=='home'}
   // Match the projected size and feet of the approaching pet in the scene,
@@ -575,7 +576,7 @@ export class Game {
     this.inverted=inverted;
     // Only react to the turn itself. A flip during a song or a game must
     // not queue up a surprise for the moment the activity ends.
-    if(!flip||!this.memory.motion||this.busy||this.performing||this.asleep||this.treats.length||
+    if(!flip||!this.memory.motion||this.onCall||this.busy||this.performing||this.asleep||this.treats.length||
        this.touch||this.responding||this.air||this.peek.waiting.size||this.events.panel?.()||
        this.events.railOpen?.()||this.name==='fetch'||this.name==='invite')return;
     if(this.name!=='idle'&&!this.action.auto)return;
@@ -611,7 +612,8 @@ export class Game {
     }
   }
   shake(strength='strong'){
-    if(this.peek.held||this.name==='roll'||this.name==='dizzy')return;
+    // A jostle must never count as a touch that hangs up on a friend.
+    if(this.onCall||this.peek.held||this.name==='roll'||this.name==='dizzy')return;
     this.attend();
     if(this.asleep){this.act('nap');return}
     if(this.name==='lift'&&this.touch){

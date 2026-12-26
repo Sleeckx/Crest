@@ -157,6 +157,34 @@ test('a real sensor pulse while held gets a laugh, without changing the owner or
     g.up(0,2.18,false,7);move(.86);assert.equal(g.air,0);
   }
 });
+test('motion cannot hang up a manual or spontaneous call, including while ringing and saying goodbye',()=>{
+  for(const auto of [false,true]){
+    const {g,m,move,events}=setup();
+    if(auto){
+      move(.45);g.feelings.away(56);move(.13);
+      assert.equal(g.action.auto,true);
+    }else g.act('phone');
+    const call=g.action.call;
+    assert.ok(call);
+    const pulse=force=>{
+      const time=g.clock*1000;
+      for(const [t,f] of [[0,0],[35,force],[75,0],[160,force]])m.reading(time+t,null,f,0);
+      assert.equal(m.lastShake,time+160);
+    };
+    pulse(3.8);assert.equal(g.name,'phone');
+    move(2.4);assert.ok(call.turn>0);
+    const turn=call.turn;
+    pulse(8.2);move(.54,-68,12);
+    assert.equal(g.inverted,true);
+    assert.equal(g.name,'phone');assert.equal(g.action.call,call);
+    move(3.5);assert.ok(call.turn>turn);
+    assert.ok(!events.some(([k])=>k==='hangUp'));
+    g.hangUp();move(.14);pulse(8.2);
+    assert.ok(g.action.goodbye);move(2.2);assert.equal(g.name,'idle');
+    assert.equal(events.filter(([k])=>k==='hangUp').length,1);
+    pulse(3.8);assert.equal(g.name,'dizzy');
+  }
+});
 test('shake still works for games, performances, spins and a ticklish wobble',()=>{
   const {g,move}=setup();
   g.startGame('ball');g.shake('light');assert.ok(g.ball.vy>6);

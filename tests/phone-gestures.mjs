@@ -130,6 +130,22 @@ try {
     }));
     shake(0);shake(amp);shake(0);
   },amp);
+  for(const [auto,force] of [[false,3.8],[true,8.2]]){
+    const before=await page.evaluate(auto=>{
+      const {game:g,senses:s}=__crest;
+      s.motion.lastShake=-5000;
+      g.begin('phone',{auto});advance(auto?2.45:.61);
+      return g.action.call.turn;
+    },auto);
+    await pulse(force);await page.waitForTimeout(137);await pulse(-force);
+    assert.ok(await page.evaluate(()=>__crest.senses.motion.lastShake>=0));
+    assert.equal((await advance(3.2)).name,'phone');
+    assert.ok(await page.evaluate(n=>__crest.game.action.call.turn>n,before));
+    await page.evaluate(()=>__crest.game.hangUp());
+    assert.equal((await advance(2.42)).name,'idle');
+  }
+  console.log('Light and firm shakes kept both manual and spontaneous calls going');
+  await page.evaluate(()=>{__crest.senses.motion.lastShake=-5000});
   await pulse(3.92);await page.waitForTimeout(133);await pulse(-4.18);
   const dizzy=await advance(.463);
   assert.equal(dizzy.name,'dizzy');await shot('stars');

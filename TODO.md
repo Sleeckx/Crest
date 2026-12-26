@@ -1,5 +1,6 @@
 # Crest’s to-do list
 
+- [x] Keep calls going through shakes and turns, from the first ring through the goodbye wave.
 - [x] Shuffle six friends with different looks, voices and greetings, remembering who answered across visits.
 - [x] Add 20 paired alien questions and replies for calls only, with both friends asking questions.
 
