@@ -1193,6 +1193,23 @@ export class Animator {
           smile(p,thrill,.956);
           p.pitch-=.081*thrill;
           pair(p,1.102,.317+.055*sin(t*24),.476,thrill,1);
+          const d=state.touch,age=t0-d?.lastLaugh;
+          if(d?.swing&&d.laugh&&age<d.laugh.seconds+.224){
+            const w=rise(age,0,.096,d.laugh.seconds*.83,d.laugh.seconds+.224);
+            const strong=d.swing.power,beat=age*(18+strong*8);
+            const shimmy=sin(beat),kick=sin(beat*.518);
+            smile(p,w,.807+.17*shimmy);
+            p.pitch-=(.122+.036*shimmy)*w;p.tilt+=.076*kick*w;
+            p.glint+=.33*w;
+            squeeze(p,(.031+.046*shimmy)*w);
+            for(let i=0;i<2;i++){
+              const side=sides[i];
+              const flap=side*kick;
+              hand(p,i,.986+.152*flap,.268+.208*flap,.504,w,1);
+              p.feet[i][1]+=(.081+.092*flap)*w;
+              p.feet[i][3]+=w*(.326*flap-.131*side);
+            }
+          }
         }
         break;
       }
@@ -1280,7 +1297,7 @@ export class Animator {
     const biting=name==='eat'&&t<1.09||state.mode==='snacks'&&state.play.phase==='eat'&&state.play.phaseTime<lastBite;
     affection(p,state,biting);
     const speech=biting?null:state.sound?.mouth?.();
-    if(speech?.laugh&&(state.response&&name!=='sing'||['tickling','tickle','cuddle','boop','bashful','proud','jump','roll','dizzy','eat','watch'].includes(name))){
+    if(speech?.laugh&&(state.response&&name!=='sing'||['tickling','tickle','cuddle','boop','bashful','proud','jump','roll','dizzy','eat','watch','lift','fall'].includes(name))){
       // Match the little rests between peals, including a laugh that carries
       // over from a moving finger into the release animation.
       p.mouth=mix(p.mouth,.222+.741*speech.level,.86);

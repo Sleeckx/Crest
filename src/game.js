@@ -372,6 +372,28 @@ export class Game {
     this.animator.jiggle(.62+energy*.38);
     this.fx.spawn('heart',this.shownX+d.side*.693*this.petScale,this.pathY+this.pose.air+1.462*this.petScale,1,.524);
   }
+  // Measure reversals of the lifting finger in either direction. A single
+  // lift, a slow swing or the small jitter of a stationary thumb is quiet.
+  wiggle(d,x,y){
+    const w=d.swing,now=this.clock,dx=x-w.x,dy=y-w.y;
+    const distance=hypot(dx,dy);
+    if(distance<.146)return;
+    const elapsed=now-w.time,ux=dx/distance,uy=dy/distance;
+    if(elapsed>.28)w.turns=0;
+    else if(w.ux*ux+w.uy*uy<-.37){
+      w.turns=now-w.last<.432?w.turns+1:1;
+      w.last=now;
+      if(w.turns>=2)this.delight(d,clamp(.24+.179*(w.turns-2)));
+    }
+    w.ux=ux;w.uy=uy;w.x=x;w.y=y;w.time=now;
+  }
+  delight(d,power){
+    const w=d.swing;
+    if(!w)return;
+    w.joy=this.clock;
+    w.power=max(power,w.power*.78);
+    w.queued=true;
+  }
   drag(x,y,id=0) {
     if(this.peek.move(x,y,id))return;
     if(this.jam?.pointers?.has(id)){
@@ -407,8 +429,11 @@ export class Game {
     }
     if(d.layered){
       if(d.distance>(d.pad?.066:.192)&&!d.ticklish)this.rub(d);
-    }else if(d.groundStart&&this.name!=='lift'&&y-d.y>(d.pad?.687:.424)&&y-d.y>abs(x-d.x)*.58&&d.distance<2.48){
+    }else if(this.name==='lift'&&d.swing)this.wiggle(d,x,y);
+    else if(d.groundStart&&y-d.y>(d.pad?.687:.424)&&y-d.y>abs(x-d.x)*.58&&d.distance<2.48){
       d.wasAir=this.air;this.vy=0;
+      d.swing={x,y,ux:0,uy:0,turns:0,time:this.clock,last:-1,joy:-5,power:0,queued:false};
+      d.laughAt=max(this.clock+.234,d.laughAt);
       this.begin('lift');this.sound.say('peep',.272,.962);this.buzz();
     }else if(this.name==='press'&&d.distance>(d.pad?.066:.192))this.rub(d);
     if(d.rubbing||this.name==='cuddle'||this.name==='tickling'){
@@ -524,6 +549,10 @@ export class Game {
     if(this.peek.held||this.name==='roll'||this.name==='dizzy')return;
     this.attend();
     if(this.asleep){this.act('nap');return}
+    if(this.name==='lift'&&this.touch){
+      this.delight(this.touch,strength==='light'?.429:.94);
+      return;
+    }
     if(this.gameActive){this.play.shake();return}
     if(this.touch||this.responding||this.treats.length)return;
     if(this.performing){this.jam.input(this.x,2);return}
@@ -569,6 +598,17 @@ export class Game {
     if(d){
       if(this.name==='press'&&this.clock-d.time>.282)this.rub(d);
       if(this.name==='lift'){
+        const w=d.swing;
+        if(w?.queued&&this.clock>=d.laughAt){
+          // Give each peal room to finish. A second tickling finger can
+          // share the lift without interrupting the same voice twice.
+          if(this.clock-w.joy<.493&&!(this.response?.laughAt>this.clock)){
+            this.giggle(d,w.power);
+            this.buzz(0);
+          }
+          w.queued=false;
+        }
+        if(w&&this.clock-w.joy>1.17)w.power=0;
         const last=this.x;
         this.x=damp(this.x,s.safe(d.px-d.dx,1.55),19,dt);
         this.vx=damp(this.vx,(this.x-last)/dt,11,dt);

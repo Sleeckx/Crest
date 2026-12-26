@@ -124,6 +124,39 @@ test('the wobble gives way to a little laugh, hop and soft landing at different 
   }
 });
 
+test('lifting is quiet after the squeak, repeated finger motions turn giggles into laughter',()=>{
+  for(const hz of [24,60,120])for(const axis of ['x','y']){
+    const {g,move,events}=setup(360,740,hz);
+    g.down(0,1.1,5);g.drag(.05,2.1,5);move(.64);
+    assert.equal(g.name,'lift');assert.equal(g.touch.laughs,0);
+    for(let i=0;i<32;i++){g.drag(.05+.03*Math.sin(i),2.1+.024*Math.cos(i),5);move(.046)}
+    assert.equal(g.touch.laughs,0);
+    for(let i=0;i<21;i++){
+      const n=(i%2?.32:-.32);
+      g.drag(axis==='x'?n:.05,2.1+(axis==='y'?n:0),5);move(.138);
+      assert.equal(g.name,'lift');assert.ok(g.air>.3);
+      if(i===2)assert.ok(g.pose.open<.2&&g.touch.laughs===1);
+    }
+    const clips=events.filter(([type])=>type==='say').map(e=>e[1]);
+    assert.equal(clips[0],'peep');
+    assert.ok(g.touch.laughs>=2&&g.touch.laughs<7&&g.touch.swing.power>.91);
+    assert.notEqual(clips[2],clips[1]);
+    move(.66);const count=g.touch.laughs;move(1.7);assert.equal(g.touch.laughs,count);
+    g.up(0,2.1,axis==='y',5);move(1.7);assert.equal(g.air,0);assert.equal(g.touch,null);
+  }
+});
+test('a real sensor pulse while held gets a laugh, without changing the owner or dropping Crest',()=>{
+  for(const force of [3.7,8.2]){
+    const {g,move,m}=setup();
+    g.down(0,1.03,7);g.drag(0,2.18,7);move(.43);
+    const time=g.clock*1000;
+    for(const [t,f] of [[0,0],[35,force],[75,0],[160,force]])m.reading(time+t,null,f,0);
+    move(.15);
+    assert.equal(g.touch.laughs,1);assert.equal(g.touch.id,7);assert.equal(g.name,'lift');
+    assert.ok(g.pose.open<.05&&g.pose.mouth>.62);
+    g.up(0,2.18,false,7);move(.86);assert.equal(g.air,0);
+  }
+});
 test('shake still works for games, performances, spins and a ticklish wobble',()=>{
   const {g,move}=setup();
   g.startGame('ball');g.shake('light');assert.ok(g.ball.vy>6);

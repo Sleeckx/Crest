@@ -138,5 +138,17 @@ try {
   assert.equal((await advance(1.235)).name,'idle');
   assert.equal(await page.evaluate(()=>__crest.scene.fgDirty),false);
   console.log('Simulated light shake, star orbit, giggle, hop and cleanup passed');
+  await page.evaluate(()=>{__crest.senses.motion.lastShake=-5000});
+  await touch('touchStart',await point(0,1.05,9));
+  await touch('touchMove',await point(0,2.17,9));
+  assert.equal((await advance(.61)).name,'lift');
+  await pulse(4.01);await page.waitForTimeout(137);await pulse(-4.52);
+  const elated=await advance(.185);
+  assert.equal(elated.name,'lift');assert.ok(elated.air>.68&&elated.eyes.every(v=>!v));
+  assert.equal(await page.evaluate(()=>__crest.game.touch.laughs),1);
+  await shot('wiggle');
+  await touch('touchEnd');
+  assert.equal((await advance(1.047)).air,0);
+  console.log('A phone shake during a lift produces a giggle without interrupting gravity');
   assert.deepEqual(errors,[]);
 }finally{await browser.close()}
