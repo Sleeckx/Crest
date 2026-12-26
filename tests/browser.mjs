@@ -100,7 +100,7 @@ try {
   await page.touchscreen.tap(200,302);await shot('dancing');await tap('settings');
   await option('music').tap();await close();
   await page.waitForFunction(()=>__crest.audio.loops.has('dance'));
-  for(const song of ['rock','drumset','techno','dance']){
+  for(const song of ['rock','adios','pretender','drumset','techno','dance']){
     const previous=await page.evaluate(()=>__crest.game.jam.song);
     await tap('dance');
     assert.ok((await data()).loops.includes(previous));

@@ -427,7 +427,15 @@ body.calm #invitation{animation:none}
 #dock .tile:hover span{color:#143e4c}
 #dock .tile[aria-pressed=true]{transform:none}
 #dock .tile[aria-pressed=true]:active{transform:scale(.94)}
-#tray[data-tray="dance"] .tile{--tile:min(21.54vw,12.16vh);--tileH:calc(1.142*var(--tile));font-size:clamp(11px,3.27vw,16px);gap:3px}
+#tray[data-tray="dance"] #choices{
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(8px,2.4vw,14px);
+}
+#tray[data-tray="dance"] .tile{
+  --tile:min(28.6vw,16.3dvh,118px);--tileH:min(23.6vw,12.1dvh,100px);
+  width:var(--tile);height:var(--tileH);font-size:clamp(11px,3.35vw,15px);gap:3px;
+}
+#tray[data-tray="dance"] .tile span{overflow-wrap:anywhere}
+#tray[data-tray="dance"] [data-choice=pretender] span{font-size:.944em}
 #tray[data-tray="dance"] svg{height:61%;width:81%;filter:drop-shadow(0 3px 1.8px #8e3b6029)}
 #choices .tile span{line-height:1.04;letter-spacing:-.02em}
 #choices .tile span,.song span{max-width:100%}
@@ -547,6 +555,7 @@ body.lean #curtain{backdrop-filter:none;background:#45213e6e}
 #player span{display:grid;place-items:center;width:22px;flex-shrink:0}
 #player svg{width:100%}
 #player [data-do=pickSong] span{width:14px}
+#trackTitle{min-width:0;overflow-wrap:anywhere}
 #player [data-do=previousSong] span{transform:rotate(180deg)}
 #player [data-do=endPerformance]{position:relative;color:#bb355f}
 #player [data-do=endPerformance]::before{content:"";position:absolute;inset:6px;border-radius:50%;background:#ffe0e4}
@@ -588,6 +597,12 @@ body:not(.immersed) #duet,body.selecting #duet{display:none}
     font-size:clamp(12px,3.75dvh,15px);gap:1px;
   }
   #tray[data-tray] .tile.song svg{height:56%}
+  #tray[data-tray=dance] #choices{
+    grid-template-columns:repeat(6,minmax(0,1fr));gap:clamp(4px,.92vw,10px);
+    width:min(calc(100vw - var(--left) - var(--right) - 24px),680px);
+  }
+  #tray[data-tray=dance] .tile.song{width:100%;height:clamp(52px,19.5dvh,88px);font-size:clamp(11px,1.8vw,15px)}
+  #tray[data-tray=dance] [data-choice=pretender] span{font-size:.91em}
   #tray[data-tray=play] #choices{
     grid-template-columns:repeat(9,minmax(0,1fr));
     width:min(calc(100vw - var(--left) - var(--right) - 22px),208dvh,820px);

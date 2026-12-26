@@ -58,7 +58,7 @@ try {
   },l);
   const lowest=profiles.length-1;
   const performances=[
-    ['drumset','bow'],['rock','phones'],['sing','plain'],['groove','star'],
+    ['drumset','bow'],['rock','phones'],['adios','star'],['pretender','phones'],['sing','plain'],['groove','star'],
     ['skip','bloom'],['techno','glasses'],['dance','plain'],
     ['sing','elf'],['rock','santa'],['drumset','reindeer'],['techno','holly'],['skip','frost']
   ];

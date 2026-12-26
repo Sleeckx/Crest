@@ -1,6 +1,6 @@
 import {clamp,rand} from './math.js';
 import {phrases,pronounce,laughs,treatVoices} from './chirp.js';
-import {tracks,songs,bpm} from './jam.js';
+import {tracks,songs,guitarSongs,bpm} from './jam.js';
 import {guitarChart,readGuitar,guitarKey,maxGuitarBytes} from './guitar.js';
 import {vocalSongs,vowels,pitchAt} from './singing.js';
 const samples=__CLIPS__;
@@ -13,13 +13,13 @@ export class Sound {
     this.decoding=new Map();this.buffers=new Map();this.loops=new Map();this.desired=new Map();
     this.lastVoice=-10;this.lastPop=-10;this.song='dance';this.sequence=0;
     this.voices=new Set();this.voiceOrder=0;this.lastEffects=new Map();this.singOrder=0;
-    this.bundledGuitar=readGuitar(samples.rock);
-    this.guitar=this.bundledGuitar;
+    this.guitars=Object.fromEntries(guitarSongs.map(name=>[name,readGuitar(samples[name])]));
+    this.bundledGuitar=this.guitars.rock;
     try{
       const data=localStorage.getItem(guitarKey);
       if(data&&data.length<=Math.ceil(maxGuitarBytes/3)*4){
         const local=readGuitar(data);
-        if(local.chart)this.guitar=local;
+        if(local.chart)this.guitars.rock=local;
       }
     }catch{} // A single-file game also works when storage is disabled.
   }
@@ -36,7 +36,7 @@ export class Sound {
       localStorage.setItem(guitarKey,sample);
       guitar={sample,chart};
     }else localStorage.removeItem(guitarKey);
-    this.guitar=guitar;
+    this.guitars.rock=guitar;
     this.buffers.delete('rock');this.decoding.delete('rock');
     if(this.mode==='performance'&&this.song==='rock'){
       if(buffer&&this.music)this.buffers.set('rock',Promise.resolve(buffer));
@@ -70,7 +70,7 @@ export class Sound {
       // Several quick skips can circle back to an unfinished decode.
       // Share it instead of decoding another copy of a whole backing track.
       if(!this.decoding.has(name)){
-        const sample=name==='rock'?this.guitar.sample:samples[name];
+        const sample=this.guitars[name]?.sample||samples[name];
         const bytes=Uint8Array.fromBase64(sample.slice(sample.indexOf(',')+1));
         const ready=this.ctx.decodeAudioData(bytes.buffer).catch(()=>null)
           .finally(()=>{if(this.decoding.get(name)===ready)this.decoding.delete(name)});
@@ -87,7 +87,7 @@ export class Sound {
     const changed=name!==this.song;
     if(changed)this.stopSinging();
     this.song=songs.includes(name)?name:'dance';
-    if(name==='rock')for(const chord of ['strum','chunk'])this.buffer(chord);
+    if(this.guitars[name])for(const chord of ['strum','chunk'])this.buffer(chord);
     if(name==='drumset')for(const pad of ['tom','splash','snare','kick'])this.buffer(pad);
     if(vocalSongs.includes(name))for(const word of vowels)this.buffer('vo-'+word);
     if(changed&&this.mode==='performance')this.setScene('performance',true);
@@ -102,7 +102,7 @@ export class Sound {
     if(this.mode==='performance'&&mode!=='performance')this.stopSinging();
     this.mode=mode;
     const track=mode==='performance'?this.song:mode==='nap'?'moon':'home';
-    const levels={dance:.252,rock:.236,techno:.234,drumset:.263,sing:.202,groove:.195,skip:.187,home:.118,moon:.069};
+    const levels={dance:.252,rock:.236,adios:.236,pretender:.236,techno:.234,drumset:.263,sing:.202,groove:.195,skip:.187,home:.118,moon:.069};
     this.loop(track,this.music,levels[track],mode==='performance'?time:0);
     this.loop('purr',mode==='purr'||!!this.stroking,.52);
   }
@@ -222,6 +222,10 @@ export class Sound {
     const transition=songs.includes(current)&&songs.includes(name);
     if(!transition)stop();
     const requested=c.currentTime;
+    // A fresh tab performance starts on the first pick. Let Crest raise
+    // the guitar while decoding. Returning from mute keeps the playhead.
+    const pickup=!!this.guitars[name]?.chart&&offset===0;
+    request.pickup=pickup;
     if(songs.includes(name)){
       // During a burst of skips, only the last choice needs decoding.
       const rapid=requested-this.lastPick<.115;
@@ -232,6 +236,7 @@ export class Sound {
       }
     }
     const buffer=await this.buffer(name);
+    request.pickup=false;
     if(!buffer||this.desired.get(channel)!==request)return;
     if(transition)stop();
     if(channel==='music')this.playingTrack=name;
@@ -246,16 +251,16 @@ export class Sound {
       src.playbackRate.value=rand(.942,1.016);
       offset=rand(0,buffer.duration);
     }else src.connect(g);
-    const attack=name==='rinse'?.016:transition?.035:songs.includes(name)?.009:.134;
-    g.gain.value=0;g.gain.setTargetAtTime(volume,c.currentTime,attack);
-    const start=c.currentTime;
-    if(songs.includes(name))offset+=start-requested;
+    const attack=pickup?.004:name==='rinse'?.016:transition?.035:songs.includes(name)?.009:.134;
+    const start=pickup?Math.max(c.currentTime,requested+.285):c.currentTime;
+    g.gain.value=0;g.gain.setTargetAtTime(volume,start,attack);
+    if(!pickup&&songs.includes(name))offset+=start-requested;
     // Chrome can round a resampled loop by a frame. Match its musical
     // length so the voice and pick stay in step over successive encores.
     if(vocalSongs.includes(name))src.playbackRate.value=buffer.duration*bpm[name]/(32*60);
-    if(name==='rock'){
-      const chart=this.guitar.chart;
-      src.playbackRate.value=buffer.duration*(chart?.bpm||bpm.rock)/((chart?.beats||96)*60);
+    if(this.guitars[name]){
+      const {chart}=this.guitars[name];
+      src.playbackRate.value=buffer.duration*(chart?.bpm||bpm[name])/((chart?.beats||96)*60);
     }
     src.start(start,(offset*src.playbackRate.value)%buffer.duration);
     this.loops.set(name,{src,g,start,offset,request,stream});
@@ -288,8 +293,10 @@ export class Sound {
     purr.g.gain.setTargetAtTime(.42+.187*energy,now,.093);
   }
   songTime(){
-    const track=this.loops.get(this.song);
-    return track&&track.request===this.desired.get('music')&&this.ctx.state==='running'?this.ctx.currentTime-track.start+track.offset:null;
+    const request=this.desired.get('music'),track=this.loops.get(this.song);
+    if(request?.pickup&&request.name===this.song)return 0;
+    if(!track||track.request!==request||this.ctx.state!=='running')return null;
+    return Math.max(0,this.ctx.currentTime-track.start+track.offset);
   }
   stopSinging(){
     this.singOrder++;this.heldNote=null;

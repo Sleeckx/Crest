@@ -204,7 +204,8 @@ function dreamBubble(c,g,s,art){
 }
 function danceLights(c,g,s,lights){
   if(g.calm)return;
-  const t=g.jam.beat*.5,e=ramp(0,.7,t);
+  const {song,beat,intensity}=g.jam;
+  const t=beat*.5,e=ramp(0,.7,t)*(.56+.44*intensity);
   const techno=g.jam.song==='techno',full=lights==='full',low=lights==='low';
   if(techno){
     c.save();c.globalAlpha=e;
@@ -241,8 +242,9 @@ function danceLights(c,g,s,lights){
   for(const i of [-1,1]){
     c.save();c.globalAlpha=.44*e;
     const u=s.u,x=s.cx+i*(.29*s.w),f=s.floor;
-    const dx=(-i*.19*s.w)+sin(t*PI+i*.475)*u*1.28;
-    const col=i>0?'#abfff9':'#fff79d';
+    const dx=(-i*.19*s.w)+sin(t*PI+i*.475)*u*(.29+.99*intensity);
+    const col=song==='pretender'?(i>0?'#aff7ff':'#bccaff'):
+      song==='adios'?(i>0?'#d2afff':'#ffc89d'):i>0?'#abfff9':'#fff79d';
     if(low)c.fillStyle=col+'76';
     else{
       const gradient=c.createLinearGradient(x,0,x+dx,f);

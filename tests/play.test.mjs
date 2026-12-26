@@ -256,16 +256,16 @@ test('tickling an airborne foot leaves the fall uninterrupted',()=>{
   assert.equal(g.name,'tickling');step(1);assert.equal(g.air,0);
   assert.equal(g.vy,0);g.up(x,y);
 });
-for(const song of ['techno','rock','drumset','dance']){
+for(const song of ['techno','rock','adios','pretender','drumset','dance']){
   test('perform solo, play back a rhythm, then let a fresh gesture interrupt '+song,()=>{
     const {g,step}=setup(360,740);
     g.act('dance',{song});
-    step(5);assert.ok(g.jam.section>=1);assert.equal(g.jam.output,0);
+    step(6);assert.ok(g.jam.section>=1);assert.equal(g.jam.output,0);
     for(const x of [-1,.6,-.77]){
       g.down(x,.631);step(.216);g.up(x,.631);
     }
     assert.ok(g.jam.energy>.563);step(2.11);assert.equal(g.jam.output,3);
-    if(song==='rock')assert.ok(g.pose.guitar);
+    if(['rock','adios','pretender'].includes(song))assert.ok(g.pose.guitar);
     if(song==='drumset')assert.equal(g.pose.hits.length,2);
     step(2);
     for(let i=0;i<780;i++){
@@ -374,7 +374,7 @@ test('Sing and Dance have independent playlists, with one-tap skipping and no ex
   g.act('dance',{song:'skip'});
   assert.ok(g.dancing&&!g.singing);
   score=g.memory.stars;
-  for(const name of ['dance','techno','rock','drumset','dance']){
+  for(const name of ['dance','techno','drumset','rock','adios','pretender','dance']){
     assert.equal(g.jam.song,name);
     assert.equal(g.jam.singer,undefined);
     g.changeSong(1);

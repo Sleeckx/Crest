@@ -20,10 +20,10 @@ function solids(compact) {
   }
   return {cylinder,stick,ball:compact?smallBall:fullBall};
 }
-function guitar(root,toy,compact){
+function guitar(root,toy,compact,paint='berry'){
   const {ball}=solids(compact);
   const g=group(root);
-  const red=toy('berry','',.09,.92),yellow=toy('lemon','',.18,.87),white=toy('vanilla','',.1,.68),black=toy('night','',.153,.4);
+  const red=toy(paint,'',.09,.92),yellow=toy('lemon','',.18,.87),white=toy('vanilla','',.1,.68),black=toy('night','',.153,.4);
   const path=new T.Shape();
   path.moveTo(-.22,.362);
   path.bezierCurveTo(-.56,.337,-.62,-.269,-.29,-.402);
@@ -141,17 +141,18 @@ export function instruments(root,toy,body){
   // Geometry changes with the graphics tier. Only the active instrument is
   // attached to the rig. Restore cached pieces for photos and song changes.
   const cache=new Map();
-  let active,kind,lite;
+  let active,kind,lite,paint;
   return (p,compact)=>{
     const build=p.mic?microphone:p.guitar?guitar:p.hits?drumkit:null;
-    if(build!==kind||compact!==lite){
+    if(build!==kind||compact!==lite||paint!==p.guitar?.paint){
       active?.g.removeFromParent();
-      kind=build;lite=compact;
+      kind=build;lite=compact;paint=p.guitar?.paint;
       if(!build){active=null;return}
       const parent=p.mic?body:root;
-      if(!cache.has(build))cache.set(build,[]);
-      const parts=cache.get(build),slot=compact?1:0;
-      active=parts[slot]??=build(parent,toy,compact);
+      const key=paint||build;
+      if(!cache.has(key))cache.set(key,[]);
+      const parts=cache.get(key),slot=compact?1:0;
+      active=parts[slot]??=build(parent,toy,compact,paint);
       if(!active.g.parent)parent.add(active.g);
     }
     if(!active)return;

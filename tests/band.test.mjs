@@ -1,4 +1,6 @@
 import test from 'node:test';
+import {readFileSync} from 'node:fs';
+import {guitarChart} from '../src/guitar.js';
 import assert from 'node:assert/strict';
 import * as T from 'three';
 import {Game} from '../src/game.js';
@@ -11,9 +13,15 @@ import {materials} from '../src/materials.js';
 import {Limb,meshDetail} from '../src/geometry.js';
 import {kit,pedal,Drummer,cymbal,tipRadius,stickLength,stickTail,padAt} from '../src/drums.js';
 
+const guitars={};
+for(const name of ['adios','pretender']){
+  const chart=guitarChart(readFileSync('public/sounds/'+name+'.mp3'));
+  assert.ok(chart,'timing cues for '+name);
+  guitars[name]={chart};
+}
 function setup(song,calm=false){
   const clips=[],fx=[];
-  const audio=new Proxy({songTime:()=>null,mouth:()=>null,clip:(...args)=>clips.push(args)},
+  const audio=new Proxy({guitars,songTime:()=>null,mouth:()=>null,clip:(...args)=>clips.push(args)},
     {get:(t,k)=>t[k]??(()=>{})});
   const g=new Game(new Stage(360,750,72,95),normalize({hat:'glasses',calm}),audio,
     {step(){},spawn:(...args)=>fx.push(args)});
@@ -320,10 +328,34 @@ test('Crest concentrates on the frets, leans into the lead, then grins when a fr
   assert.ok(settled.open>.78&&settled.mouth<.15&&settled.gazeY<-.4);
 });
 
-test('both paws track the rendered guitar through the solo, every string crossing and the 40 second seam',()=>{
-  const {draw,g}=setup('rock');
+test('the picked intro builds to the riff and resets softly at the loop',()=>{
+  const {draw,g}=setup('pretender');
+  g.animator.nextBlink=Infinity;
+  let frames=0;
+  const to=beat=>{
+    while(frames<Math.round(beat*60/g.jam.tempo)){draw(1/60);frames++}
+    return g.pose;
+  };
+  const still=to(10.27);
+  assert.equal(still.guitar.paint,'sky');assert.equal(g.jam.intensity,0);
+  const pickup=to(46.3);
+  assert.ok(pickup.pitch>.14&&pickup.open<.1);
+  const lead=to(49.5);
+  assert.equal(g.jam.intensity,1);
+  assert.ok(lead.pitch<-.15&&lead.open<.1&&lead.arch<0);
+  to(83.99);assert.ok(g.jam.intensity<.001);
+  to(85);assert.equal(g.jam.intensity,0);
+  g.begin('dance',{song:'adios'});draw(1);
+  assert.equal(g.pose.guitar.paint,'lilac');
+  assert.equal(g.jam.tempo,114/60);
+});
+
+for(const song of ['rock','adios','pretender'])
+test('both paws track the guitar through the full performance and loop seam in '+song,()=>{
+  const {draw,g}=setup(song);
   let edge=0,crossings=0,previous;
-  for(let n=0;n<41*60;n++){
+  const duration=(g.jam.chart?.beats||96)/g.jam.tempo;
+  for(let n=0;n<(duration+1)*60;n++){
     g.tiltX=Math.sin(n*.031);g.tiltY=.88*Math.cos(n*.023);
     if(n===2067)g.down(0,1.3,1,true);
     if(n>2067&&n<2150)g.drag(n%2?-.36:.36,1.25,1);
@@ -358,7 +390,7 @@ test('both paws track the rendered guitar through the solo, every string crossin
       edge=Math.sign(pick.y);crossings++;
     }
   }
-  assert.ok(crossings>190);
+  assert.ok(crossings>=(g.jam.chart?.hits.length||192)-2);
 });
 
 test('guitar shoulders stay stitched to the belly while the paws and elbows move independently',()=>{
@@ -413,12 +445,14 @@ test('each guitar touch plays and sparkles on the strings as the paw sweeps past
   }
 });
 
-test('the arms never fold through themselves, the pickups or the neck, even during rapid strums',()=>{
-  const {draw,g}=setup('rock');
+for(const song of ['rock','adios','pretender'])
+test('the arms clear the pickups and neck even during rapid strums in '+song,()=>{
+  const {draw,g}=setup(song);
+  const duration=(g.jam.chart?.beats||96)/g.jam.tempo;
   const limb=new Limb(new T.Group(),new T.MeshBasicMaterial(),24,15);
   const a=new T.Vector3(),b=new T.Vector3(),c=new T.Vector3(),axis=new T.Vector3(),v=new T.Vector3();
   const body=new T.Matrix4(),rot=new T.Euler();
-  for(let n=0;n<41*60;n++){
+  for(let n=0;n<(duration+1)*60;n++){
     if(n===1200||n===2020)g.memory.calm=!g.memory.calm;
     if(n>190&&n%11===0){
       const x=n%22?1.4:-1.4;g.down(x,1.3);g.up(x,1.3);

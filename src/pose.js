@@ -432,23 +432,28 @@ function jamPose(p,state,t){
     }
     p.air+=.093*flair*(1-bounce);
     p.tilt+=pop*side*.101;
-  }else if(song==='rock'){
+  }else if(j.guitar){
     const a=guitarTarget(b,j.pluck,j.chart),riff=a.solo;
+    a.paint=song==='pretender'?'sky':song==='adios'?'lilac':'berry';
+    const drive=j.intensity,quiet=1-drive;
+    const windup=quiet&&j.chart?rise(b%j.chart.beats,j.chart.lead-3.1,j.chart.lead-2.27,j.chart.lead-1.42,j.chart.lead):0;
+    a.angle-=quiet*.047;
     // Watch the chord changes. On a long phrase Crest closes both eyes,
     // lifts the chin, then finds the fretboard again before the next bar.
-    const nod=cos(TAU*(b-.094)),rock=sin(b*PI*.5-.38);
-    const feel=rise(b%16,6.69,7.88,10.32,11.86);
+    const rock=sin(b*PI*.5-.38);
+    const nod=mix(.312*cos(PI*b-.285),cos(TAU*(b-.094)),drive);
+    const feel=rise(b%16,6.69,7.88,10.32,11.86)*(.51+.49*drive);
     const lift=max(feel*.74,riff);
-    const shut=max(rise(b%16,7.27,7.81,9.43,10.04),ramp(.69,.931,riff));
+    const shut=max(rise(b%16,7.27,7.81,9.43,10.04),ramp(.69,.931,riff),windup);
     const crowd=ramp(.036,.542,max(joy,echo)),focus=1-crowd;
     const glance=rise(b%8,4.41,5.08,5.75,6.59);
-    stand(p,1,b*PI,.266);
+    stand(p,1,b*PI,.119+.147*drive);
     p.feet[0][0]-=.111;p.feet[1][0]+=.09;
     p.air+=.112*j.rockBounce*max(0,1-bounce);
-    p.tilt=.078*dance+.143*lift+.04*rock-.072*j.rockBounce;
+    p.tilt=(.022+.056*drive)*dance+.143*lift+(.04+.037*quiet)*rock-.072*j.rockBounce-.087*windup;
     p.turn=.123*focus*(1-lift)-.068*lift+.063*rock;
-    p.bend=.049*dance+.018*rock;
-    p.pitch=.092*nod+.085*focus-.235*lift;
+    p.bend=(.013+.036*drive)*dance+(.018+.028*quiet)*rock;
+    p.pitch=.092*nod+.085*focus-.235*lift+.096*windup;
     p.gazeX=focus*mix(.72+.18*(a.fret-1.11),-.397,glance)*(1-lift);
     p.gazeY=focus*mix(-.795+.079*nod,.36,lift);
     p.open=(1-.064*focus)*(1-shut*focus);
@@ -457,8 +462,9 @@ function jamPose(p,state,t){
     squeeze(p,.035*nod+.017*energy);
     p.guitar=a;
     // Get the elbows clear first, then bring the guitar up between the paws.
-    a.reach=ramp(0,.315,b);
-    p.instrumentScale=ramp(.315,.665,b);
+    const entrance=j.chart?j.arrival/.285:b/.665;
+    a.reach=ramp(0,.474,entrance);
+    p.instrumentScale=ramp(.474,1,entrance);
     p.smile=mix(.36+.389*lift+.058*rock,1,crowd);
     p.wide=mix(.715+.086*lift,1,crowd);
     p.mouth=mix(.024+.017*nod+.089*lift,.68,crowd);
@@ -477,10 +483,10 @@ function jamPose(p,state,t){
     p.instrumentScale=beatIntro(b);
   }
   p.beat=clamp(.5+.5*bounce);
-  const reaction=song==='rock'?max(joy,echo):grin;
-  if(reaction>.013)smile(p,ramp(.054,.714,reaction),song==='rock'?.763:.951);
+  const reaction=j.guitar?max(joy,echo):grin;
+  if(reaction>.013)smile(p,ramp(.054,.714,reaction),j.guitar?.763:.951);
   p.blush+=.338*energy+.199*pop;p.glint+=.177*energy;
-  p.mouth+=.119*energy;p.tongue=.43*(song==='rock'?reaction:delighted);
+  p.mouth+=.119*energy;p.tongue=.43*(j.guitar?reaction:delighted);
   if(song!=='drumset')p.gazeX=mix(p.gazeX,side*.723,pop*.721);
 }
 
@@ -1479,7 +1485,7 @@ export class Animator {
     const transition=name==='land'?.042:name==='eat'?.09:name==='fall'?.076:name==='cuddle'||name==='tickling'?.086:name==='nap'?.34:name==='wake'?.594:.156;
     if(this.previousId!==id){this.previousId=id;this.from=this.current}
     let q=name!=='yawn'&&t>duration-.19?blend(base,p,1-ramp(duration-.19,duration,t)):p;
-    q=blend(this.from,q,ramp(0,transition,t));
+    q=blend(this.from,q,ramp(0,transition,state.jam?.arrival??t));
     if(name==='wake'&&t<transition&&this.from.plush){
       // Set the toy down behind the hip before the waking stretch.
       q.plush=this.from.plush*(1-ramp(.469,transition,t));

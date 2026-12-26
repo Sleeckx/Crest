@@ -1,5 +1,6 @@
 # Crest’s to-do list
 
+- [x] Play Adios and The Pretender from Dance, with a gentle sway through the quiet intro and a stronger nod for the riff.
 - [x] Watch the fretboard, lean back into a guitar solo and grin when the player joins in.
 - [x] Let a local guitar track carry pick and fret timing through repeated loops and offline launches.
 - [x] Turn the phone either way for landscape play and selfies, including sideways selfies with portrait lock.

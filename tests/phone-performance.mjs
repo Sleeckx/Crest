@@ -8,7 +8,7 @@ const executablePath=process.env.CHROME||'/usr/bin/chromium';
 const file=process.env.BENCH_FILE||'build/test.html';
 const label=process.env.BENCH_LABEL||'phone';
 const rate=Number(process.env.CPU_RATE||3);
-const modes=(process.env.BENCH_MODES||'idle ball bubbles bath dance drumset rock techno sing menu').split(' ');
+const modes=(process.env.BENCH_MODES||'idle ball bubbles bath dance drumset rock adios pretender techno sing menu').split(' ');
 const browser=await chromium.launch({executablePath,args:['--enable-unsafe-swiftshader']});
 const errors=[];
 try {
@@ -60,7 +60,7 @@ try {
       ui.close(false);ui.controls(false);
       g.begin('idle');g.fx.list=[];g.x=g.air=g.returnX=0;g.feelings.alone=0;g.nextEmote=g.nextAsk=1e6;
       if(name==='menu')ui.settings();
-      else if(['dance','rock','drumset','techno'].includes(name))g.act('dance',{song:name});
+      else if(['dance','rock','adios','pretender','drumset','techno'].includes(name))g.act('dance',{song:name});
       else if(['sing','groove','skip'].includes(name))g.act('sing',{song:name});
       else if(name!=='idle')g.startGame(name);
       if(play&&name==='bath'){

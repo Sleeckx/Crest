@@ -102,6 +102,15 @@ try {
   }
   await browserSession.send('PWA.changeAppUserSettings',{manifestId,displayMode:'standalone'});
   await context.setOffline(true);
+  await context.addInitScript(()=>{
+    window.playedLoops=[];
+    const start=AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start=function(...args){
+      const result=start.apply(this,args);
+      if(this.loop&&this.buffer)window.playedLoops.push(this.buffer.duration/this.playbackRate.value);
+      return result;
+    };
+  });
   const windows=new Set(context.pages());
   const open=context.waitForEvent('page');
   const launch=await browserSession.send('PWA.launch',{manifestId});
@@ -131,6 +140,17 @@ try {
   assert.equal(await app.innerText('#getCrest b'),'Crest is installed');
   await app.screenshot({path:'check-results/pwa-installed.png'});
   console.log('Verified offline installed app with shared local progress.');
+  await app.tap('#dialog .dismiss');
+  await hasMenu(app);await app.tap('[data-do=dance]');
+  await app.tap('[data-choice=adios]');
+  assert.equal(await app.textContent('#trackTitle'),'Adios');
+  await app.waitForFunction(()=>window.playedLoops.some(d=>Math.abs(d-64*60/114)<.001));
+  await app.tap('[data-do=nextSong]');
+  assert.equal(await app.textContent('#trackTitle'),'The Pretender');
+  await app.waitForFunction(()=>window.playedLoops.some(d=>Math.abs(d-84*60/89)<.001));
+  await app.tap('[data-do=endPerformance]');
+  await hasMenu(app);await app.tap('[data-do=settings]');
+  console.log('Both built-in guitar arrangements decoded and played offline from the installed app.');
   const choose=async buffer=>{
     const [chooser]=await Promise.all([app.waitForEvent('filechooser'),app.tap('[data-do=guitarFile]')]);
     await chooser.setFiles({name:'guitar.mp3',mimeType:'audio/mpeg',buffer});

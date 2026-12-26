@@ -410,8 +410,8 @@ export class UI {
       const art=key==='tricks'?'pose-'+id:pictures[id]||id;
       return tile(id,art,true);
     }).join('');
-    if(key==='dance'&&this.audio.guitar.chart)
-      choices.querySelector('[data-choice=rock] span').textContent=this.audio.guitar.chart.title;
+    if(key==='dance'&&this.audio.guitars.rock.chart)
+      choices.querySelector('[data-choice=rock] span').textContent=this.audio.guitars.rock.chart.title;
     this.resize();
     if(this.trigger?.matches(':focus-visible'))choices.querySelector('button').focus({preventScroll:true});
   }
@@ -498,9 +498,9 @@ export class UI {
     this.refreshSwitches();
   }
   guitarSetting(){
-    const a=this.audio,local=a.guitar!==a.bundledGuitar;
-    $('#guitarTitle').textContent=local?tr('{0} · On this device',a.guitar.chart.title):
-      a.guitar.chart?.title||tr('Choose a Crest guitar MP3');
+    const a=this.audio,local=a.guitars.rock!==a.bundledGuitar;
+    $('#guitarTitle').textContent=local?tr('{0} · On this device',a.guitars.rock.chart.title):
+      a.guitars.rock.chart?.title||tr('Choose a Crest guitar MP3');
     $('[data-do=guitarFile]').textContent=tr(local?'Reset':'Choose');
   }
   async changeGuitar(file){
@@ -596,7 +596,7 @@ export class UI {
     }
     if(key==='close'){this.close();return}
     if(key==='guitarFile'){
-      if(this.audio.guitar===this.audio.bundledGuitar)$('#guitarFile').click();
+      if(this.audio.guitars.rock===this.audio.bundledGuitar)$('#guitarFile').click();
       else this.changeGuitar(null);
       return;
     }
@@ -688,6 +688,7 @@ function micIcon(id='sing',menu=true){
 function songIcon(id){
   if(playlists.sing.includes(id))return micIcon(id,false);
   if(id==='dance'||id==='drumset')return img(id==='dance'?'dance':'drum');
-  if(id==='rock')return '<svg viewBox="0 0 64 64"><g transform="rotate(-46 32 32)"><path fill="#f35a85" stroke="#d33968" stroke-width="2" d="M25 19C13 20 1 11-2 28s10 21 21 16 15 3 19-4Q29 36 32 30Q28 24 38 22Q32 17 25 19Z"/><rect x="17" y="28" width="48" height="7" rx="3" fill="#613568"/><rect x="58" y="26" width="12" height="11" rx="4" fill="#fec252"/><path d="M12 24v14m8-13v13" stroke="white" stroke-width="4"/><circle cx="7" cy="27" r="3" fill="#ffe5aa"/></g></svg>';
+  const paint={rock:['#f35a85','#d33968'],adios:['#aa79ef','#7951c4'],pretender:['#51b7f0','#3479c1']}[id];
+  if(paint)return '<svg viewBox="0 0 64 64"><g transform="rotate(-46 32 32)"><path fill="'+paint[0]+'" stroke="'+paint[1]+'" stroke-width="2" d="M25 19C13 20 1 11-2 28s10 21 21 16 15 3 19-4Q29 36 32 30Q28 24 38 22Q32 17 25 19Z"/><rect x="17" y="28" width="48" height="7" rx="3" fill="#613568"/><rect x="58" y="26" width="12" height="11" rx="4" fill="#fec252"/><path d="M12 24v14m8-13v13" stroke="white" stroke-width="4"/><circle cx="7" cy="27" r="3" fill="#ffe5aa"/></g></svg>';
   return '<svg viewBox="0 0 64 64"><defs><linearGradient id="danceglow" x2="0.5" y2="1"><stop stop-color="#b779ff"/><stop offset="1" stop-color="#5643a1"/></linearGradient></defs><circle cx="32" cy="32" r="26" fill="url(#danceglow)"/><circle cx="32" cy="32" r="20" fill="#493481"/><path d="M10 33h8l5-12 5 25 7-34 7 28 4-9h9" fill="none" stroke="#69ffff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 }

@@ -112,11 +112,31 @@ try {
  await page.tap('#fab');await tap('dance');await menu('dance');
  await page.tap('[data-choice=rock]');await track('rock');
  assert.equal(await page.evaluate(()=>__crest.audio.sung),null);
- await tap('previousSong');await track('techno');
- await tap('nextSong');await track('rock');
- await tap('nextSong');await track('drumset');
- await tap('nextSong');await track('dance');
  await tap('previousSong');await track('drumset');
+ await tap('nextSong');await track('rock');
+ for(const [song,beats,count] of [['adios',64,219],['pretender',84,218]]){
+   // Simulate a phone that takes longer to decode than the guitar pickup.
+   await page.evaluate(()=>{
+     const c=__crest.audio.ctx,decode=c.decodeAudioData.bind(c);
+     c.decodeAudioData=async data=>{
+       c.decodeAudioData=decode;
+       await new Promise(resolve=>setTimeout(resolve,480));
+       return decode(data);
+     };
+   });
+   await tap('nextSong');await track(song);
+   const report=await page.evaluate(name=>{
+     const {game:g,audio:a}=__crest,src=a.loops.get(name).src;
+     return [src.buffer.duration*g.jam.tempo/src.playbackRate.value,g.jam.chart.hits.length,g.jam.guitar,a.loops.get(name).offset];
+   },song);
+   assert.ok(Math.abs(report[0]-beats)<.00001);
+   assert.deepEqual(report.slice(1),[count,true,0]);
+   await page.waitForFunction(()=>__crest.game.pose.instrumentScale===1);
+   await shot(song);
+ }
+ await tap('nextSong');await track('dance');
+ await tap('previousSong');await track('pretender');
+ await tap('previousSong');await track('adios');
  await tap('pickSong');await menu('dance');await page.tap('[data-choice=techno]');await track('techno');
  await tap('endPerformance');
  await page.waitForFunction(()=>__crest.audio.loops.has('home')&&!__crest.game.performing);

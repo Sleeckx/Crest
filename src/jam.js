@@ -2,11 +2,12 @@ import {clamp,max,min,abs,rand,PI,TAU,sin,cos,ramp,bell,mix,damp} from './math.j
 import {guitarPhrase} from './guitar.js';
 import {Singer,vocalSongs} from './singing.js';
 import {kit,Drummer,padAt} from './drums.js';
-export const playlists={dance:['dance','techno','rock','drumset'],sing:vocalSongs};
+export const guitarSongs=['rock','adios','pretender'];
+export const playlists={dance:['dance','techno','drumset',...guitarSongs],sing:vocalSongs};
 export const songs=[...playlists.dance,...playlists.sing];
-export const bpm={dance:120,techno:128,rock:144,drumset:120,sing:120,groove:100,skip:150};
-export const labels={dance:'Candy Pop',techno:'Techno',rock:'Hard Rock',drumset:'Drum solo',sing:'Milu Pop',groove:'Space Funk',skip:'Star Swing'};
-export const colors={dance:'#ed4b84',techno:'#7a4adb',rock:'#c44263',drumset:'#037c88',sing:'#d84976',groove:'#7b5ace',skip:'#d68125'};
+export const bpm={dance:120,techno:128,rock:144,adios:114,pretender:89,drumset:120,sing:120,groove:100,skip:150};
+export const labels={dance:'Candy Pop',techno:'Techno',rock:'Hard Rock',adios:'Adios',pretender:'The Pretender',drumset:'Drum solo',sing:'Milu Pop',groove:'Space Funk',skip:'Star Swing'};
+export const colors={dance:'#ed4b84',techno:'#7a4adb',rock:'#c44263',adios:'#7551c6',pretender:'#287fcd',drumset:'#037c88',sing:'#d84976',groove:'#7b5ace',skip:'#d68125'};
 export const tracks=['home','moon',...songs];
 export {kit};
 // Fully seat the sticks once the outgoing pose settles, before the pickup.
@@ -49,11 +50,13 @@ function slotFor(g,x,y) {
 export class Jam {
   constructor(game,song){
     this.g=game;this.song=songs.includes(song)?song:songs[0];
-    this.chart=this.song==='rock'?game.sound.guitar?.chart:null;
+    this.guitar=guitarSongs.includes(this.song);
+    this.chart=this.guitar?game.sound.guitars?.[this.song]?.chart:null;
     this.tempo=(this.chart?.bpm||bpm[this.song])/60;this.beat=0;
     this.notes=[];this.answers=[];this.lastInput=-4;this.lastHit=-4;this.lastFlash=-4;
     this.pulses=[0,0,0,0,0];this.side=1;this.energy=0;this.joy=0;
     this.section=0;this.lastCheer=-8;this.count=0;this.output=0;this.echo=0;
+    this.intensity=1;this.started=game.clock;
     this.startX=game.x;this.flair=0;this.rockBounce=0;this.lastSlot=-1;this.lastSwipe=-4;
     this.nextFlair=7.6;this.aim=0;
     if(vocalSongs.includes(this.song))this.singer=new Singer(this);
@@ -82,7 +85,7 @@ export class Jam {
       const delay=this.drummer.tap(i,max(this.beat/this.tempo,s.songTime()??0));
       if(delay===null)return false;
       s.clip(sound,(sound==='splash'?.453:sound==='snare'?.404:.287)*strength,pitch*rand(.982,1.024),'fx',delay);
-    }else if(song==='rock'){
+    }else if(this.guitar){
       const beat=max(this.beat,(s.songTime()??0)*this.tempo);
       if(this.pluck&&(beat-this.pluck.beat)/this.tempo<.077)return false;
       const a=guitarTarget(beat,this.pluck,this.chart);
@@ -93,9 +96,9 @@ export class Jam {
     else s.drum(i%3,.88*strength);
     if(!friend){
       this.output++;this.echo=1;
-      if(song!=='rock'&&song!=='drumset'){x=g.shownX+(i-2)*.49;y=g.pose.air+1.253}
+      if(!this.guitar&&song!=='drumset'){x=g.shownX+(i-2)*.49;y=g.pose.air+1.253}
     }
-    if(!this.drummer&&song!=='rock')this.flash(x,y);
+    if(!this.drummer&&!this.guitar)this.flash(x,y);
     if(friend)g.buzz(0);
   }
   release(cancel=false){
@@ -143,12 +146,19 @@ export class Jam {
   }
   step(time,dt) {
     const old=this.beat,g=this.g;
+    // Pickup animation has its own clock even when the audio is preparing.
+    if(this.guitar)this.arrival=max(time,g.clock-this.started);
     this.beat=time*this.tempo;
     const b=this.beat;
     this.energy=max(0,this.energy-dt*.119);
     this.joy=max(0,this.joy-dt*.986);this.echo=max(0,this.echo-dt*2.69);
     this.flair=max(0,this.flair-dt*.932);
-    if(this.song==='rock'){
+    if(this.guitar){
+      // Wind up on the snare pickup and ease back down as the intro returns.
+      if(this.song==='pretender'&&this.chart){
+        const {beats,lead}=this.chart,local=b%beats;
+        this.intensity=ramp(lead-1.94,lead+.22,local)*ramp(beats,beats-1.86,local);
+      }
       const hop=max(g.flourish,this.echo);
       this.rockBounce=damp(this.rockBounce,hop,17,dt);
     }
@@ -186,10 +196,10 @@ export class Jam {
       if(beat%8===0){
         this.section++;
         if(beat===8)g.award(4,v=>{if(!this.singer)v.dances++});
-        if((beat%16===0&&this.song!=='rock')||this.energy>.57)g.fx.spawn('paper',g.shownX,1.912,11);
+        if((beat%16===0&&!this.guitar)||this.energy>.57)g.fx.spawn('paper',g.shownX,1.912,11);
       }
     }
-    if(this.song!=='rock'&&b>=this.nextFlair){
+    if(!this.guitar&&b>=this.nextFlair){
       this.nextFlair+=Math.random()<.54?8:16;
       this.flair=1;
       if(b-this.lastInput>5&&b-this.lastCheer>16&&!g.events.panel?.()){
