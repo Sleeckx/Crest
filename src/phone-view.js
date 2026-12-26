@@ -13,9 +13,57 @@ function paw(c,x,y,angle,pad,coat){
   oval(c,0,4,19,21,'#6245a632');
   oval(c,0,0,19,21,gloss(c,0,0,18,...coat));
   if(pad){
+    c.globalAlpha*=pad;
     oval(c,0,4,9,7,'#ff95bb');
     for(let i=-1;i<=1;i++)oval(c,8*i,-8+3*Math.abs(i),3,3,'#ffaccc');
   }
+  c.restore();
+}
+
+// A miniature of Crest's pink, gold-banded receiver. Bake the highlights
+// once. The middle of the curved handle is the pivot under the paw.
+let handset;
+function receiverArt(){
+  const tile=document.createElement('canvas');
+  tile.width=192;tile.height=448;
+  const c=tile.getContext('2d');
+  c.translate(88,224);c.scale(4,4);
+  c.lineCap=c.lineJoin='round';
+  c.beginPath();c.moveTo(9,-39);c.quadraticCurveTo(-9,0,9,39);
+  c.lineWidth=13;c.strokeStyle='#c12a69';c.stroke();
+  c.lineWidth=10;c.strokeStyle='#ff5685';c.stroke();
+  c.lineWidth=3;c.strokeStyle='#ff99b8';c.stroke();
+  for(const s of [-1,1]){
+    c.save();c.translate(8,39*s);c.rotate(-s*.34);
+    oval(c,0,2,15,12,'#91276552');
+    oval(c,-2,0,14,12,gloss(c,-2,0,14,'#ffc7e6','#ff427e','#ba155d'));
+    oval(c,5,0,6,13,'#ffdb59');
+    oval(c,9,0,6,13,gloss(c,9,0,13,'#fff0ed','#ff89b6','#dc3374'));
+    oval(c,13,0,3.8,10,'#fff2dd');
+    oval(c,-8,-7,4,1.8,'#fff6f1ad',-.43);
+    if(s<0){
+      c.beginPath();
+      for(let j=0;j<10;j++){
+        const r=j%2?4.2:7.8,a=TAU*j/10;
+        c.lineTo(-4+r*sin(a),1-r*cos(a));
+      }
+      c.closePath();c.lineWidth=1.6;c.strokeStyle=c.fillStyle='#ffe359';c.stroke();c.fill();
+    }
+    c.restore();
+  }
+  return tile;
+}
+
+function holdReceiver(c,coat,side,lower,sway){
+  c.save();
+  c.translate(side*(56-15*lower),16+14*lower+1.6*sway);
+  c.rotate(side*(.51+.38*lower+.027*sway));
+  oval(c,0,4,19,30,'#65204d29');
+  c.save();c.scale(-side,1);
+  c.drawImage(handset??=receiverArt(),-22,-56,48,112);
+  c.restore();
+  // Hide only the grip, leaving the two cushioned ends visible.
+  c.scale(.91,.83);paw(c,0,0,side*.62,false,coat);
   c.restore();
 }
 
@@ -89,7 +137,7 @@ function markings(c,style,sway){
 }
 
 // Only the current speaker's mouth follows the recorded syllables.
-function caller(c,time,call,bye,calm){
+function caller(c,time,call,bye,calm,hangupAge){
   const age=time-call.started,friend=call.speaker==='friend';
   const speaking=friend&&!bye?call.level:0;
   const opening=ramp(1.46,1.88,time);
@@ -99,7 +147,6 @@ function caller(c,time,call,bye,calm){
   const blink=(time*pace)%3.39;
   const closed=happy||blink<.094;
   const sway=calm?0:sin(time*2.841*pace);
-  const waving=bye||time<2.74;
   const bounce=calm?0:happy?sin(time*14.36)*3.3:2.81*sway;
   const surprised=call.tone==='curious'&&!friend&&!bye;
   const curl=surprised?bell(age,.46,.315):0;
@@ -137,15 +184,17 @@ function caller(c,time,call,bye,calm){
   if(h>7){
     c.save();c.clip();oval(c,0,12+h*.696,w*.81,h*.381,'#ff99b8');c.restore();
   }
-  // A double wave, shy cheeks, a slow fin flap or a delighted clap.
-  const hello=waving&&!calm?sin(time*17*pace)*.45:.067*sway;
-  const shy=style==='bunny'&&!waving;
+  // Face Crest with the receiver. Only the free paw waves or gestures.
+  const lower=calm?0:1-ramp(1.49,1.91,time)+ramp(.085,.44,hangupAge);
+  holdReceiver(c,coat,-call.side,clamp(lower),sway);
+  const wave=Math.max(1-ramp(2.49,2.84,time),ramp(0,.14,hangupAge));
+  const hello=calm?0:mix(.067*sway,sin(time*17*pace)*.45,wave);
+  const shy=style==='bunny';
   const flap=style==='fin'&&!calm?8*sway:0;
-  const both=waving&&style==='bee',clap=style==='flower'&&happy&&!waving;
-  const x=clap?24+6*sway:shy?31:47;
-  const y=clap?37:shy?27:42;
-  paw(c,both?-67-hello*11:-x,both?2-5*sway:y+3*sway+flap,.35-hello*both,both,coat);
-  paw(c,waving?67+hello*13:x,waving?2+5*sway:y-3*sway-flap,.32+hello,waving,coat);
+  const giggle=style==='flower'&&happy;
+  const x=mix(giggle?24+6*sway:shy?31:47,65+hello*10,wave);
+  const y=mix((giggle?37:shy?27:42)-3*sway-flap,2+5*sway,wave);
+  paw(c,call.side*x,y,call.side*(.32+hello),wave,coat);
   c.restore();
 }
 
@@ -176,7 +225,7 @@ export function paintCall(c,game){
     const appear=1-ramp(1.46,1.78,time);
     for(let i=-1;i<=1;i++)oval(c,i*27,-10*clamp(sin(12*time-i*1.34)),7*appear,7*appear,'#fffdf7');
   }
-  if(time>1.46)caller(c,time,call,bye,calm);
+  if(time>1.46)caller(c,time,call,bye,calm,age);
   c.restore();
   oval(c,-39,-74,19,5,'#fffefa9e',-.52);
   oval(c,-62,-57,5,4,'#fffeffbd');

@@ -5,6 +5,7 @@
 - [x] Play Star Relay in the call with alternating throws and catches, changing wind, shared hearts, team upgrades and rematches.
 
 - [x] Keep calls going through shakes and turns, from the first ring through the goodbye wave.
+- [x] Have each friend lift a matching phone to their cheek and wave with the free paw as they hang up.
 - [x] Shuffle six friends with different looks, voices and greetings, remembering who answered across visits.
 - [x] Add 20 paired alien questions and replies for calls only, with both friends asking questions.
 
