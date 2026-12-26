@@ -1,6 +1,6 @@
 # Crest’s to-do list
 
-- [ ] Give Crest a little fit of hiccups after eating several treats too quickly.
+- [x] Give Crest a little fit of hiccups after eating several treats too quickly.
 - [ ] Let Crest spot and try to catch the falling sparkle from a sneeze.
 - [ ] Let Crest discover its reflection in a bubble.
 - [ ] Show Crest trying to keep its eyes open before drifting off.

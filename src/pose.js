@@ -94,6 +94,24 @@ function surprise(p,w) {
   p.smile=mix(p.smile,.07,w);p.mouth=mix(p.mouth,.53,w);
   p.wide=mix(p.wide,.51,w);p.open=mix(p.open,1.116,w);
 }
+// The first hic lifts both feet. Crest tries to muffle the smaller one
+// in a paw, then relaxes into a sheepish smile.
+function doubleHiccup(p,t,side,calm){
+  const first=bell(t,.316,.073),again=bell(t,.848,.057);
+  const hop=arc(t,.241,.247)+.57*arc(t,.784,.185);
+  const breath=bell(t,.17,.091)+.68*bell(t,.721,.097);
+  const land=bell(t,.507,.064)+.65*bell(t,.984,.058);
+  const move=calm?.35:1;
+  squeeze(p,move*(.084*breath-.124*first-.09*again+.096*land));
+  p.air+=.141*hop*move;
+  p.tilt+=move*side*(.053*breath-.123*first+.115*again);
+  p.pitch-=move*(.174*first+.126*again);
+  surprise(p,max(rise(t,.131,.243,.421,.538),rise(t,.692,.795,.912,1.014)));
+  hand(p,side>0?1:0,.142,-.139,1.046,rise(t,.452,.68,1.021,1.345));
+  hand(p,side>0?0:1,.46,-.39,.93,rise(t,.03,.21,1.09,1.41));
+  smile(p,rise(t,.96,1.064,1.189,1.421),.324);
+  p.blush+=.51*rise(t,.314,.56,1.135,1.451);
+}
 function relish(p,style,t,side) {
   if(!style||t<0||t>.568)return;
   const w=rise(t,0,.123,.336,.562),wiggle=sin(26*t);
@@ -706,6 +724,7 @@ export class Animator {
         }
         if(play.mode==='snacks'){
           if(play.reaction)relish(p,play.reaction,play.joyTime,play.side);
+          if(play.phase==='cheer'&&play.extra.rushed)doubleHiccup(p,play.phaseTime*1.38-.213,side,calm);
           const t=play.phaseTime;
           if(play.phase==='show'){
             const ask=rise(t,0,.276,play.extra.showTime-.26,play.extra.showTime);
@@ -938,6 +957,7 @@ export class Animator {
         break;
       }
       case 'hiccup':{
+        if(a.rushed){doubleHiccup(p,t,side,calm);break}
         const inbreath=bell(t,.256,.139),hic=bell(t,.448,.081),hop=arc(t,.346,.349);
         squeeze(p,.089*inbreath-.113*hic+.097*bell(t,.735,.077));
         p.air+=.156*hop;

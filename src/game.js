@@ -71,6 +71,7 @@ export class Game {
     // Don't turn time with the phone locked into waiting for the player.
     // Also leave a dance, a nap, an airborne pet or a game exactly in progress.
     this.quietAfter=this.clock+6;
+    if(seconds>3.65)this.tasting.resetPace();
     if(this.name==='yawn'||this.name==='chat'){this.sound.hush?.();this.begin('idle')}
     this.nextChat=max(this.nextChat,this.clock+rand(7.5,13));
     const waiting=this.feelings.bored>0;
@@ -122,6 +123,7 @@ export class Game {
     }
     const a=this.action={id:++this.id,name,time:0,side:this.x>.12?-1:1,progress:0,...params};
     if(name==='nap'){
+      this.tasting.resetPace();
       this.sound.hush?.();
       this.feelings.rest();
       this.animator.bored=0;
@@ -210,6 +212,7 @@ export class Game {
     this.crumbs=crumbs;
   }
   enjoy(kind){
+    this.tasting.swallow(this.clock);
     const {name,style,gain,pitch}=this.tasting.choose(kind,this.feelings);
     this.tastingUntil=this.clock+1.178;
     this.sound.say(name,gain,pitch);
@@ -588,6 +591,12 @@ export class Game {
       }
     }
   }
+  tinyHiccup(second=false){
+    this.sound.clip('peep',second?.133:.195,second?rand(1.27,1.42):rand(.93,1.06));
+    this.sound.pop(second?1.48:1.04,.042,.071,true);
+    this.animator.jiggle(this.calm?.16:second?.48:.82);
+    this.fx.spawn('twinkle',this.x+(second?.5:-.5),1.88,second?2:3,.61);
+  }
   cues(a,old) {
     const {name:n,time:t}=a,at=v=>old<v&&t>=v,s=this.sound,m=this.memory,x=this.x;
     const burst=(type,y,count,z)=>this.fx.spawn(type,x,y,count,z);
@@ -688,7 +697,11 @@ export class Game {
         burst('twinkle',1.25,4,.69);
       }
     }
-    if(n==='hiccup'){
+    if(n==='hiccup'&&a.rushed){
+      if(at(.273))this.tinyHiccup();
+      if(at(.487))s.thump(.273);
+      if(at(.806))this.tinyHiccup(true);
+    }else if(n==='hiccup'){
       if(at(.307))s.say('peep',.269*level,.841);
       if(at(.438)){this.animator.jiggle(.918);burst('twinkle',1.79,4,.7)}
       if(at(.713))s.thump(.34*level);
@@ -857,12 +870,13 @@ export class Game {
       if(this.treats.length)this.chase();
       else if(this.gameActive)this.begin('watch');
       else {
-        const pending=!this.calm&&!a.auto&&!panel?this.feelings.pick(this.clock):null;
-        this.begin('idle',{pending,gap:max(rand(.054,.263),this.tastingUntil-this.clock),side:a.side});
+        const rushed=a.name==='eat'&&!panel&&this.tasting.rushed(this.clock);
+        const pending=rushed?'hiccup':!this.calm&&!a.auto&&!panel?this.feelings.pick(this.clock):null;
+        this.begin('idle',{pending,rushed,gap:max(rand(.054,.263),this.tastingUntil-this.clock),side:a.side});
       }
     }else if(a.name==='idle'&&a.pending&&a.time>=a.gap){
       const follow=a.pending;a.pending=null;
-      if(!panel&&!this.calm)this.begin(follow,{auto:true,side:a.side});
+      if(!panel&&(!this.calm||a.rushed)&&!this.responding)this.begin(follow,{auto:true,side:a.side,rushed:a.rushed});
     }else if(a.name==='idle'&&available&&this.feelings.tired&&a===this.action&&
         !this.touch&&!this.air&&!this.treats.length&&!a.pending&&this.pawTime<0&&
         this.clock>=this.quietAfter&&idleFor>.6&&!this.gameActive){

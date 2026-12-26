@@ -124,6 +124,22 @@ const bites={
 export class TreatReactions {
   recent=[];
   greeting='';
+  // Time completed snacks, never taps or individual bites. Stay primed
+  // through a fourth queued treat, then wait for a break before repeating.
+  lastMeal=-Infinity;
+  streak=0;
+  nextHiccup=0;
+  swallow(now){
+    this.streak=now-this.lastMeal<3.65?this.streak+1:1;
+    this.lastMeal=now;
+  }
+  rushed(now){
+    if(this.streak<3||now<this.nextHiccup||now-this.lastMeal>2)return false;
+    this.nextHiccup=now+12;
+    this.streak=0;
+    return true;
+  }
+  resetPace(){this.lastMeal=-Infinity;this.streak=0}
   spot(random=Math.random){
     const choices=['ki','mi','rri','pi'].filter(name=>name!==this.greeting);
     this.greeting=choices[Math.floor(random()*choices.length)];

@@ -10,7 +10,7 @@ For **Peekaboo**, swipe across Crest’s eyes or down over the face. In the gard
 
 With **Tilt & shake** on, tip the phone sideways to send Crest sliding across the garden. Turn the phone so its top edge points down for a moment. Crest rolls onto its back and kicks both feet. Try tickling a foot, then turn the phone upright to help Crest sit up. A gentle shake makes Crest wobble, follow three little stars and burst into giggles. A firmer shake still gets a spin. During activities, shaking keeps its special effect for that game or song.
 
-Tap the garden to toss a treat, or pick a favourite from **Paw → Feed**. Crest has ten ways to react after a snack, from happy little hums to giggles and a bouncing “Ki-ma!” Listen for different bites when you switch treats. In **Cravings**, tap a plate or drag a snack to Crest. The treat moves to the lips and follows each bite. Tap Crest for a reminder of the order.
+Tap the garden to toss a treat, or pick a favourite from **Paw → Feed**. Crest has ten ways to react after a snack, from happy little hums to giggles and a bouncing “Ki-ma!” Listen for different bites when you switch treats. Feed Crest three treats in quick succession and watch the second hiccup catch your pet by surprise. In **Cravings**, tap a plate or drag a snack to Crest. The treat moves to the lips and follows each bite. Tap Crest for a reminder of the order.
 
 ## Install on your phone
 

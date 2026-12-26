@@ -124,7 +124,7 @@ export class Personality {
       snuggle:.021+h*.39+y*1.13,
       kiss:h*h*.93+j*h*.38,
       bashful:.042+j*.176+h*.47,
-      hiccup:s*.742+a*a*.524,
+      hiccup:s>.065?0:a*a*.524,
       lick:s>.065?s*1.05:0
     };
     if(idle){

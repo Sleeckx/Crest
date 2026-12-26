@@ -284,13 +284,20 @@ export class Snacks extends Activity {
       if(t>1.215){
         this.munch=null;this.item++;
         if(this.item===this.order.length){
+          this.rushed=g.tasting.rushed(g.clock);
           p.round++;p.phaseTo('cheer');p.guide('Yum! You remembered!');
         }else {
           p.phaseTo('guess');p.guide('What was next?');
         }
       }
+    }else if(p.phase==='cheer'){
+      if(this.rushed){
+        const beat=t*1.38-.213;
+        if(beat>=.273&&beat-1.38*dt<.273)g.tinyHiccup();
+        if(beat>=.806&&beat-1.38*dt<.806)g.tinyHiccup(true);
+      }
+      if(t>1.203)this.start();
     }
-    if(p.phase==='cheer'&&t>1.203)this.start();
   }
   overFood(x,y){
     const i=Math.round(x/this.s.spread)+1;

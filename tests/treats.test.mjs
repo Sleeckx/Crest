@@ -92,3 +92,39 @@ test('Cravings shares voice history with normal feeding and rewards only success
   const names=voice.filter(v=>v.mode==='eat'||v.mode==='watch'&&v.name!=='mew').map(v=>v.name);
   assert.equal(names.length,15);fresh(names);
 });
+
+test('three quick treats get a double hiccup after the last bite, with a pause between fits',()=>{
+  for(const hz of [18,30,60,120]){
+    const {g,chew,until}=garden(hz);
+    for(const kind of treats)g.drop(0,2.4,kind);
+    until(()=>g.name==='hiccup');
+    assert.equal(g.action.rushed,true);
+    assert.ok(g.clock>=g.tastingUntil);
+    assert.equal(g.memory.candies,4);
+    until(()=>g.name==='idle');
+    assert.equal(chew.filter(k=>k==='peep').length,2);
+    const pace=new TreatReactions();
+    for(const t of [0,4,8])pace.swallow(t);
+    assert.equal(pace.rushed(8.7),false);
+    for(const t of [12,14,16])pace.swallow(t);
+    assert.equal(pace.rushed(17),true);
+    for(const t of [19,21,23])pace.swallow(t);
+    assert.equal(pace.rushed(24),false);
+    pace.resetPace();pace.swallow(30);
+    assert.equal(pace.rushed(30.8),false);
+  }
+});
+test('a fast Cravings order gets two little hics without delaying the next guess',()=>{
+  const {g,chew,until}=garden(30);
+  g.startGame('snacks');
+  const p=g.play,a=p.extra;
+  a.order=a.food.slice();
+  for(let i=0;i<3;i++){
+    until(()=>p.phase==='guess');
+    const {x,y}=a.plate(i);g.down(x,y);g.up(x,y);
+  }
+  until(()=>p.phase==='cheer');assert.ok(a.rushed);
+  until(()=>p.phase==='show');
+  assert.equal(chew.filter(k=>k==='peep').length,2);
+  assert.equal(g.memory.snacks,3);assert.equal(g.score,3);
+});
