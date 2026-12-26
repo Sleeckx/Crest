@@ -18,6 +18,9 @@ export class GardenMedia{
     return new MediaStream([this.track,...this.sound.stream.getAudioTracks()]);
   }
   connect(stream){
+    this.listener?.disconnect();
+    this.volume?.disconnect();
+    for(const track of this.video.srcObject?.getTracks()||[])track.stop();
     this.video.muted=true;
     this.video.srcObject=stream;
     this.video.play().catch(()=>{});

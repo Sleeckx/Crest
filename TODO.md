@@ -1,7 +1,7 @@
 # Crest’s to-do list
 
-- [x] Retry Together through an encrypted relay when Wi-Fi and mobile data cannot connect directly. Keep the code usable after a failed attempt.
-- [x] Pair two phones via PeerJS with an expiring QR or typed code and host approval. Share live gardens and pet sounds.
+- [x] Pair two phones through Crest Together on ChatGPT Sites, with an expiring QR or typed code, a four-character check and host approval. No player accounts required.
+- [x] Use native WebRTC for direct calls and switch to encrypted HTTPS through the Site if a network blocks the call or the direct connection drops.
 - [x] Play Star Relay in the call with alternating throws and catches, changing wind, shared hearts, team upgrades and rematches.
 
 - [x] Keep calls going through shakes and turns, from the first ring through the goodbye wave.

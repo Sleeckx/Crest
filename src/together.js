@@ -1,6 +1,7 @@
 import {tr} from './lang.js';
 import {toyData} from './effects.js';
-import {GardenLink,makeCode,readCode} from './link.js';
+import {makeCode,readCode} from './link.js';
+import {GardenLink} from './site-link.js';
 import {CodeScanner,showQR} from './pairing.js';
 import {GardenMedia} from './garden-media.js';
 import {StarRelay} from './relay-view.js';
@@ -16,7 +17,6 @@ const status={
   failed:'The connection was lost. Try joining again.',
   offline:'This phone is offline. Reconnect and try again.',
   signal:'Couldn’t reach the pairing service. Try again in a moment.',
-  route:'No route between the phones. Try the same Wi-Fi or a hotspot, then tap Join.',
   media:'The gardens couldn’t start. Open Together on both phones and try a fresh code.',
   ended:'Call ended.',
   declined:'Your friend declined.',
@@ -85,7 +85,7 @@ export class Together{
     const link=this.link=new GardenLink(
       (state,detail)=>{if(this.link===link)this.state(state,detail)},
       msg=>{if(this.link===link)this.message(msg)},
-      ()=>{this.media=new GardenMedia(this.ui.scene,this.ui.audio,this.video);return this.media.outgoing()});
+      ()=>{this.media=new GardenMedia(this.ui.scene,this.ui.audio,this.video);return this.media.outgoing()},this.ui.audio);
     link.start(code);
   }
   state(state,detail){
@@ -99,6 +99,7 @@ export class Together{
     }
     if(state==='live'){
       try{this.media.connect(detail)}catch{link.end('failed');return}
+      if(this.live)return;
       this.live=true;
       this.card.hidden=false;this.resetCard();
       document.body.classList.add('together');
@@ -114,7 +115,7 @@ export class Together{
     }
     let html='';
     if(state==='code'){
-      html='<p role="status">'+tr(detail==='retry'?'Still here! Tap Join again on the other phone.':'Scan this with the other phone or enter the code in Together.')+'</p>'+
+      html='<p role="status">'+tr('Scan this with the other phone or enter the code in Together.')+'</p>'+
         '<canvas id="pairQR" aria-hidden="true"></canvas>'+
         '<strong id="pairNumber" dir="ltr">'+link.code.slice(0,4)+' '+link.code.slice(4)+'</strong>'+
         '<p class="fine">'+tr('Only share this code with a friend.')+' <b id="pairTime"></b></p>';
@@ -129,11 +130,11 @@ export class Together{
       }
       html+=privacy();
     }else{
-      const step=state==='opening'?'Opening a connection…':detail==='relay'?'Trying an encrypted relay…':
+      const step=state==='opening'?'Opening a connection…':detail==='site'?'Opening an encrypted garden…':
         state==='sharing'?'Connecting the gardens…':'Connecting the phones…';
       html=pairArt()+'<p class="pairWait" role="status">'+tr(step)+'</p>'+
         '<p class="fine">'+tr('Keep both games open.')+
-        (detail==='relay'?'<br>'+tr('Metered can see network addresses, but can’t read the encrypted call.'):'')+'</p>';
+        (detail==='site'?'<br>'+tr('No sign-in needed. You can use different networks.'):'')+'</p>';
     }
     ui.content.innerHTML='<div class="pairPanel">'+html+'</div>';
     ui.dialog.scrollTop=0;

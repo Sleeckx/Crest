@@ -34,9 +34,10 @@ async function bundle(){
   const fontBase = 'node_modules/@fontsource-variable/fredoka/';
   const font = await data(fontBase+'files/fredoka-latin-wght-normal.woff2','font/woff2');
   const css = (await text('src/style.css')).replace('FREDOKA_FILE',font)+'\n'+await text('src/selfie.css')+'\n'+await text('src/together.css');
-  const licenses=await Promise.all(['three','peerjs','peerjs-js-binarypack','@msgpack/msgpack','eventemitter3','sdp','webrtc-adapter','jsqr']
-    .map(async name=>name+'\n'+await text('node_modules/'+name+'/LICENSE'+(name==='webrtc-adapter'?'.md':''))));
-  const qrNotice='qrcode-generator\nCopyright (c) 2009 Kazuhiko Arase\n'+licenses[1].slice(licenses[1].indexOf('(The MIT License)'));
+  const licenses=await Promise.all(['three','jsqr']
+    .map(async name=>name+'\n'+await text('node_modules/'+name+'/LICENSE')));
+  const qrNotice='qrcode-generator\nCopyright (c) 2009 Kazuhiko Arase\n\nThe MIT License\n\n'+
+    licenses[0].slice(licenses[0].indexOf('Permission is hereby granted'));
   const notices = [...licenses,qrNotice,await text(fontBase+'LICENSE'),'YuNet face detector\n'+await text('tools/vision/LICENSE')].join('\n\n');
   const html = (await text('src/index.html'))
     .replace('/* STYLE */',()=>css)

@@ -35,13 +35,11 @@
   "dependencies": {
     "@fontsource-variable/fredoka": "^5.2.6",
     "jsqr": "1.4.0",
-    "peerjs": "1.5.5",
     "qrcode-generator": "2.0.4",
     "three": "0.181.2"
   },
   "devDependencies": {
     "esbuild": "^0.27.2",
-    "peer": "1.0.2",
     "playwright": "^1.57.0",
     "sharp": "^0.34.5"
   }

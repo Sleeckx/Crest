@@ -1,30 +1,21 @@
 import {chromium} from 'playwright';
 import fs from 'node:fs/promises';
-import {resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
-import {PeerServer} from 'peer';
 import assert from 'node:assert/strict';
 import {readCode} from '../src/link.js';
 import {position,gates} from '../src/relay.js';
 import sharp from 'sharp';
 import jsQR from 'jsqr';
 
-const cloud=process.env.CLOUD==='yes';
+const site=process.env.CREST_TEST_SITE||'direct';
+assert.ok(['direct','blocked','handover'].includes(site));
 const browser=await chromium.launch({executablePath:process.env.CHROME||'/usr/bin/chromium',args:[
   '--enable-unsafe-swiftshader','--disable-background-timer-throttling','--disable-renderer-backgrounding',
   '--disable-backgrounding-occluded-windows','--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream'
 ]});
-const server=cloud?null:await new Promise(r=>PeerServer({port:0,host:'127.0.0.1',path:'/crest'},r));
-const config=server?{host:'127.0.0.1',port:server.address().port,path:'/crest',secure:false,config:{iceServers:[]},debug:1}:null;
-const blockMedia=!!(server&&process.env.CREST_TEST_TURN&&process.env.CREST_TEST_MEDIA);
-// In the forced route test the initial PC has no usable path. Only a
-// successful TURN allocation on the second attempt can connect the phones.
-if(server&&process.env.CREST_TEST_TURN){
-  config.relayURL=process.env.CREST_TEST_TURN;
-  if(!blockMedia)config.config.iceTransportPolicy='relay';
-}
+const config=site==='blocked'?{iceServers:[],iceTransportPolicy:'relay'}:{iceServers:[]};
 const errors=[],pages=[];
-const shot=async(p,n)=>p.screenshot({path:'check-results/together-'+n+'.png',scale:'css'});
+const shot=async(p,n)=>p.screenshot({path:'check-results/together-'+(site?site+'-':'')+n+'.png',scale:'css'});
 const open=async(p)=>{
   if(!await p.locator('#hud').isVisible())await p.tap('#fab');
   await p.tap('#together');
@@ -32,7 +23,7 @@ const open=async(p)=>{
 };
 const state=async p=>p.evaluate(()=>[window.__crest?.ui.together.link?.state,
   document.querySelector('#content').innerText.slice(0,200),document.visibilityState,
-  window.__crest?.ui.together.link?.media?.peerConnection?.iceConnectionState,
+  window.__crest?.ui.together.link?.rtc?.pc.iceConnectionState,
   window.__crest?.ui.together.match?.round.turn]);
 const wait=async(p,s)=>p.waitForFunction(value=>window.__crest.ui.together.link?.state===value,s,{timeout:36000});
 const codeFrom=async p=>readCode(await p.innerText('#pairNumber'));
@@ -87,10 +78,10 @@ const page=async (width,height,locale)=>{
   pages.push(p);p.setDefaultTimeout(28000);
   p.on('pageerror',e=>{errors.push(e.message);console.error(String(e.stack).slice(0,620))});
   p.on('requestfailed',r=>{if(r.resourceType()==='image')errors.push('Missing image '+r.url().slice(0,80))});
-  p.on('console',m=>{if(m.type()==='error')console.log(m.text().slice(-200))});
+  p.on('console',m=>{if(m.type()==='error')console.log(m.text().replace(/wss?:[^ ]+/g,'[signalling]').slice(-200))});
   p.on('websocket',w=>w.on('socketerror',why=>console.error('websocket',why)));
   await p.addInitScript(config=>{
-    if(config)window.__CREST_PEER_OPTIONS__=config;
+    window.__CREST_RTC_OPTIONS__=config;
     window.captureRequests=[];
     const real=navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
     navigator.mediaDevices.getUserMedia=async request=>{
@@ -98,7 +89,19 @@ const page=async (width,height,locale)=>{
       return real(request);
     };
   },config);
-  await p.goto(pathToFileURL(resolve('build/test.html')).href);
+  {
+    const url='https://sleeckx.github.io/Crest/';
+    await p.route(url,route=>route.fulfill({path:'build/test.html',contentType:'text/html'}));
+    p.on('response',r=>{
+      if(r.url().includes('chatgpt.site/')&&(!r.url().endsWith('/swap')||r.status()>299)&&!r.url().endsWith('/wait'))
+        console.log('Site',width,r.status(),new URL(r.url()).pathname);
+    });
+    if(process.env.CREST_TEST_SKIP){
+      let n=0;
+      await p.route('**/v1/swap',route=>++n%19===8?route.abort('failed'):route.continue());
+    }
+    await p.goto(process.env.CREST_TEST_FILE&&pages.length===1?pathToFileURL('build/test.html').href:url);
+  }
   await p.waitForFunction(()=>window.__crest);
   return p;
 };
@@ -117,47 +120,39 @@ try{
   await open(b);
   await b.fill('#pairCode',code.slice(0,4).toLowerCase()+'-'+code.slice(4));
   await b.tap('#pairJoin button');
-  if(config?.relayURL&&!blockMedia){
-    await b.waitForFunction(()=>__crest.ui.together.link?.relay);
-    await shot(b,'relay-retry');
-  }
   await wait(a,'knock');await b.waitForSelector('#pairCheck');
   assert.equal(await a.innerText('#pairCheck'),await b.innerText('#pairCheck'));
   await shot(a,'accept');
   for(const p of pages){
     assert.equal(await p.evaluate(()=>!!__crest.ui.together.media),false);
-    // Let data through directly and prevent the first media PC from
-    // gathering candidates. A second call must keep the original approval.
-    if(blockMedia)await p.evaluate(()=>{
-      __crest.ui.together.link.peer.options.config={iceTransportPolicy:'relay',iceServers:[]};
-    });
   }
   await a.tap('[data-pair=accept]');
+  if(site==='blocked'){
+    await b.waitForFunction(()=>__crest.ui.together.link?.relay);
+    await shot(b,'site-retry');
+  }
   await Promise.all(pages.map(async p=>{
     await wait(p,'live');
     await p.waitForFunction(()=>document.querySelector('#visitor video').readyState>=2);
     const media=await p.evaluate(()=>{
       const session=__crest.ui.together,v=session.video;
-      window.localTracks=session.link.media.localStream.getTracks();
+      window.localTracks=session.link.local.getTracks();
       return {requests:window.captureRequests.length,remote:v.srcObject.getTracks().map(t=>t.kind).sort(),
         source:v.srcObject.getTracks().every(t=>t.readyState==='live'),local:window.localTracks.map(t=>t.kind).sort()};
     });
     assert.deepEqual(media,{requests:0,remote:['audio','video'],source:true,local:['audio','video']});
-    if(config?.relayURL){
-      const routes=await p.evaluate(async()=>{
-        const {data,media}=__crest.ui.together.link;
-        return Promise.all([data,media].map(async c=>{
-          const stats=await c.peerConnection.getStats();
-          const pair=[...stats.values()].find(s=>s.type==='candidate-pair'&&s.nominated&&s.state==='succeeded');
-          return [pair.localCandidateId,pair.remoteCandidateId].map(id=>stats.get(id).candidateType);
-        }));
-      });
-      assert.deepEqual(routes,[blockMedia?['host','host']:['relay','relay'],['relay','relay']]);
-      assert.equal(await p.evaluate(()=>__crest.ui.together.link.retryMedia),blockMedia);
-      console.log('Verified data and media routes',routes);
-    }
+    const route=await p.evaluate(()=>{
+      const l=__crest.ui.together.link;
+      return [!!l.relay,!!l.direct,l.rtc?.pc.connectionState||null];
+    });
+    assert.deepEqual(route,site==='blocked'?[true,false,null]:[false,true,'connected']);
   }));
-  console.log('Both calls live over',cloud?'PeerJS Cloud':'local PeerServer');
+  console.log('Both calls live over',site==='blocked'?'Crest Together on ChatGPT Sites':'native WebRTC');
+  if(site==='handover'){
+    await a.evaluate(()=>__crest.ui.together.link.rtc.pc.close());
+    await Promise.all(pages.map(p=>p.waitForFunction(()=>__crest.ui.together.link?.playing&&__crest.ui.together.video.readyState>=2)));
+    console.log('Call moved from native WebRTC to the Site without rejoining');
+  }
   await b.evaluate(()=>{
     const {ui,audio}=__crest;
     const meter=window.meter=audio.ctx.createAnalyser();
@@ -269,7 +264,5 @@ try{
   for(const p of pages)try{console.log('state',await state(p));await shot(p,'error-'+pages.indexOf(p))}catch{}
   console.error(e);process.exitCode=1;
 }finally{
-  await browser.close();server?.close();
-  // PeerServer keeps its maintenance interval alive after closing the socket.
-  if(server)process.exit(process.exitCode||0);
+  await browser.close();
 }
