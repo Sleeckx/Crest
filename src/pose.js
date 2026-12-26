@@ -4,6 +4,7 @@ import {trip,soloPlay} from './companion.js';
 import {firstBite,lastBite} from './mouth.js';
 import {bellyPoint} from './rig.js';
 import {restingHeight} from './feet.js';
+import {sneezePop} from './bath.js';
 const sides=[-1,1];
 export const apparentSize=pose=>1+.115*pose.near;
 export function neutral() {
@@ -148,6 +149,40 @@ function splashPose(p,b,calm){
     if(b.duckX*s>0)hand(p,i,.89,-.304+.065*rock,.701,quack);
   }
   squeeze(p,.029*splash+.021*wash+.073*wet-.051*pride+.037*wriggle);
+  // A fresh splash gets a tight little squint, then a quick blink as
+  // the last drops fall. Keep the two reactions independent of the tools.
+  const after=t-b.waterOff;
+  const blink=b.shower?1:max(1-ramp(.084,.258,after),bell(after,.381,.066));
+  const guard=b.squint?1:0;
+  if(guard||blink>.01){
+    const shield=max(guard,blink);
+    p.open*=1-shield;
+    p.arch=mix(p.arch,1,shield);
+    p.cheek+=.032*shield;
+    p.blush+=.285*shield;
+    p.mouth=mix(p.mouth,.238,guard*(1-wet));
+    pair(p,.402,-.121,.952,guard*.576);
+  }
+  if(b.sniff>=0&&b.sniff<1.6){
+    const d=b.sniff,side=b.sniffSide;
+    const twitch=bell(d,.179,.086)+.76*bell(d,.417,.073);
+    const inhale=rise(d,.277,.634,.719,.865);
+    const pop=bell(d,sneezePop,.078),settle=bell(d,1.164,.132);
+    const surprise=rise(d,.097,.424,.731,.871);
+    const burst=rise(d,.759,.869,1.013,1.236);
+    const motion=calm?.35:1;
+    p.tilt+=side*(.064*twitch+.087*inhale-.12*pop+.037*settle)*motion;
+    p.pitch+=(-.154*inhale+.189*pop-.061*settle)*motion;
+    squeeze(p,(.027*twitch-.071*inhale+.146*pop-.04*settle)*motion);
+    p.open*=1-max(burst,twitch*.759);
+    p.gazeY-=.59*surprise;
+    p.smile=mix(p.smile,.096,surprise);p.wide=mix(p.wide,.528,surprise);
+    p.mouth=mix(p.mouth,.469,surprise);
+    pair(p,.29,-.168,.967,inhale);
+    pair(p,1.027,-.023,.637,burst,.86);
+    smile(p,burst,.834);
+    p.blush+=.278*settle;
+  }
 }
 
 function hornShiver(p,state,biting){

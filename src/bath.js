@@ -1,88 +1,136 @@
-import {abs,clamp,damp,hypot,max,min,rand,sin} from './math.js';
+import {abs,clamp,cos,damp,hypot,max,min,ramp,rand,sin} from './math.js';
+import {projectPoint} from './rig.js';
 
 const tools=['wash','style','rinse'];
 export const hairstyles=['swirl','buns','spikes','bunny','heart'];
 const fullCoat=.58;
-const initial='Rub Crest to make bubbles';
+export const pickTool='Tap a tool to pick it up';
+const wash='Rub Crest to make bubbles';
 const comb='Tap the foam or swipe to style';
-const ready='Try a new style or rinse it off';
+const ready='Choose Style or Rinse';
 const aim='Move the shower over the foam';
 const clean='Squeaky clean! Wash again?';
+const first='Wash first to make foam';
+const rinseRadius=.458;
+export const sneezePop=.889;
 
-// Play owns the primary tool. A separate finger can still touch, tickle
-// or squeeze Crest. A tool stays in hand until its pointer is released.
+// Store suds in the moving coat's frame so both tools touch the same
+// spot even when Crest leans, looks at the duck or gets tickled.
+export function coatFrame(p){
+  const origin=projectPoint(p,0,.022,.822);
+  return {x:origin.x,y:origin.y+p.air,a:cos(p.tilt),b:sin(p.tilt)};
+}
+function local(f,x,y){
+  const dx=x-f.x,dy=y-f.y;
+  return {x:dx*f.a+dy*f.b,y:dy*f.a-dx*f.b};
+}
+// Keep a little clear space at the lid and the smile. A swipe across
+// the face leaves a soapy eyebrow or moustache, not a second pair of eyes.
+function spot(x,y){
+  y=clamp(y,-.421,1.089);
+  const side=x<0?-1:1;
+  const dx=abs(x)-.384,dy=y-.183;
+  const eye=dx*dx+dy*dy<.268**2;
+  const nose=abs(x)<.248&&y>-.12&&y<.242;
+  if(eye)y=.407;
+  else if(nose){x=clamp(x,-.11,.11);y=.131}
+  else if(abs(x)<.316&&y<.035)y=min(y,-.336);
+  else if(hypot(dx,dy)<.353){
+    if(dy>.145)y=.536;
+    else if(dy<-.132)y=-.212;
+    else x=.749*side;
+  }
+  const span=.948-.592*clamp(y-.094)**1.5;
+  return {x:clamp(x,-span,span),y,eye,face:eye||nose};
+}
+
+// Selection persists between touches. Only a captured pointer over Crest
+// can use a tool. A second finger can still pet or tickle.
 export class Bath {
   constructor(play){
     this.p=play;this.g=play.g;
-    this.tool='wash';this.held=null;this.x=0;this.y=1.6;
-    this.foam=0;this.suds=[];this.drops=[];this.bubbles=[];
+    this.tool=null;this.held=null;this.tracking=false;this.x=0;this.y=1.6;
+    this.suds=[];this.drops=[];this.bubbles=[];
+    this.crown=0;this.locks=[0,0,0];
+    this.blinkUntil=-2;this.waterOff=-2;this.sneezeAt=-20;this.nextSneeze=0;
+    this.flecks=[];this.sniffSide=1;
     this.style=0;this.bend=0;this.bendTo=0;this.height=0;
     this.wiggle=0;this.splash=0;this.scrub=0;this.wet=0;
-    this.shower=0;this.auto=false;this.aimX=0;this.aimY=2.62;this.waterX=0;this.waterY=2.62;
     this.duckX=-1.118;this.duckY=.517;this.duckV=0;this.duckJump=0;
     this.bob=0;this.quack=-8;
     this.lastFroth=-1;this.nextBubble=.342;this.nextSoap=this.nextWash=this.nextWater=this.nextDrop=0;
     this.lastStyle=-3;this.done=-4;this.dry=0;this.effort=0;
-    this.p.phaseTo('wash');this.p.guide(initial);
+    this.p.phaseTo('play');this.p.guide(pickTool);
     this.g.sound.clip('froth',.158,.841);
   }
   get time(){return this.p.time}
   get glee(){return this.time-this.done}
   get hair(){return hairstyles[this.style]}
-  get ready(){return this.foam>=fullCoat}
-  onCrown(x,y){
-    return this.foam>.19&&y>1.741&&y<2.367+this.foam+this.height&&abs(x)<1.056;
+  get sniff(){return this.time-this.sneezeAt}
+  get squint(){
+    return this.held==='wash'&&this.byEye||this.time<this.blinkUntil||
+      this.sniff<sneezePop&&this.suds.some(tuft=>tuft.eye);
   }
+  get ready(){return this.effort>=fullCoat}
+  get foam(){
+    let total=this.crown*(this.locks[0]+this.locks[1]+this.locks[2])/3;
+    for(const tuft of this.suds)total+=tuft.amount;
+    return clamp(total);
+  }
+  get shower(){return this.held==='rinse'}
+  get hasFoam(){return !!(this.crown||this.suds.length)}
+  onPet(x,y){return y>.387&&y<2.422&&abs(x)<1.12-.43*ramp(1.48,2.38,y)}
   onDuck(x,y){return hypot(x-this.duckX,y-this.duckY)<.403}
   over(x,y){
-    return this.onDuck(x,y)||this.onCrown(x,y)||y<.418;
+    return this.onDuck(x,y)||y<.418||this.tool&&this.inReach(x,y);
+  }
+  inReach(x,y){
+    return this.onPet(x,y)||this.tool!=='wash'&&y>.408&&y<3.319&&abs(x)<1.264;
+  }
+  guide(){
+    this.p.guide(!this.tool?pickTool:this.tool==='wash'?(this.ready?ready:wash):
+      !this.hasFoam?first:this.tool==='style'?comb:aim);
   }
   select(tool){
     this.tool=tool;
-    this.p.phaseTo(tool);
+    this.p.phaseTo(tool||'play');
     this.g.events.bathTool?.(tool);
-    this.p.guide(tool==='rinse'?aim:tool==='style'?ready:this.ready?comb:initial);
-  }
-  choose(tool){
-    if(!tools.includes(tool))return;
-    if(tool==='style'){
-      // Let the comb add foam even on a bare head. A clean-bath
-      // reward still takes a wash with the sponge or a finger.
-      this.styleHair(1);
-      return;
-    }else if(tool==='rinse'){
-      this.select(tool);
-      this.auto=true;this.autoAt=this.time;
-      this.aimX=0;this.aimY=2.62;this.manualAt=-1;this.g.sound.bubble(.213);
-    }else{
-      this.auto=false;this.select('wash');
-      this.wash(this.foam>.21?rand(-.628,.628):0,1.77,.17);
-    }
+    this.guide();
     this.g.buzz(0);
   }
-  // With the sponge selected, drawing directly on fur leaves lather.
-  // Wait for movement so a quick pinch or a tap still works as affection.
-  stroke(x,y,distance){
-    if(this.held||!this.onPet(x,y))return;
-    if(this.tool==='wash')this.wash(x,y,min(.48,distance)*.37);
-    else if(this.tool==='rinse'){
-      this.aimX=clamp(x,-1.14,1.14);
-      this.aimY=clamp(y+.959,1.596,2.77);
-      this.manualAt=this.time;this.auto=true;
-    }
+  choose(tool){
+    if(!this.tracking&&!this.held&&tools.includes(tool))this.select(this.tool===tool?null:tool);
   }
-  onPet(x,y){return y>.387&&y<2.676&&abs(x)<1.144}
   wash(x,y,amount){
     if(amount<=0)return;
-    const before=this.effort>=fullCoat;
-    this.foam=clamp(this.foam+amount);
-    this.effort=min(2,this.effort+amount);
-    this.scrub=1;this.x=x;this.y=y;this.bob=.545;
+    const pos=spot(x,y);
+    this.byEye=pos.eye;
+    if(pos.eye)this.blinkUntil=this.time+.314;
+    let nearest,dist=Infinity;
+    for(const tuft of this.suds){
+      if(tuft.face!==pos.face)continue;
+      const d=(tuft.x-pos.x)**2+(tuft.y-pos.y)**2;
+      if(d<dist){dist=d;nearest=tuft}
+    }
+    // A dense scrub fattens existing clusters instead of discarding
+    // old ones, so lather never evaporates or jumps across the coat.
+    if(!nearest||dist>.146**2&&this.suds.length<55){
+      nearest={...pos,r:pos.face?.096:rand(.121,.155),amount:0,at:this.time};
+      this.suds.push(nearest);
+    }
+    nearest.amount=min(.21,nearest.amount+amount);
+    if(pos.face&&this.time>=this.nextSneeze&&nearest.amount>.043){
+      this.sneezeAt=this.time+rand(.313,.672);
+      this.sniffSide=x<0?-1:1;
+      this.nextSneeze=this.sneezeAt+rand(6.7,10.6);
+      this.p.nextSound=this.sneezeAt+1.482;
+    }
+    const before=this.ready;
+    this.effort=min(1,this.effort+amount);
+    this.scrub=1;this.bob=.545;this.dry=0;
     if(this.time>=this.nextSoap){
       this.nextSoap=this.time+.053;
-      this.suds.push({x:clamp(x,-.875,.875),y:clamp(y,.524,2.05),r:rand(.079,.177),age:0});
-      if(this.suds.length>28)this.suds.shift();
-      this.blob(x,y,true);
+      this.blob(this.x,this.y,true);
     }
     if(this.time>=this.nextWash){
       this.nextWash=this.time+rand(.205,.325);
@@ -91,17 +139,56 @@ export class Bath {
         this.g.sound.clip('froth',.121,rand(.944,1.215));this.lastFroth=this.time;
       }
     }
-    if(!before&&this.effort>=fullCoat){
-      this.g.sound.say('wonder',.21,1.12);this.g.buzz(0);
-      this.p.nextSound=this.time+.79;
+    if(!before&&this.ready){
+      if(this.time>=this.p.nextSound)this.g.sound.say('wonder',.21,1.12);
+      this.g.buzz(0);
+      this.p.nextSound=max(this.p.nextSound,this.time+.79);
       this.wiggle=1;this.g.animator.jiggle(.536);
-      this.p.guide(comb);
+      this.guide();
     }
   }
+  sneeze(dt){
+    const t=this.sniff;
+    if(t>1.61||t<0)return;
+    const at=beat=>t>=beat&&t-dt<beat;
+    if(t<sneezePop&&!this.suds.some(tuft=>tuft.face)){
+      this.sneezeAt=-20;this.nextSneeze=this.time+.84;
+      this.p.nextSound=this.time;
+      return;
+    }
+    const g=this.g;
+    if(at(.096)||at(.363))g.sound.puff(.046,2180,.09);
+    if(at(sneezePop-.131))g.sound.say('achoo',.286,rand(1.09,1.224));
+    if(at(sneezePop)){
+      const f=coatFrame(g.pose);
+      // Scatter just the foam tickling the face. Keep a little dab on
+      // the cheek to wash off and leave every other patch untouched.
+      const limit=g.calm?4:Math.ceil(12*(g.fx.density??1));
+      for(const tuft of this.suds){
+        if(!tuft.face)continue;
+        const x=f.x+tuft.x*f.a-tuft.y*f.b,y=f.y+tuft.x*f.b+tuft.y*f.a;
+        const side=tuft.x<0?-1:1;
+        for(let i=0;i<4&&this.flecks.length<limit;i++){
+          const speed=g.calm?.6:1;
+          this.flecks.push({x,y,vx:side*rand(.52,2.173)*speed,vy:rand(.662,2.658)*speed,
+            r:rand(.04,.11),age:0});
+        }
+        tuft.eye=tuft.face=false;
+        tuft.amount*=.44;tuft.r*=.918;
+        tuft.x=side*min(.83,abs(tuft.x)+.395);tuft.y=-.224;
+      }
+      this.bob=1;g.animator.jiggle(.837);g.buzz(0);
+      g.sound.puff(.15,2616,.18);
+    }
+    if(at(1.373)&&!g.responding&&!this.shower)g.laugh(.349,.179);
+  }
   styleHair(delta){
-    this.style=(this.style+delta+hairstyles.length)%hairstyles.length;
-    this.auto=false;this.foam=max(.91,this.foam);this.scrub=0;
-    this.select('style');this.lastStyle=this.time;
+    if(!this.hasFoam)return;
+    const starting=!this.crown;
+    this.style=starting?0:(this.style+delta+hairstyles.length)%hairstyles.length;
+    this.crown=this.foam;this.locks.fill(1);
+    this.suds.length=0;this.scrub=0;
+    this.lastStyle=this.time;
     this.wiggle=1;this.bendTo=.216*delta;this.height=0;
     this.g.sound.clip('froth',.173,1.212);
     this.g.sound.pop(.89+.137*this.style,.081,.116);
@@ -129,67 +216,95 @@ export class Bath {
     this.g.buzz(0);
   }
   down(x,y,tool){
-    this.fromX=x;this.fromY=y;this.moved=false;
     this.x=x;this.y=y;this.p.userPlays++;
+    this.tracking=false;this.button=null;this.moved=false;
     if(tool){
-      this.held=tool;
-      this.choose(tool);
+      // A button tap selects or puts away. Dragging even the selected
+      // tool straight onto Crest is a stroke, never a toggle-off.
+      this.button=tool;this.previous=this.tool;
+      this.fromX=x;this.fromY=y;
+      if(tool!==this.tool)this.select(tool);
+      this.tracking=true;
       return;
     }
-    if(this.onDuck(x,y)){
+    if(this.onDuck(x,y)&&!(this.tool==='rinse'&&this.hasFoam&&this.onPet(x,y))){
       this.held='duck';this.duck();return;
     }
-    if(this.onCrown(x,y)&&this.tool!=='rinse'){
-      this.held='hair';return;
+    if(this.tool&&this.inReach(x,y)){
+      this.tracking=true;this.use(x,y);return;
     }
     const b=this.bubbles.find(b=>hypot(b.x-x,b.y-y)<b.r+.128);
     if(b){this.pop(b);return}
-    if(this.tool==='rinse'){
-      this.held='rinse';this.auto=false;this.shower=1;
-      this.aimX=clamp(x,-1.156,1.156);this.aimY=clamp(y+.71,1.586,2.76);
-    }else if(y<.44){
+    if(y<.44){
       this.splash=1;this.bob=1;
       this.spray(x,.426,13);this.g.sound.clip('froth',.178,.919);
       this.g.sound.bubble(.28);this.p.watch(x,.61);
       if(this.time>=this.p.nextSound){this.p.nextSound=this.time+1.31;this.g.laugh(.676,.259)}
-    }else{
-      this.held='wash';this.select('wash');
-      this.blob(x,y);
+    }else if(this.tool)this.tracking=true;
+  }
+  use(x,y){
+    if(!this.inReach(x,y)){
+      if(this.shower)this.waterOff=this.time;
+      this.held=null;this.x=x;this.y=y;
+      return;
     }
+    this.button=null;
+    const start=this.held!==this.tool;
+    const dx=start?0:x-this.x,dy=start?0:y-this.y;
+    const length=hypot(dx,dy);
+    this.x=x;this.y=y;
+    if(start){
+      this.held=this.tool;this.fromX=x;this.fromY=y;this.moved=false;
+    }else if(hypot(x-this.fromX,y-this.fromY)>.105)this.moved=true;
+    if(this.held==='style'){
+      if(!this.hasFoam)return;
+      if(y>1.361){
+        const swipe=x-this.fromX;
+        if(abs(swipe)>.551&&this.time-this.lastStyle>.203){
+          this.styleHair(Math.sign(swipe));this.fromX=x;
+        }
+        if(this.crown){
+          this.bendTo=clamp(x*.31,-.364,.364);
+          this.height=clamp((y-2.171)*.326,-.137,.257);
+        }
+      }
+      return;
+    }
+    // Interpolate fast swipes. Never paint the line from a button
+    // or from the last place the pointer was before it left the fur.
+    const frame=coatFrame(this.g.pose);
+    const n=max(1,Math.ceil(length/.118));
+    for(let i=1;i<=n;i++){
+      const q=local(frame,x-dx*(1-i/n),y-dy*(1-i/n));
+      if(this.held==='wash')this.wash(q.x,q.y,start?.085:length*.462/n);
+      else this.rinse(q.x,q.y,start?.437:length*1.684/n);
+    }
+    if(this.shower)this.water();
   }
   drag(x,y){
-    if(!this.held)return;
-    if(hypot(x-this.fromX,y-this.fromY)>.105)this.moved=true;
-    const d=min(.472,hypot(x-this.x,y-this.y));
-    this.x=x;this.y=y;
-    if(this.held==='wash'&&this.onPet(x,y))this.wash(x,y,d*.406);
     if(this.held==='duck'){
+      this.x=x;this.y=y;
       this.duckV=clamp((x-this.duckX)*8,-4.2,4.2);
       this.bob=.686;
-    }
-    if((this.held==='hair'||this.held==='style')&&y>1.361){
-      const dx=x-this.fromX;
-      if(abs(dx)>.551&&this.time-this.lastStyle>.203){
-        this.styleHair(Math.sign(dx));this.fromX=x;
-      }
-      this.bendTo=clamp(x*.31,-.364,.364);
-      this.height=clamp((y-2.171)*.326,-.137,.257);
-    }
-    if(this.held==='rinse'&&this.moved){
-      this.auto=false;this.aimX=clamp(x,-1.125,1.125);
-      this.aimY=clamp(y+.741,1.586,2.835);
+    }else if(this.tracking){
+      if(this.button&&hypot(x-this.fromX,y-this.fromY)>.16)this.moved=true;
+      this.use(x,y);
     }
   }
   up(x,y,cancel=false){
-    if(!cancel&&this.held==='hair'&&!this.moved)this.styleHair(1);
-    if(this.held==='rinse'&&cancel)this.auto=false;
+    if(this.button&&!this.moved){
+      if(cancel&&this.tool!==this.previous)this.select(this.previous);
+      else if(!cancel&&this.previous===this.tool)this.select(null);
+    }
+    if(!cancel&&this.held==='style'&&!this.moved)this.styleHair(1);
     if(this.held==='duck'&&cancel)this.duckV=0;
-    this.held=null;this.moved=false;
+    if(this.shower)this.waterOff=this.time;
+    this.button=this.held=null;this.tracking=this.moved=false;
   }
   shake(){
     this.splash=this.bob=1;
     this.duck();this.spray(.81,.496,9);
-    if(this.ready&&this.tool!=='rinse')this.styleHair(1);
+    if(this.crown&&this.tool==='style'&&!this.tracking)this.styleHair(1);
   }
   spray(x,y,count){
     const density=this.g.fx.density??1;
@@ -199,41 +314,47 @@ export class Bath {
       this.drops.push({x,y,vx:rand(-1.72,1.72),vy:rand(.664,2.816),r:rand(.019,.051),age:0});
     }
   }
-  rinsing(dt){
-    if(this.auto&&this.time-(this.manualAt??-5)>.328){
-      this.aimX=.654*sin((this.time-this.autoAt)*3.76);
-      this.aimY=2.62;
+  rinse(x,y,amount){
+    if(!this.hasFoam)return;
+    for(let i=this.suds.length-1;i>=0;i--){
+      const tuft=this.suds[i];
+      if((x-tuft.x)**2+(y-tuft.y)**2<rinseRadius**2)this.suds.splice(i,1);
     }
-    this.waterX=damp(this.waterX,this.aimX,13,dt);
-    this.waterY=damp(this.waterY,this.aimY,13,dt);
-    this.shower=damp(this.shower,1,16,dt);
+    // Rinse the near bun, tuft or ear independently of the other side.
+    // The three locks retain their shapes and never grow back on release.
+    if(this.crown&&y>.426&&y<1.563+this.crown+this.height){
+      for(let i=0;i<3;i++){
+        const d=abs(x-(i-1)*.568-this.bend*clamp(y-.72));
+        if(d<.458)this.locks[i]=max(0,this.locks[i]-amount);
+        if(this.locks[i]<.139)this.locks[i]=0;
+      }
+      if(!this.locks.some(Boolean)){
+        this.crown=this.height=this.bendTo=0;
+      }
+    }
+    if(this.hasFoam)return;
+    const washed=this.ready;
+    this.effort=0;this.dry=1;
+    if(washed){
+      this.done=this.time;this.p.celebrate(0,1.862,false,true);
+      this.p.guide(clean);
+    }else{
+      this.g.sound.bubble(.306);this.guide();
+    }
+  }
+  water(){
+    this.wet=1;this.scrub=0;this.bob=.458;
     if(this.time>=this.nextWater){
-      this.g.sound.puff(.134,rand(1918,2693),.362);this.nextWater=this.time+.126;
+      this.g.sound.puff(.11,rand(1918,2693),.19);this.nextWater=this.time+.126;
     }
     if(this.time>=this.nextDrop){
       this.nextDrop=this.time+.065;
-      this.spray(this.waterX,min(1.995,this.waterY-.211),2);
-    }
-    const wasFoamy=this.foam>0;
-    if(abs(this.waterX)<1.038){
-      this.wet=1;this.scrub=0;this.bob=.458;
-      this.foam=max(0,this.foam-dt*(.463-.112*abs(this.waterX)));
-    }
-    if(wasFoamy&&!this.foam){
-      const washed=this.effort>=fullCoat;
-      this.height=this.bendTo=0;
-      this.effort=0;this.auto=false;this.dry=1;this.suds.length=0;
-      this.held=null;this.select('wash');
-      if(washed){
-        this.done=this.time;this.p.celebrate(0,1.862,false,true);
-        this.p.guide(clean);
-      }else this.g.sound.bubble(.306);
-    }else if(this.auto&&!this.foam&&this.time-this.autoAt>1.341){
-      this.auto=false;this.select('wash');
+      this.spray(this.x,this.y,2);
     }
   }
   step(dt){
     const t=this.time;
+    this.sneeze(dt);
     this.bob=max(0,this.bob-dt*1.584);
     this.splash=max(0,this.splash-dt*1.593);
     this.wiggle=max(0,this.wiggle-dt*1.417);
@@ -243,9 +364,14 @@ export class Bath {
     if(this.dry>.18&&t>=this.nextDrop){
       this.nextDrop=t+.071;this.spray(.693*sin(t*34),1.473,3);
     }
-    if((this.held==='rinse'||this.auto)&&this.tool==='rinse')this.rinsing(dt);
-    else this.shower=damp(this.shower,0,17,dt);
-    if(this.held!=='hair'&&this.held!=='style')this.bendTo=damp(this.bendTo,0,3.16,dt);
+    if(this.shower){
+      this.water();
+      if(this.hasFoam){
+        const q=local(coatFrame(this.g.pose),this.x,this.y);
+        this.rinse(q.x,q.y,dt*2.83);
+      }
+    }
+    if(this.held!=='style')this.bendTo=damp(this.bendTo,0,3.16,dt);
     this.bend=damp(this.bend,this.bendTo,13,dt);
     if(this.held==='duck'){
       this.duckX=damp(this.duckX,clamp(this.x,-1.191,1.191),16,dt);
@@ -255,22 +381,22 @@ export class Bath {
     }
     this.duckJump=max(0,this.duckJump-dt*1.872);
     this.duckY=.525+.028*sin(3.21*t)+.225*sin(3.142*this.duckJump);
-    if(this.glee>2&&this.p.text===clean)this.p.guide(initial);
+    if(this.glee>2&&this.p.text===clean)this.guide();
     if(t<this.quack+1.186||this.held==='duck')this.p.watch(this.duckX,this.duckY,.948);
-    else if(this.wet)this.p.watch(this.waterX,1.895);
+    else if(this.shower)this.p.watch(this.x,this.y);
     else if(this.scrub||this.held)this.p.watch(this.x,this.y,.711);
     if(t>this.nextBubble){
       this.blob(rand(-1.312,1.312),.371);this.nextBubble=t+rand(.593,1.388);
-    }
-    for(let i=this.suds.length-1;i>=0;i--){
-      const b=this.suds[i];b.age+=dt;
-      b.y-=dt*(.036+this.wet*1.487);
-      if(b.y<.394||b.age>7.47)this.suds.splice(i,1);
     }
     for(let i=this.bubbles.length-1;i>=0;i--){
       const b=this.bubbles[i];b.age+=dt;
       b.x+=dt*(b.vx+.141*sin(b.phase+3.46*t));b.y+=b.vy*dt;
       if(b.age>b.life||abs(b.x)>this.p.stage.half+.328)this.bubbles.splice(i,1);
+    }
+    for(let i=this.flecks.length-1;i>=0;i--){
+      const d=this.flecks[i];d.age+=dt;d.vy-=6.052*dt;
+      d.x+=d.vx*dt;d.y+=d.vy*dt;
+      if(d.y<.348||d.age>.87)this.flecks.splice(i,1);
     }
     for(let i=this.drops.length-1;i>=0;i--){
       const d=this.drops[i];d.age+=dt;d.vy-=7.981*dt;

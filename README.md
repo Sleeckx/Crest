@@ -26,7 +26,7 @@ The interface follows the phone's language and supports English, Nederlands and 
 
 In **Bubbles**, a big bubble drifts over and Crest spots a familiar face. Try popping it before Crest does. When Crest blows a bubble while playing alone, tap it to join in.
 
-Choose **Paw → Play → Bubble Bath**. Rub Crest with a finger or drag the sponge until the foam piles up. Tap the foam or use the comb to switch between five hairstyles. Swipe to cycle the other way or pull a tuft upwards. Tap the shower for an automatic rinse, or hold and drag it yourself. A full wash and rinse earns the Bubble buddy sticker. Try scooting the duck across the water, splashing with Crest or giving the phone a gentle shake. The camera saves the hairstyle without the controls. Your regular outfit comes back when you finish.
+Choose **Paw → Play → Bubble Bath**. Tap **Wash**, then rub Crest to leave patches of foam. Select **Style** and tap the foam to gather it into a hairstyle. Swipe to switch between five styles or pull a tuft upwards. Select **Rinse** and slide your finger over the suds. Only the spots you touch get rinsed. Lift your finger to stop. If foam tickles Crest’s nose, watch for a sneeze that sends a few bubbles flying. Each tool stays selected until you tap it again or switch tools. You can also drag a tool straight from its button. A full wash and rinse earns the Bubble buddy sticker. Try scooting the duck across the water, splashing with Crest or giving the phone a gentle shake. The camera saves the hairstyle without the controls. Your regular outfit comes back when you finish.
 
 Sometimes Crest glances around, says something in a little alien voice and waits for you. Watch the eyes, listen to the tone, and try tapping back.
 
@@ -57,7 +57,7 @@ Use Node.js 24 and run `npm ci`, then `npm test`. The unbundled game lives in `s
 - After building, set `CHROME` to a recent Chrome for Testing executable. Run `npm run check:pwa` to test the phone layout, cache, offline play and HTML download. Run `npm run check:install` for a full install and offline restart with an isolated Chrome profile. Both use a temporary local server by default.
 - `npm run check:graphics` compares 16 facial expressions and checks instruments, hats and full-detail photos while switching graphics levels.
 - `npm run check:gestures` verifies Peekaboo, cheek squeezes, horn rubs, lifts and simulated sensors in phone-size Chrome.
-- `npm run check:bath` washes, styles and rinses with touch input in all three languages, including simultaneous tickles, a cancelled shower and a photo.
+- `npm run check:bath` washes, styles and rinses with touch input in all three languages, including tool toggles, local foam, simultaneous tickles, a cancelled shower and a photo.
 - `npm run check:contact` tests petting and playing at the same time, spontaneous chatter and snack placement against the rendered lips in Chrome.
 - `npm run check:treats` checks queued treats, distinct calls and lip movements with the music off in offline Chrome.
 - `npm run check:feet` checks that the feet stay connected and match the touch targets across 64 phone poses. Use `LEVEL=6 npm run check:feet` for the lightest graphics setting.

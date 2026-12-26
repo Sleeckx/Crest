@@ -436,7 +436,7 @@ body.calm #invitation{animation:none}
   gap:clamp(10px,4vw,25px);
 }
 #bathTools button{
-  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;
   width:clamp(76px,25.3vw,111px);height:clamp(65px,10.3dvh,96px);
   border-radius:28%;padding:5px 3px 6px;gap:2px;touch-action:none;
   color:#225362;font-weight:600;font-size:clamp(13px,3.8vw,18px);line-height:1;
@@ -447,6 +447,10 @@ body.calm #invitation{animation:none}
 #bathTools [aria-pressed=true]{
   background:linear-gradient(#f3fffd,#c3fff4);
   box-shadow:0 0 0 3px #fffdf6,0 0 0 6px #38b9bc,0 7px 14px #93417444;
+}
+#bathTools [aria-pressed=true]::after{
+  content:"";position:absolute;top:7%;right:9%;width:7px;height:12px;
+  border:solid #127780;border-width:0 3px 3px 0;transform:rotate(42deg);pointer-events:none;
 }
 #bathTools button:active svg{transform:scale(.88) rotate(-8deg)}
 body[data-mode=bath] #gameName{text-align:center;font-size:clamp(16px,5vw,25px);line-height:1.1;padding:2px 0}

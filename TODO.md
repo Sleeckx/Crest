@@ -9,5 +9,7 @@
 - [x] Let two fingers gently squeeze Crest’s cheeks.
 - [x] Make a rub along the horns send a happy shiver through Crest.
 - [x] Add Bubble Bath with washing, foam hairstyles and rinsing.
-- [ ] Toggle bath tools and let players apply and rinse foam by hand.
+- [x] Toggle bath tools and let players apply and rinse foam by hand.
+- [x] Squint at soapy eyes, sneeze away a few suds and blink after the shower.
+- [ ] Have Crest play with the duckie and bat it back to the player.
 - [x] Let Crest giggle and burst out laughing when jiggled in the air or held during a phone shake.

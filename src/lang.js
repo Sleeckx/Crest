@@ -129,9 +129,11 @@ Bath time?|In bad?|Vamos tomar banho?
 Wash|Wassen|Lavar
 Style|Kapsel|Pentear
 Rinse|Spoelen|Passar por água
+Tap a tool to pick it up|Tik op een hulpmiddel|Toca num utensílio para o usar
+Wash first to make foam|Maak eerst schuim met de spons|Usa a esponja para fazer espuma
 Rub Crest to make bubbles|Wrijf over Crest voor schuim|Esfrega o Crest para fazer espuma
 Tap the foam or swipe to style|Tik of veeg voor een schuimkapsel|Toca ou desliza na espuma para a pentear
-Try a new style or rinse it off|Kies een kapsel of spoel af|Muda o penteado ou passa por água
+Choose Style or Rinse|Kies Kapsel of Spoelen|Escolhe Pentear ou Passar por água
 Move the shower over the foam|Beweeg de douche over het schuim|Passa o chuveiro pela espuma
 Squeaky clean! Wash again?|Lekker schoon! Nog een keer?|Que cheirinho! Outro banho?
 Bubble buddy|Badmaatje|Amigo da espuma
@@ -315,7 +317,7 @@ export const guides=[
   ['cup','Cups','Bekers','Copos','Follow the star, then tap the cup it’s hiding under.','Volg de ster en tik op de beker waaronder hij zit.','Segue a estrela e toca no copo que a esconde.'],
   ['trampoline','Bounce','Stuiter','Saltos','Slide the trampoline to catch Crest. Bounce off the sides to steer.','Vang Crest met de trampoline. Spring vanaf de rand om te sturen.','Move o trampolim para apanhar o Crest. Usa as pontas do trampolim para mudar a direção do salto.'],
   ['berry','Cravings','Trek','Petiscos','Remember the snack. Tap a plate or drag a treat to Crest.','Onthoud het hapje. Tik op een bord of sleep het hapje naar Crest.','Decora os petiscos que o Crest te pede. Toca num prato ou arrasta um petisco até ele.'],
-  ['bath','Bubble Bath','Schuimbad','Banho de espuma','Rub Crest or drag the sponge to make suds. Tap the foam for a new hairstyle, or pull it into shape. Drag the shower to rinse. Try tickling the duck!','Wrijf over Crest of sleep de spons om schuim te maken. Tik op het schuim voor een ander kapsel of trek het in model. Sleep de douche om af te spoelen. Kietel het eendje eens!','Esfrega o Crest ou arrasta a esponja para fazer espuma. Toca na espuma para mudar de penteado ou puxa-a para lhe dar forma. Arrasta o chuveiro para passar por água. Faz cócegas ao patinho!'],
+  ['bath','Bubble Bath','Schuimbad','Banho de espuma','Tap a tool to pick it up. Tap it again to put it away. Rub the sponge on Crest, then use the comb to tap or swipe the foam into shape. Slide the shower over the suds and lift your finger to stop.','Tik op een hulpmiddel om het te pakken. Tik nog eens om het weg te leggen. Wrijf met de spons over Crest. Tik of veeg met de kam over het schuim voor een kapsel. Beweeg de douche over het schuim. Til je vinger op om te stoppen.','Toca num utensílio para o usar e volta a tocar para o guardar. Esfrega o Crest com a esponja. Toca ou desliza com o pente sobre a espuma para lhe dar forma. Passa o chuveiro pela espuma e levanta o dedo para parar.'],
   ['cards','Pairs','Paren','Pares','Flip two cards at a time to find the matching pairs.','Draai telkens twee kaarten om en vind de paren.','Vira duas cartas de cada vez até encontrares todos os pares.'],
   ['paw','Peekaboo','Kiekeboe','Cu-cu!','Swipe across Crest’s eyes in the garden, or hold the top of the screen with a finger or two. Lift your hand for a surprise!','Veeg in de tuin over de oogjes van Crest of houd een of twee vingers bovenaan het scherm. Til je hand op voor een verrassing!','No jardim, desliza o dedo sobre os olhos do Crest ou mantém um ou dois dedos no topo do ecrã. Levanta a mão para uma surpresa!'],
   ['tricks','Tricks','Trucjes','Truques','Try Peekaboo, Sneeze and more.','Probeer Kiekeboe, Nies en meer.','Experimenta o «Cu-cu!», o «Espirrar» e os outros truques.'],

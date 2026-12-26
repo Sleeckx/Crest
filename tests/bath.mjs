@@ -15,6 +15,7 @@ try{
     p.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(-270))});
     p.on('request',req=>{if(req.url().startsWith('http'))errors.push(req.url())});
     await p.addInitScript(()=>{
+      window.nativeFrame=requestAnimationFrame;
       window.requestAnimationFrame=()=>1;
       let seed=3814;
       Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
@@ -30,6 +31,7 @@ try{
         ui.prompt();s.draw();
         const b=g.play?.extra;
         return {mode:g.mode,tool:b?.tool,ready:b?.ready,foam:b?.foam,hair:b?.hair,
+          shower:b?.shower,suds:b?.suds?.length,crown:b?.crown,open:g.pose.open,sniff:b?.sniff,flecks:b?.flecks?.length,
           driver:g.driver,held:b?.held,ticklish:!!g.response?.ticklish,pinch:g.pose.pinch,
           score:g.score,baths:g.memory.bath,hat:g.hat};
       };
@@ -93,14 +95,42 @@ try{
     assert.ok(squeeze.pinch>.78);assert.equal(squeeze.foam,0);
     await touch('touchEnd');await advance(.65);
 
-    // Direct rub, then simultaneous sponge and tummy tickles.
-    await touch('touchStart',pt(-.42,1.57));
-    for(const x of [-.21,.17,.48]){
-      await touch('touchMove',pt(x,1.57));await advance(.05);
+    const button=name=>'[data-bath='+name+']';
+    const select=async name=>{
+      await tap(button(name));
+      const state=await advance(.062);
+      const active=await p.locator('#bathTools [aria-pressed=true]').evaluateAll(nodes=>nodes.map(n=>n.dataset.bath));
+      assert.deepEqual(active,state.tool?[state.tool]:[]);
+      assert.equal(state.held,null);assert.ok(!state.shower);
+      assert.equal(await p.getAttribute('#touch','aria-label'),await p.textContent('#playHint'));
+      return state;
+    };
+    const dab=async(x,y)=>{await touch('touchStart',pt(x,y));await touch('touchEnd')};
+    const scrubLine=async(y,x1=-.67,x2=.67)=>{
+      await touch('touchStart',pt(x1,y));
+      for(let i=1;i<=5;i++){
+        await touch('touchMove',pt(x1+(x2-x1)*i/5,y));await advance(.052);
+      }
+      await touch('touchEnd');
+    };
+    assert.equal(start.tool,null);
+    assert.equal(await p.locator('#bathTools [aria-pressed=true]').count(),0);
+    for(const name of ['wash','style','rinse']){
+      const picked=await select(name);assert.equal(picked.tool,name);
+      assert.equal((await advance(1.13)).foam,0);assert.equal(picked.foam,0);
+      assert.equal((await select(name)).tool,null);
     }
-    await touch('touchEnd');
-    assert.ok((await advance(.21)).foam>.25);
-    await touch('touchStart',await bounds('[data-bath=wash]'));
+    await p.keyboard.press('1');assert.equal((await advance(.18)).tool,'wash');
+    await p.focus(button('wash'));await p.keyboard.press('Enter');
+    assert.equal((await advance(.181)).tool,null);
+    await scrubLine(1.57);assert.equal((await advance(.4)).foam,0);
+
+    // Direct draw, then simultaneous tool drag and regular tummy tickles.
+    await select('wash');await scrubLine(1.63);
+    const applied=await advance(.36);
+    assert.ok(applied.foam>.38&&applied.ready&&!applied.crown);
+    await shot('foam');
+    await touch('touchStart',await bounds(button('wash')));
     await touch('touchMove',pt(-.53,1.58));
     await touch('touchMove',pt(.45,1.62));
     await touch('touchStart',pt(.45,1.62),pt(-.35,.82,2));
@@ -112,34 +142,76 @@ try{
     assert.equal(scrub.score,0);
     await shot('scrub');await touch('touchEnd');await advance(.6);
     await checkLayout();
+    assert.equal((await select('wash')).tool,null);
+    const before=await advance(9.1);
+    assert.equal(before.foam,scrub.foam);
+    await select('rinse');
+    const armed=await advance(3.41);
+    assert.equal(armed.foam,before.foam);
+    assert.ok(!armed.shower&&armed.score===0);
+    await touch('touchStart',pt(-.58,1.659));
+    const local=await advance(.32);assert.ok(local.suds>0&&local.suds<armed.suds);
+    assert.ok(local.shower&&local.open===0);
+    await shot('rinse');
+    await touch('touchCancel');
+    const interrupted=await advance(.32);assert.equal(interrupted.driver,null);
+    assert.equal(interrupted.held,null);assert.ok(!interrupted.shower);
+    assert.equal((await advance(3.75)).suds,local.suds);
+    assert.equal((await select('rinse')).tool,null);
+    await shot('partial');
+    await checkLayout();
 
-    const hairstyles=new Set([scrub.hair]);
-    await touch('touchStart',pt(0,2.13));await touch('touchEnd');
+    // A real eye-level swipe makes Crest sneeze out a few bubbles,
+    // while leaving the player in control of the rest.
+    await select('wash');await scrubLine(1.165,-.47,.45);
+    assert.equal((await advance(.074)).open,0);
+    await shot('squint');
+    const sniff=await advance(0);assert.ok(sniff.sniff<.65);
+    const pop=await advance(1.013-sniff.sniff);
+    assert.ok(pop.flecks>0&&pop.open<.1&&pop.suds>0);
+    assert.equal(pop.score,0);assert.equal(pop.tool,'wash');
+    await shot('sneeze');
+    const after=await advance(1.452);
+    assert.equal(after.flecks,0);assert.equal(after.mode,'bath');
+
+    const hairstyles=new Set();
+    assert.equal((await select('style')).crown,0);
+    await dab(0,2.13);
     hairstyles.add((await advance(.53)).hair);
     await touch('touchStart',pt(-.33,2.23));await touch('touchMove',pt(.478,2.74));
     hairstyles.add((await advance(.5)).hair);
     await touch('touchEnd');
-    for(let i=0;i<2;i++){
-      await tap('[data-bath=style]');hairstyles.add((await advance(.57)).hair);
-      if(!i)await shot('ears');
+    for(let i=0;i<3;i++){
+      await dab(0,2.13);hairstyles.add((await advance(.57)).hair);
+      if(i===1)await shot('ears');
     }
     assert.equal(hairstyles.size,5);
-    assert.equal(await p.getAttribute('[data-bath=style]','aria-pressed'),'true');
+    assert.equal(await p.getAttribute(button('style'),'aria-pressed'),'true');
     await checkLayout();
     assert.ok(await p.evaluate(()=>__crest.scene.photo().toDataURL().length>50000));
-    await touch('touchStart',await bounds('[data-bath=rinse]'));
-    await touch('touchMove',pt(.32,1.86));await advance(.502);
-    await touch('touchCancel');
-    const interrupted=await advance(.32);assert.equal(interrupted.driver,null);
-    assert.equal(interrupted.held,null);assert.ok(interrupted.foam>.32&&interrupted.foam<.84);
-    assert.equal((await advance(.5)).foam,interrupted.foam);
-    await tap('[data-bath=rinse]');await advance(.472);
-    await checkLayout();await shot('rinse');
-    const done=await advance(2.27);
-    assert.equal(done.baths,1);assert.equal(done.score,1);assert.equal(done.tool,'wash');
-    assert.equal(done.foam,0);assert.equal(done.driver,null);
+    await advance(1.57);
+    await touch('touchStart',await bounds(button('rinse')));
+    await touch('touchMove',pt(-.681,2.035));await advance(.502);
+    await touch('touchEnd');
+    const half=await advance(.21);
+    assert.equal(half.held,null);assert.ok(half.foam>0&&half.foam<after.foam);
+    assert.equal((await advance(2)).foam,half.foam);
+    await checkLayout();await shot('lock');
+    await scrubLine(1.989,-.84,.89);
+    const done=await advance(1.14);
+    assert.equal(done.baths,1);assert.equal(done.score,1);assert.equal(done.tool,'rinse');
+    assert.equal(done.foam,0);assert.equal(done.driver,null);assert.equal(done.shower,false);
     await shot('done');
+    // Resume the game loop for the last native button. Chrome suppresses
+    // a tap immediately after a synthetic flick while frames are frozen.
+    const time=await p.evaluate(()=>{
+      window.requestAnimationFrame=window.nativeFrame;
+      document.dispatchEvent(new Event('visibilitychange'));
+      return __crest.game.play.time;
+    });
+    await p.waitForFunction(t=>__crest.game.play.time>t+.65,time,{polling:100,timeout:4000});
     await tap('[data-do=finish]');
+    await p.waitForFunction(()=>__crest.game.mode==='home',null,{polling:100,timeout:3200});
     const home=await advance(.24);
     assert.equal(home.mode,'home');assert.equal(home.hat,'bow');
     assert.equal(await p.isHidden('#bathTools'),true);

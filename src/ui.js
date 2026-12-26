@@ -9,6 +9,7 @@ import {tricks,treats,wardrobe,bond,milestones,saveMemory,tidyName} from './memo
 import {clamp} from './math.js';
 import {games,gameArt} from './play.js';
 import {bathTools} from './bath-art.js';
+import {pickTool} from './bath.js';
 
 const $=s=>document.querySelector(s);
 const glyphs={
@@ -58,7 +59,7 @@ const modes={
   cups:['Keep an eye on the star','cup'],
   bounce:['Slide the trampoline to catch me','star'],
   pairs:['Find two of a kind','cards'],
-  bath:['Rub Crest to make bubbles','heart'],
+  bath:[pickTool,'heart'],
   snacks:['Guess the treat I’m craving','berry'],
   nap:['Tap to wake up','moon'],
   dance:['Tap to add a little bounce','music'],
@@ -317,7 +318,8 @@ export class UI {
     const help=modes[key]||(g.feelings.bored>.4?['Tap a paw for a high five','tap']:
         this.m.intro?['Rub to pet or drag up to lift','tap']:modes.home);
     this.setGuide(...help);
-    $('#touch').setAttribute('aria-label',g.performing||g.mode==='bath'?tr(help[0]):tr('Tap to play. Rub to pet, drag up to lift.'));
+    const tip=g.mode==='bath'?(g.play?.text||pickTool):g.performing?help[0]:'Tap to play. Rub to pet, drag up to lift.';
+    $('#touch').setAttribute('aria-label',tr(tip));
     $('meta[name=theme-color]').content=g.asleep?'#232758':'#ffb4c9';
   }
   mode(mode,score){
@@ -326,7 +328,7 @@ export class UI {
     document.body.classList.toggle('playing',active);$('#modeBar').hidden=!active;
     $('#gameTip').hidden=!active;
     $('#bathTools').hidden=mode!=='bath';
-    if(changed&&mode==='bath')this.bathTool('wash');
+    if(changed&&mode==='bath')this.bathTool(null);
     $('#playScore').textContent=score;
     if(changed){
       if(!active)this.controls(true);
@@ -344,6 +346,7 @@ export class UI {
   }
   playGuide(msg){
     if($('#playHint').textContent!==tr(msg))$('#playHint').textContent=tr(msg);
+    if(this.game.mode==='bath')$('#touch').setAttribute('aria-label',tr(msg));
   }
   fed(){
     if(!this.m.intro){this.m.intro=true;this.updateMemory()}

@@ -27,7 +27,30 @@ function bath(hz=60,calm=false){
   return {g,s,b,events,step,tool,tap,stroke};
 }
 
-test('a scrub and rinse earns one bath, restores the outfit and remembers the duck',()=>{
+test('buttons and keyboard only toggle a tool, including while the tub is clean',()=>{
+  const {g,b,step,tap,tool,events}=bath();
+  assert.equal(b.tool,null);
+  for(const name of ['wash','style','rinse']){
+    tool(name);step(.63);
+    assert.equal(b.tool,name);assert.equal(b.held,null);assert.equal(b.shower,false);
+    g.up(0,-1.23,false,1);step(.87);
+    assert.equal(b.tool,name);
+    tool(name);g.up(0,-1.23,false,1);
+    assert.equal(b.tool,null);assert.equal(g.driver,null);
+    b.choose(name);assert.equal(b.tool,name);
+    b.choose(name);assert.equal(b.tool,null);
+  }
+  assert.equal(b.foam,0);assert.equal(b.lastStyle,-3);
+  assert.ok(!events.some(([k])=>k==='puff'));
+  b.choose('style');tap(0,1.81);step(2);
+  assert.equal(b.foam,0);assert.equal(b.lastStyle,-3);
+  b.choose('wash');tool('rinse');g.up(0,0,true,1);assert.equal(b.tool,'wash');
+  b.choose('wash');g.down(-.45,1.53);g.drag(.49,1.57);g.up(.49,1.57);
+  assert.equal(b.foam,0);
+  assert.equal(g.score,0);
+});
+
+test('only a manual scrub and rinse earns one bath, restores the outfit and remembers the duck',()=>{
   for(const hz of [20,30,60,120])for(const calm of [true,false]){
     const {g,b,step,stroke,events}=bath(hz,calm);
     assert.equal(g.hat,'plain');assert.equal(g.pose.hat,'plain');assert.equal(g.memory.hat,'bow');
@@ -36,15 +59,18 @@ test('a scrub and rinse earns one bath, restores the outfit and remembers the du
     for(let i=1;i<=2;i++){
       stroke();assert.ok(b.ready&&b.suds.length>0);
       assert.equal(g.score,i-1);assert.equal(g.driver,null);
-      b.choose('rinse');step(.5);
-      assert.ok(b.foam>0&&b.foam<.84&&b.wet>0&&b.shower>.92);
-      step(2.51);
+      const before=structuredClone(b.suds);
+      b.choose('rinse');step(8.7);
+      assert.deepEqual(b.suds,before);assert.equal(b.shower,false);
+      assert.equal(g.score,i-1);assert.equal(b.wet,0);
+      g.down(-.61,1.59);step(.43);assert.ok(b.shower&&b.wet>0);
+      g.drag(.72,1.61);g.up(.72,1.61);
       assert.equal(g.score,i);assert.equal(g.memory.bath,i);
       assert.equal(b.suds.length,0);assert.equal(b.foam,0);
-      assert.equal(b.tool,'wash');assert.ok(!b.held&&!b.auto);
+      assert.equal(b.tool,'rinse');assert.ok(!b.held&&!b.shower);
       assert.ok(unlocked(g.memory));
-      b.choose('rinse');step(2);
-      assert.equal(g.score,i);assert.equal(b.tool,'wash');
+      g.down(0,1.687);step(.59);g.up(0,1.687);step(2);
+      assert.equal(g.score,i);assert.equal(b.tool,'rinse');
     }
     assert.equal(events.filter(([k,v,icon])=>k==='hint'&&icon==='bath').length,1);
     g.endGame();step(.31);
@@ -55,27 +81,30 @@ test('a scrub and rinse earns one bath, restores the outfit and remembers the du
 });
 
 test('lighter graphics keep the duck, suds and score with fewer spray particles',()=>{
-  const {g,b,step,stroke}=bath(24);
+  const {g,b,step,stroke,tap}=bath(24);
   g.fx.density=.21;
   stroke();b.duck();
-  for(let i=0;i<5;i++){b.choose('style');step(.14)}
+  b.choose('style');
+  for(let i=0;i<5;i++){tap(0,2.1);step(.14)}
   assert.ok(b.bubbles.length>0&&b.bubbles.length<=8);
   assert.ok(g.pose.submerged);
   b.choose('rinse');
+  g.down(-.89,2.1);
   for(let i=0;i<68;i++){
-    step(1/24);
+    g.drag(-.89+1.78*i/67,2.1);step(1/24);
     assert.ok(b.drops.length<=10);
   }
+  g.up(.89,2.1);
   assert.equal(g.score,1);assert.equal(b.foam,0);
   g.endGame();step(1/24);
   assert.ok(!g.pose.submerged);
 });
 
-test('foam can be tapped, swiped either way, stretched and squished, but styling alone never scores',()=>{
+test('the comb only shapes existing foam and a local rinse can remove one bunny ear',()=>{
   const {g,b,step,tap,stroke}=bath();
-  b.choose('style');assert.equal(b.hair,'buns');assert.ok(b.ready);
-  b.choose('rinse');step(2.7);assert.equal(g.score,0);
   stroke();
+  const amount=b.foam;
+  b.choose('style');assert.equal(b.foam,amount);assert.equal(b.crown,0);
   const seen=new Set();
   for(let i=0;i<hairstyles.length;i++){
     tap(0,2.067);step(.27);seen.add(b.hair);
@@ -89,28 +118,82 @@ test('foam can be tapped, swiped either way, stretched and squished, but styling
   g.drag(.44,1.656);step(.12);assert.ok(b.height<-.1);
   g.up(.44,1.656);step(1.7);assert.ok(Math.abs(b.bend)<.01);
   g.down(0,2.24);g.up(0,2.24,true);assert.equal(b.hair,style);
+  g.down(.39,2.11);g.drag(-.32,2.13);g.up(-.32,2.13);
+  assert.equal(b.hair,'bunny');step(1.56);
+  assert.equal(b.foam,amount);assert.equal(g.score,0);
   b.choose('rinse');step(3);
-  assert.equal(g.score,1);assert.equal(b.height,0);
+  assert.equal(g.score,0);assert.equal(b.foam,amount);
+  tap(0,.691);assert.equal(b.foam,amount);
+  g.down(-.65,2.28);step(.597);g.up(-.65,2.28);
+  assert.equal(b.locks[0],0);assert.equal(b.locks[2],1);
+  const left=b.foam;step(5);
+  assert.ok(left<amount&&left>0);assert.equal(b.foam,left);
+  g.down(-.94,1.88);g.drag(.93,1.886);g.up(.93,1.886);
+  assert.equal(g.score,1);assert.equal(b.height,0);assert.equal(b.foam,0);
 });
 
-test('the shower follows a captured finger, pauses off the fur, and never gets stuck on cancel or exit',()=>{
-  const {g,b,step,tool,stroke}=bath();
-  stroke();tool('rinse',7);
+test('a shower follows the captured pointer, pauses off the fur, and stops on release, cancel or exit',()=>{
+  const {g,b,step,tool,tap}=bath();
+  b.choose('wash');
+  tap(-.671,1.574);tap(.671,1.574);
+  assert.equal(b.suds.length,2);
+  const start=b.foam;
+  tool('rinse',7);
   assert.equal(g.bathTool('style',0,-1,8),false);
-  g.drag(1.23,2.17,7);step(.49);
-  const start=b.foam;assert.ok(b.waterX>1.07&&start>.6&&!b.auto);
-  step(.63);assert.equal(b.foam,start);
-  g.drag(.53,1.81,7);step(.54);
-  assert.ok(b.foam<start-.14);
+  g.drag(1.44,2.17,7);step(.49);
+  assert.equal(b.foam,start);assert.equal(b.shower,false);
+  g.drag(.671,1.574,7);step(.08);
+  assert.ok(b.shower&&b.foam<start&&b.foam>0);
+  assert.equal(b.suds.length,1);assert.ok(b.suds[0].x<0);
+  g.drag(1.481,2.17,7);step(.51);assert.equal(b.shower,false);
+  g.drag(.56,1.73,7);assert.ok(b.shower);
   g.up(0,0,true,7);
-  const left=b.foam;step(1);
-  assert.ok(b.shower<.001&&!b.auto&&b.held===null);
+  const left=b.foam;step(5);
+  assert.ok(!b.shower&&b.held===null);
   assert.equal(b.foam,left);assert.equal(g.score,0);
-  tool('rinse',8);g.drag(0,1.72,8);step(3);
-  assert.equal(g.score,1);assert.equal(b.tool,'wash');
-  g.up(0,1.72,false,8);tool('wash',9);g.endGame();g.up(0,.8,false,9);step(.34);
+  tool('rinse',8);g.drag(-.671,1.574,8);step(.3);
+  assert.equal(g.score,0);assert.equal(b.foam,0);assert.equal(b.tool,'rinse');
+  g.up(-.671,1.574,false,8);assert.ok(!b.shower);
+  g.down(0,1.17,9);assert.ok(b.shower);
+  g.endGame();g.up(0,.8,false,9);step(.34);
   assert.equal(g.driver,null);assert.equal(g.response,null);assert.equal(g.name,'idle');
-  assert.equal(g.bathTool('style',0,.8,1),false);
+  assert.ok(!b.held&&!b.shower);assert.equal(g.bathTool('style',0,.8,1),false);
+});
+
+test('soap near the eyes makes Crest squint and sneeze without cleaning the rest of the coat',()=>{
+  for(const hz of [20,30,60,120])for(const calm of [false,true]){
+    const {g,b,step,tap,events}=bath(hz,calm);
+    b.choose('wash');tap(-.579,1.763);
+    const dab=structuredClone(b.suds[0]);
+    tap(.385,1.167);step(.114);
+    const before=b.foam;
+    assert.ok(b.squint&&g.pose.open<.1);
+    step(1.039-b.sniff);
+    assert.ok(b.flecks.length>0&&b.flecks.length<=(calm?4:12));
+    assert.deepEqual(b.suds[0],dab);assert.ok(b.foam<before&&b.foam>0);
+    assert.ok(g.pose.open<.4);
+    assert.equal(b.tool,'wash');assert.equal(g.score,0);assert.equal(g.name,'watch');
+    step(1.04);assert.equal(b.flecks.length,0);
+    assert.equal(b.squint,false);assert.ok(!b.shower);
+    assert.ok(!events.some(([k,v])=>k==='spawn'&&v==='star'));
+    tap(.389,1.16);step(2);
+    assert.equal(events.filter(([k,v])=>k==='say'&&v==='achoo').length,1);
+    b.choose('rinse');g.down(.365,1.17);step(.196);
+    assert.ok(b.shower&&g.pose.open<.01);g.up(.365,1.17);
+    step(.37);assert.ok(!b.shower&&g.pose.open<.3);
+    step(.77);assert.ok(!b.squint);
+    assert.deepEqual(b.suds[0],dab);
+  }
+});
+
+test('rinsing the nose before the tickle builds cancels the sneeze',()=>{
+  const {g,b,tap,step,events}=bath();
+  b.choose('wash');tap(.005,1.05);step(.156);
+  assert.ok(b.sniff<0);
+  b.choose('rinse');tap(.005,1.05);step(2.4);
+  assert.equal(g.score,0);
+  assert.ok(!events.some(([k,v])=>k==='say'&&v==='achoo'));
+  assert.ok(!b.foam&&!b.flecks.length);
 });
 
 test('the duck bobs, coasts and draws a look, a splash and shake stay bounded on a busy phone',()=>{
@@ -123,20 +206,22 @@ test('the duck bobs, coasts and draws a look, a splash and shake stay bounded on
     assert.ok(b.duckX>x&&b.drops.length>0);
     assert.ok(events.some(([k,v])=>k==='clip'&&v==='peep'));
     step(.9);tap(0,-.12);assert.ok(b.splash>0);
-    stroke();const style=b.hair;
+    stroke();b.choose('style');tap(0,2.1);const style=b.hair;
     g.shake('light');assert.notEqual(b.hair,style);
+    b.choose('wash');
     for(let i=0;i<118;i++){
       if(i%11===0)g.shake('light');
-      else b.wash(.4,1.6,.02);
+      else tap(.843*Math.sin(i*.204),1.534+.244*Math.sin(i*.683));
       step(.036);
       assert.ok(Math.abs(b.duckX)<=1.256);
-      assert.ok(b.suds.length<=28&&b.bubbles.length<=(calm?6:15)&&b.drops.length<=(calm?10:43));
+      assert.ok(b.suds.length<=56&&b.bubbles.length<=(calm?6:15)&&b.drops.length<=(calm?10:43));
       const p=solveRig(g.pose);
       assert.ok(p.arms.every(arm=>arm.b.every(Number.isFinite)));
     }
     assert.equal(g.score,0);
+    const kept=structuredClone(b.suds);
     step(8);
-    assert.equal(b.suds.length,0);assert.equal(b.drops.length,0);
+    assert.deepEqual(b.suds,kept);assert.equal(b.drops.length,0);
     assert.ok(b.bubbles.length<=7);
   }
 });

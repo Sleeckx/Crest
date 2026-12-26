@@ -1,6 +1,7 @@
 import {PI,TAU,sin,cos,min,max,ramp,mix,clamp,abs} from './math.js';
 import {sticker,sparkle,shadow,oval} from './effects.js';
 import {projectPoint} from './rig.js';
+import {coatFrame} from './bath.js';
 
 // The moving highlights cost one small sprite each, even with a full
 // crown of foam. Drawing with local coordinates keeps snapshots sharp.
@@ -167,38 +168,46 @@ const shapes={
   heart:[[0,.219,.246],[0,.448,.401],[-.212,.592,.374],[.212,.592,.374],[-.318,.811,.309],[.318,.811,.309]]
 };
 const caps=new Map();
-function foamCap(c,style,t,wiggle,small){
-  if(!small)shadow(c,0,-.091,.909,.328,.429,'#54458a');
-  for(const [x,y,r] of shapes[style]){
-    bead(c,x,-y+.023*sin(3.2*t+6*x)*wiggle,r);
+function foamCap(c,style,t,wiggle,small,locks){
+  const left=locks?.[0]??1,center=locks?.[1]??1,right=locks?.[2]??1;
+  const fullness=x=>x<-.221?left:x>.221?right:center;
+  if(!small)shadow(c,0,-.091,.909,.328,.143*(left+center+right),'#54458a');
+  for(const [x,y,size] of shapes[style]){
+    const f=fullness(x),r=size*Math.sqrt(f),top=-y*f;
+    if(!f)continue;
+    bead(c,x,top+.023*sin(3.2*t+6*x)*wiggle,r);
     if(!small&&r>.233){
-      bead(c,x+r*.552,-y-r*.376,r*.32);
-      bead(c,x-r*.559,-y-r*.418,r*.26);
+      bead(c,x+r*.552,top-r*.376,r*.32);
+      bead(c,x-r*.559,top-r*.418,r*.26);
     }
   }
   if(style==='bunny'){
     for(const d of [-1,1]){
-      c.save();c.translate(.429*d,-.867);c.rotate(d*.177);
+      const f=fullness(d);
+      if(!f)continue;
+      c.save();c.translate(.429*d,-.867*f);c.scale(1,f);c.rotate(d*.177);
       oval(c,0,0,.096,.292,glaze(c,-.301,.301,'#fff2ff','#ffbfde','#ffe6f4'));
       c.restore();
     }
   }
   if(style==='buns'){
-    for(const d of [-1,1])heart(c,d*.571,-.338,.142);
+    for(const d of [-1,1])if(fullness(d))heart(c,d*.571,-.338*fullness(d),.142*fullness(d));
   }
-  if(style==='heart')heart(c,0,-.638,.388);
+  if(style==='heart'&&center)heart(c,0,-.638*center,.388*center);
   for(let i=0;i<13;i++){
     const x=(i-6)*.124;
-    const y=.246-.461*x*x+.031*sin(4.57*i+.913*t);
-    bead(c,x,-y,.171+.052*sin(5.067*i));
-    if(i%3===0)bead(c,x+.026,.098-y,.094);
+    const f=fullness(x);
+    if(!f)continue;
+    const y=(.246-.461*x*x+.031*sin(4.57*i+.913*t))*f;
+    bead(c,x,-y,(.171+.052*sin(5.067*i))*Math.sqrt(f));
+    if(i%3===0)bead(c,x+.026,.098-y,.094*f);
   }
 }
 function hairstyle(c,g,b,small){
-  if(b.foam<.004)return;
+  if(!b.crown)return;
   const p=g.pose,o=projectPoint(p,0,.769,.491),t=b.time;
   const style=b.hair;
-  const amount=ramp(0,.55,b.foam),full=ramp(.073,.986,b.foam);
+  const amount=ramp(0,.55,b.crown),full=ramp(.073,.986,b.crown);
   const a=1-ramp(.0,.45,t-b.lastStyle);
   const spring=g.calm?1:1-.091*a*cos(23*(t-b.lastStyle));
   const move=g.calm?.21:1;
@@ -207,8 +216,8 @@ function hairstyle(c,g,b,small){
   c.rotate(-p.tilt);
   c.scale((.452+.583*amount)*spring,.321+.646*full+.05*amount+b.height*full);
   c.transform(1,0,-b.bend-.05*move*sin(t*4.623)*b.wiggle,1,0,0);
-  c.globalAlpha=amount;
-  if(small){
+  c.globalAlpha=.88+.12*amount;
+  if(small&&b.locks.every(f=>f===1)){
     // Five silhouettes share the same live scale, bend and spring. At
     // low detail paint the tiny individual beads only once per style.
     if(!caps.has(style)){
@@ -220,24 +229,27 @@ function hairstyle(c,g,b,small){
       caps.set(style,tile);
     }
     c.drawImage(caps.get(style),-152/128,-192/128,304/128,240/128);
-  }else foamCap(c,style,t,move*b.wiggle,false);
+  }else foamCap(c,style,t,move*b.wiggle,small,b.locks);
   c.scale(.5,.5);
   for(const [x,y] of [[-.681,.467],[.16,.403],[.623,.189],[-.36,.063]]){
     const glow=.5+.5*sin(t*3.21+6.46*x);
+    if(b.locks[x<-.221?0:x>.221?2:1]<.8)continue;
     sparkle(c,2*x,-2*y,.108+.047*glow,'#ffffff',.32+.68*glow);
   }
   c.restore();
 }
 function water(c,b,art,small){
-  const t=b.time,x=b.waterX,y=-b.waterY;
-  c.save();c.globalAlpha=b.shower;
-  sticker(c,art.shower,x+.091,y-.327,.924,-.536);
+  // The spray ends at the fingertip. Leave space for the handle even
+  // above a tall hairstyle on a short phone.
+  const t=b.time,x=b.x,y=-b.y;
+  const top=max(y-.737,.449-b.p.stage.ceiling);
+  const shift=clamp(x,-1.15,1.15);
+  sticker(c,art.shower,shift+.091,top,.924,-.536);
   const streams=small?2:3,dots=small?1:3;
   c.beginPath();
   for(let i=-streams;i<=streams;i++){
-    const dx=.156*i/streams,startX=x+dx,startY=y+.056;
-    const length=min(1.05,max(.399,b.waterY-1.715)+.092*cos(t*12+i));
-    const endX=x+dx*2.368,endY=startY+length;
+    const dx=.156*i/streams,startX=shift+dx,startY=top+.052;
+    const endX=x+dx*2.39,endY=y+.036*cos(t*12+i);
     c.moveTo(startX,startY);c.lineTo(endX,endY);
     for(let j=0;j<dots;j++){
       const k=(j/dots+t*2.918+i*.571+10)%1;
@@ -245,29 +257,28 @@ function water(c,b,art,small){
     }
   }
   stroke(c,.038,'#77c0ec9e');stroke(c,.017,'#ecffffdc');
-  c.restore();
 }
 export function bathView(c,g,s,art,photo=false){
   const b=g.play.extra,t=b.time,u=s.u;
   const small=!photo&&g.fx.density<.54;
   c.save();c.translate(s.cx,s.floor);c.scale(u,u);
   tub(c,b,small);
-  // Protect the live face through head turns and leans. Account for the
-  // whole bead so its edge can't hide an eye while sliding down the coat.
-  const p=g.pose,face=projectPoint(p,0,.022,.822);
-  const a=cos(p.tilt),v=sin(p.tilt);
-  const clear=(x,y,r)=>{
-    const dx=x-face.x,dy=y-face.y-p.air;
-    const u=abs(dx*a+dy*v),h=dy*a-dx*v;
-    const edge=max(u-.804,(h>0?h-.447:-h-.394)+max(u-.484,0)*.463);
-    return ramp(r-.027,r+.077,edge);
-  };
+  const face=coatFrame(g.pose);
+  c.save();
+  c.translate(face.x,-face.y);
+  c.rotate(-g.pose.tilt);
   for(const soap of b.suds){
-    const x=soap.x+.032*sin(4.15*soap.age),y=soap.y;
-    const alpha=clear(x,y,soap.r);
-    if(!alpha)continue;
-    bead(c,x,-y,soap.r*ramp(0,.16,soap.age)*(1-ramp(5.97,7.47,soap.age)),'foam',.96*alpha);
+    const age=t-soap.at;
+    const size=.64+.57*ramp(0,.16,age)+.071*sin(age*4.5);
+    const r=soap.r*size*(.789+.436*ramp(0,.19,soap.amount));
+    const {x,y}=soap;
+    bead(c,x,-y,r);
+    if(!small){
+      bead(c,x-.752*r,-y-.358*r,r*.55);
+      bead(c,x+.588*r,-y+.624*r,r*.42);
+    }
   }
+  c.restore();
   hairstyle(c,g,b,small);
   const direction=b.duckX>0?1:-1;
   c.save();c.translate(b.duckX,-b.duckY);
@@ -278,17 +289,20 @@ export function bathView(c,g,s,art,photo=false){
   c.restore();
   for(const bbl of b.bubbles){
     const a=ramp(0,.26,bbl.age)*(1-ramp(bbl.life-.32,bbl.life,bbl.age));
-    bead(c,bbl.x,-bbl.y,bbl.r*a,'film',.098+.886*clear(bbl.x,bbl.y,bbl.r));
+    // Let floating bubbles drift past without hiding an eye or a smile.
+    const dx=bbl.x-face.x,dy=bbl.y-face.y;
+    const x=abs(dx*face.a+dy*face.b),h=dy*face.a-dx*face.b;
+    const edge=max(x-.804,(h>0?h-.447:-h-.394)+max(x-.484,0)*.463);
+    bead(c,bbl.x,-bbl.y,bbl.r*a,'film',.098+.886*ramp(bbl.r-.027,bbl.r+.077,edge));
   }
   for(const d of b.drops)bead(c,d.x,-d.y,d.r,'water',1-ramp(.49,.966,d.age));
-  if(b.shower>.03)water(c,b,art,small);
-  const sponge=b.held==='wash'||(!b.held&&b.scrub>0&&!g.tingle&&!g.response?.ticklish);
-  if(sponge&&b.y>-.68){
-    const x=clamp(b.x,-1.392,1.392),y=-b.y;
-    const opacity=b.held?1:ramp(.17,1,b.scrub);
-    if(!small)shadow(c,x,y+.094,.33,.15,.317*opacity,'#543466');
-    sticker(c,art.sponge,x,y,.681,.221+.173*sin(17*t),opacity);
-    for(let i=0;i<4;i++)bead(c,x+.18+.047*i,y+.131-.074*i,.042+.035*cos(7*t+i),'foam',opacity);
+  for(const d of b.flecks)bead(c,d.x,-d.y,d.r,'foam',1-ramp(.38,.866,d.age));
+  if(b.shower)water(c,b,art,small);
+  if(b.held==='wash'){
+    const x=b.x,y=-b.y;
+    if(!small)shadow(c,x,y+.094,.33,.15,.317,'#543466');
+    sticker(c,art.sponge,x,y,.681,.221+.173*sin(17*t));
+    for(let i=0;i<4;i++)bead(c,x+.18+.047*i,y+.131-.074*i,.042+.035*cos(7*t+i));
   }
   if(b.held==='style'&&b.y>.269)sticker(c,art.comb,b.x,-b.y,.598,-.67+.12*sin(12*t));
   c.restore();

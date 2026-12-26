@@ -177,6 +177,7 @@ export class Game {
     if(!['idle','wake'].includes(name))this.buzz();
   }
   release(){
+    if(this.mode==='bath'&&this.driver!==null)this.play.extra.up(0,0,true);
     this.jam?.release(true);
     this.jam?.pointers?.clear();
     this.peek.reset();
@@ -293,7 +294,8 @@ export class Game {
     this.attend();
     this.look(x,y,false);
     if(!petOnly&&this.peek.down(x,y,id,hit,size))return;
-    if(!petOnly&&this.gameActive&&(!hit||this.play.overToy(x,y))){
+    const bathBusy=this.mode==='bath'&&this.driver!==null;
+    if(!petOnly&&this.gameActive&&(!hit||!bathBusy&&this.play.overToy(x,y))){
       if(this.driver!==null&&this.driver!==id)return false;
       this.driver=id;this.toyDown(x,y);return;
     }
@@ -426,7 +428,6 @@ export class Game {
       if(!d.layered&&this.name==='cuddle')this.rub(d);
     }
     if(d.layered){
-      if(this.mode==='bath'&&!d.petOnly&&d.distance>.098)this.play.extra.stroke(x,y,movement);
       if(d.distance>(d.pad?.066:.192)&&!d.ticklish)this.rub(d);
     }else if(this.name==='lift'&&d.swing)this.wiggle(d,x,y);
     else if(d.groundStart&&y-d.y>(d.pad?.687:.424)&&y-d.y>abs(x-d.x)*.58&&d.distance<2.48){

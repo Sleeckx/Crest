@@ -67,7 +67,7 @@ try {
         const b=g.play.extra;
         b.down(-.94,-1,'wash');
         for(const x of [-.61,.62,-.51,.49])b.drag(x,1.617);
-        b.up();b.choose('style');
+        b.up();b.choose('style');b.down(0,2.1);b.up();
       }
       const frame=()=>new Promise(r=>requestAnimationFrame(r));
       const init=await frame();
@@ -85,8 +85,10 @@ try {
         if(play&&name==='bath'&&t>=next){
           const bath=g.play.extra;
           if(beat===0)bath.duck();
-          else if(beat<3)bath.choose('style');
-          else if(beat===3)bath.choose('rinse');
+          else if(beat<3){bath.down(0,2.1);bath.up()}
+          else if(beat===3){bath.choose('rinse');bath.down(-.78,1.966)}
+          else if(beat<7)bath.drag(-.78+.504*(beat-3),1.966);
+          else if(beat===7)bath.up();
           beat++;next=t+369;
         }
         const prev=t;t=await frame();
