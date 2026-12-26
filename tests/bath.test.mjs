@@ -51,6 +51,101 @@ test('buttons and keyboard only toggle a tool, including while the tub is clean'
   assert.equal(g.score,0);
 });
 
+test('a bath touch owns the whole stroke without starting a pat, pinch, foot tickle or gaze follow',()=>{
+  for(const [x,y,tool] of [[-.5,.2],[1.08,.226],[-1.11,.53],[.08,1.3,'wash'],
+      [.738,2.32,'wash'],[.122,2.489,'wash'],[0,1.54,'style'],[.36,1.26,'rinse']]){
+    const {g,b,step,events}=bath();
+    if(tool)b.choose(tool);
+    const before=g.pointer;
+    g.down(x,y,34);assert.equal(g.driver,34,[x,y,tool].join());
+    assert.equal(g.pointer,before);
+    for(const n of [1,-1,1,-1]){
+      g.drag(n*.326,.827,34);step(.09);
+      assert.equal(g.response,null);assert.equal(g.pointer,before);
+    }
+    g.up(.3,.751,false,34);
+    assert.equal(g.driver,null);assert.equal(g.memory.cuddles,0);
+    assert.ok(!events.some(([k,v])=>k==='caress'&&v||k==='pet'));
+    assert.equal(b.held,null);assert.ok(!b.shower);
+  }
+});
+
+test('the porcelain, empty space and the edges of the toolbar never splash or tickle hidden feet',()=>{
+  for(const [x,y] of [[0,-.35],[-1.16,-.23],[1.52,.07],[0,-1.23],[-.81,-2.16],[.27,-.8]]){
+    const {g,b,step,events}=bath();
+    assert.equal(g.down(x,y,4),false);
+    g.drag(.34,1.16,4);step(.45);g.up(.34,1.16,false,4);
+    assert.ok(!b.splash&&!g.response&&!b.held&&!b.drops.length);
+    assert.equal(g.driver,null);assert.equal(g.pointer,null);
+    assert.equal(g.play.userPlays,0);
+    assert.ok(!events.some(([k])=>k==='say'||k==='caress'));
+  }
+  const {g,b,tap}=bath();
+  assert.equal(g.foot(.85,.25),0);
+  assert.equal(g.hit(.85,.25),false);
+  b.bubbles.length=0;
+  tap(0,.134);assert.ok(b.splash>0);
+  tap(.79,.49);assert.ok(b.popAt>0&&!g.response); // A bubble on the crest of the wave.
+  tap(.58,.55);assert.ok(g.response&&!g.response.pad);
+});
+
+test('a second finger cannot touch through bath objects while a tool is active',()=>{
+  for(const tool of ['wash','style','rinse']){
+    const {g,b,step,events}=bath();
+    b.choose(tool);g.down(.34,1.31,7);step(.19);
+    const target=[b.x,b.y],p=g.pointer;
+    const points=[[.34,1.31],[.92,.166],[0,.103],[b.duck.x,b.duck.y],[0,-.06]];
+    if(tool==='rinse')points.push([.29,1.65],[.42,2.04],[b.showerX+.36,b.showerY+.25]);
+    for(const [x,y] of points){
+      assert.equal(g.down(x,y,8),false,tool+' '+[x,y]);
+      g.drag(-.48,.8,8);step(.31);g.up(-.48,.8,false,8);
+      assert.equal(g.driver,7);assert.equal(b.held,tool);
+      assert.deepEqual([b.x,b.y],target);assert.equal(g.pointer,p);
+      assert.equal(g.response,null);assert.equal(g.memory.cuddles,0);
+    }
+    assert.ok(!events.some(([k])=>k==='caress'||k==='pet'));
+    g.down(-.32,.81,12);
+    for(const x of [.05,-.27,.12,-.29]){g.drag(x,.81,12);step(.055)}
+    assert.ok(g.response?.ticklish);assert.equal(g.driver,7);
+    g.up(.34,1.31,false,7);assert.equal(g.driver,null);
+    assert.ok(g.responding);assert.ok(!b.held&&!b.shower);
+    g.up(-.29,.81,false,12);assert.equal(g.memory.cuddles,1);
+  }
+});
+
+test('the duck’s bill, a floating bubble and leftover suds shield the underlying fur during a wash',()=>{
+  const {g,b,step}=bath();
+  b.duck.x=-.52;b.duck.y=.62;b.duck.facing=-1;
+  b.choose('wash');g.down(-.44,1.56,1);
+  b.bubbles.length=0;
+  b.blob(.61,1.72);
+  Object.assign(b.bubbles[0],{age:.51,r:.135});
+  b.suds.push({x:.49,y:-.09,r:.146,amount:.13,at:-.1});
+  for(const [x,y] of [[-.25,.62],[.61,1.72],[.49,.936]]){
+    assert.ok(g.hit(x,y));
+    assert.equal(g.down(x,y,2),false);
+    assert.ok(!g.responding&&!g.touch);
+    assert.equal(g.driver,1);
+  }
+  g.up(-.44,1.56,false,1);
+  assert.equal(g.driver,null);
+  step(.08);
+  assert.ok(!g.response&&b.bubbles.length===1);
+});
+
+test('a tap on cheek foam pops it before the two-finger squeeze can see it',()=>{
+  const {g,b,step}=bath();
+  b.bubbles.length=0;
+  b.suds.push({x:.64,y:-.04,r:.15,amount:.13,at:-.1});
+  g.down(-.64,.966,1);
+  assert.ok(g.response?.cheek);
+  g.down(.64,.966,2);step(.08);
+  assert.equal(g.driver,2);assert.equal(b.suds.length,0);
+  assert.equal(g.response.id,1);assert.ok(!g.response.pinch);
+  g.up(.64,.966,false,2);g.up(-.64,.966,true,1);
+  assert.equal(g.driver,null);assert.equal(g.response,null);
+});
+
 test('only a manual scrub and rinse earns one bath, restores the outfit and remembers the duck',()=>{
   for(const hz of [20,30,60,120])for(const calm of [true,false]){
     const {g,b,step,stroke,events}=bath(hz,calm);

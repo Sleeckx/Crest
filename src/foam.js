@@ -42,7 +42,7 @@ export function filmAlpha(v,face){
   const dx=v.x-face.x,dy=v.y-face.y;
   const x=abs(dx*face.a+dy*face.b),h=dy*face.a-dx*face.b;
   const edge=max(x-.804,(h>0?h-.447:-h-.394)+max(x-.484,0)*.463);
-  return .098+.886*ramp(v.r-.027,v.r+.077,edge);
+  return .984*ramp(v.r-.027,v.r+.077,edge);
 }
 
 // Keep the decorative bubbles separate from the soap on the coat.
@@ -72,14 +72,13 @@ export function rimScale(v,t){
 
 // A tap on an exposed bubble should never tickle through it. Conversely,
 // fading bubbles passing across an eye must not steal a cheek squeeze.
-export function foamAt(b,x,y,face){
+export function foamAt(b,x,y,face,usingTool=false){
   const padding=clamp(10/b.p.stage.u,.069,.128);
-  const tool=b.tool&&b.inReach(x,y);
   let hit,best=Infinity;
-  if(!tool){
+  if(!usingTool){
     for(const v of b.bubbles){
       const r=filmSize(v);
-      if(r<.03||filmAlpha(v,face)<.29)continue;
+      if(r<.003||filmAlpha(v,face)<=.005)continue;
       const d=hypot(x-v.x,y-v.y);
       if(d<best&&d<r+padding){
         hit={film:v,x:v.x,y:v.y,r};best=d;
@@ -87,16 +86,16 @@ export function foamAt(b,x,y,face){
     }
     if(hit)return hit;
   }
-  if(y<.56&&y>-.2){
+  if(y<.62&&y>-.2){
     // Occluded bubbles are beneath the top layer of each bank.
     for(let i=b.rim.length-1;i>=0;i--){
       const v=b.rim[i],r=v.r*rimScale(v,b.time);
-      if(r<.023||abs(x-v.x)>r+.043)continue;
+      if(r<.003||abs(x-v.x)>r+.043)continue;
       const h=rimY(v,b.time,b);
       if(hypot(x-v.x,y-h)<r+.043)return {rim:v,x:v.x,y:h,r};
     }
   }
-  if(tool||!b.hasFoam)return;
+  if(usingTool||!b.hasFoam)return;
   if(b.crown){
     const f=hairFrame(b),a=cos(f.angle),s=sin(f.angle);
     const dx=x-f.x,dy=y-f.y;
@@ -120,7 +119,7 @@ export function foamAt(b,x,y,face){
   for(const v of b.suds){
     const cx=face.x+v.x*face.a-v.y*face.b,cy=face.y+v.x*face.b+v.y*face.a;
     const d=hypot(cx-x,cy-y),r=tuftRadius(b,v);
-    if(d<best&&d<r+.055){
+    if(d<best&&d<r+max(.055,r*.39)){
       hit={tuft:v,x:cx,y:cy,r};best=d;
     }
   }

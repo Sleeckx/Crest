@@ -105,7 +105,10 @@ async function init(){
   function move(e) {
     const {x,y}=stage.point(e.clientX,e.clientY);
     if(active.has(e.pointerId))game.drag(x,y,e.pointerId);
-    else if(!active.size&&e.pointerType!=='touch'&&!ui.open)game.look(x,y);
+    else if(!active.size&&e.pointerType!=='touch'&&e.currentTarget===touch&&!ui.open){
+      if(game.mode==='bath'&&(game.play.extra.targetAt(x,y)||!game.hit(x,y)))return;
+      game.look(x,y);
+    }
   }
   function up(e,cancel=false) {
     if(!active.delete(e.pointerId))return;

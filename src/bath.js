@@ -82,12 +82,37 @@ export class Bath {
   }
   get shower(){return this.held==='rinse'}
   get hasFoam(){return !!(this.crown||this.suds.length)}
-  onPet(x,y){return y>.387&&y<2.422&&abs(x)<1.12-.43*ramp(1.48,2.38,y)}
-  over(x,y){
-    return this.duck.hit(x,y)||y<.418||this.tool&&this.inReach(x,y)||!!foamAt(this,x,y,coatFrame(this.g.pose));
+  get showerX(){return clamp(this.x,-1.15,1.15)}
+  get showerY(){return min(this.y+.737,this.p.stage.ceiling-.449)}
+  covers(x,y){
+    // Leave the rest of the exposed coat available for a second finger.
+    if(this.held==='wash'||this.held==='style')return hypot(x-this.x,y-this.y)<.388;
+    if(!this.shower)return false;
+    const dx=x-this.showerX;
+    return y>=this.y-.07&&y<=this.showerY+.055&&abs(x-this.x)<.412||
+      y>=this.showerY-.224&&y<=this.showerY+.32&&dx>-.336&&dx<.545;
+  }
+  targetAt(x,y){
+    // Pick a single foreground target before considering pet gestures.
+    // Once a tool is in use, its button is still selected, but the
+    // other finger is touching the scene, not holding another tool.
+    const available=this.g.driver===null;
+    const tool=available&&this.tool;
+    if(!available&&this.covers(x,y))return 'blocked';
+    const foam=foamAt(this,x,y,coatFrame(this.g.pose),tool&&this.inReach(x,y));
+    if(this.duck.hit(x,y,!!foam))return 'duck';
+    if(foam)return foam;
+    if(y<.44){
+      // The bowl curves upwards at the edges. Its front, the floor
+      // and the labels below the tub are outside the water.
+      return abs(x)<1.42&&y>-.13+.144*x*x?'water':'blocked';
+    }
+    if(tool)return 'tool';
+    return null;
   }
   inReach(x,y){
-    return this.onPet(x,y)||this.tool!=='wash'&&y>.408&&y<3.319&&abs(x)<1.264;
+    return y>.387&&y<2.422&&abs(x)<1.12-.43*ramp(1.48,2.38,y)||
+      this.tool!=='wash'&&y>.408&&y<3.319&&abs(x)<1.264;
   }
   guide(){
     this.p.guide(!this.tool?pickTool:this.tool==='wash'?(this.ready?ready:wash):
@@ -234,18 +259,17 @@ export class Bath {
     g.fx.spawn('ring',x,y,1,clamp(.17+1.79*r,.32,.82));
     g.fx.spawn('twinkle',x,y,4,.526);
     g.buzz(0);
-    if(!this.squint&&this.sniff>1.6&&!g.responding){
-      g.animator.jiggle(.254);
-      if(this.popRun>=3&&this.time>=this.p.nextSound){
-        g.laugh(.51,.198);this.p.nextSound=this.time+1.348;this.popRun=0;
-      }
+    if(this.popRun>=3&&this.time>=this.p.nextSound&&!this.squint&&this.sniff>1.6&&!g.responding){
+      g.laugh(.51,.198);this.p.nextSound=this.time+1.348;this.popRun=0;
     }
   }
-  down(x,y,tool){
+  down(x,y,target=this.targetAt(x,y)){
+    if(!target||target==='blocked')return;
     this.duck.stop();
     this.x=x;this.y=y;this.p.userPlays++;
     this.tracking=false;this.button=null;this.moved=false;
-    if(tool){
+    if(tools.includes(target)){
+      const tool=target;
       // A button tap selects or puts away. Dragging even the selected
       // tool straight onto Crest is a stroke, never a toggle-off.
       this.button=tool;this.previous=this.tool;
@@ -254,20 +278,18 @@ export class Bath {
       this.tracking=true;
       return;
     }
-    const foam=foamAt(this,x,y,coatFrame(this.g.pose));
-    if(this.duck.hit(x,y,!!foam)){
+    if(target==='duck'){
       this.held='duck';this.duck.grab();return;
     }
-    if(foam){this.pop(foam);return}
-    if(this.tool&&this.inReach(x,y)){
+    if(target==='tool'){
       this.tracking=true;this.use(x,y);return;
     }
-    if(y<.44){
+    if(target==='water'){
       this.splash=1;this.bob=1;
       this.spray(x,.426,13);this.g.sound.clip('froth',.178,.919);
       this.g.sound.bubble(.28);this.p.watch(x,.61);
       if(this.time>=this.p.nextSound){this.p.nextSound=this.time+1.31;this.g.laugh(.676,.259)}
-    }else if(this.tool)this.tracking=true;
+    }else this.pop(target);
   }
   use(x,y){
     if(!this.inReach(x,y)){
@@ -412,7 +434,7 @@ export class Bath {
     if(this.glee>2&&this.p.text===clean)this.guide();
     if(this.held==='duck'||t<this.duck.quack+1.186&&!this.tracking)this.p.watch(this.duck.x,this.duck.y,.948);
     else if(this.shower)this.p.watch(this.x,this.y);
-    else if(this.scrub||this.held)this.p.watch(this.x,this.y,.711);
+    else if(this.held)this.p.watch(this.x,this.y,.711);
     if(t>this.nextBubble){
       this.blob(rand(-1.312,1.312),.371);this.nextBubble=t+rand(.593,1.388);
     }

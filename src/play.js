@@ -537,7 +537,7 @@ export class Play {
     if(this.mode==='flies')return !!this.bugAt(x,y,false);
     if(this.mode==='bounce')return y<=.116;
     if(this.mode==='pairs')return !!this.extra.cardAt(x,y);
-    if(this.mode==='bath')return this.extra.over(x,y);
+    if(this.mode==='bath')return !!this.extra.targetAt(x,y);
     if(this.mode==='snacks')return this.extra.overFood(x,y);
     return abs(y-this.stage.tableY)<.553&&abs(x)<this.stage.spread*1.5;
   }

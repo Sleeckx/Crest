@@ -250,6 +250,7 @@ export class Game {
   }
   // Match each actual pad in the rendered pose, including kicks and turns.
   foot(x,y){
+    if(this.mode==='bath')return 0; // Both feet are hidden inside the tub.
     const p=solveRig(this.pose),px=(x-this.shownX)/this.petScale,py=(y-p.air-this.pathY)/this.petScale;
     let closest=1,side=0;
     for(let i=0;i<2;i++){
@@ -262,10 +263,11 @@ export class Game {
     return side;
   }
   hit(x,y) {
+    if(this.mode==='bath'&&y<.44)return false;
     const px=(x-this.shownX)/this.petScale,py=(y-this.pose.air-this.pathY)/this.petScale;
     const body=(px/1.065)**2+((py-this.pose.bodyY)/1.045)**2<1;
     const crown=(hornsOf(this.memory)==='classic'||coversHorns(this.hat))&&py>1.632&&py<2.538&&abs(px)<.77;
-    const foot=py<.582&&py>-.095&&abs(px)<1.17;
+    const foot=this.mode!=='bath'&&py<.582&&py>-.095&&abs(px)<1.17;
     if(body||crown||foot||this.foot(x,y))return true;
     const p=solveRig(this.pose);
     for(let i=0;i<2;i++){
@@ -279,6 +281,14 @@ export class Game {
   // A toy and a caress can each have a finger. Keep the owner until
   // release, even if a card flips or Crest crosses under a moving toy.
   down(x,y,id=0,petOnly=false,size=0) {
+    // Resolve the foreground before a second finger can start a squeeze.
+    // A busy bath object still shields the part of Crest behind it.
+    const bath=this.mode==='bath'?this.play.extra:null;
+    if(bath){
+      const target=bath.targetAt(x,y);
+      if(target)return !petOnly&&this.bathTool(target,x,y,id);
+      if(!this.hit(x,y))return false;
+    }
     if(pinch(this,x,y,id))return;
     if(this.touch&&this.name!=='lift'||this.responding&&this.response.pinch)return false;
     if(!petOnly&&['invite','solo','fetch'].includes(this.name)){
@@ -288,14 +298,13 @@ export class Game {
         return;
       }
     }
-    const hit=this.hit(x,y);
+    const hit=!!bath||this.hit(x,y);
     const answer=this.name==='chat'&&this.action.time>.712;
     if(petOnly&&!hit)return false;
     this.attend();
     this.look(x,y,false);
     if(!petOnly&&this.peek.down(x,y,id,hit,size))return;
-    const bathBusy=this.mode==='bath'&&this.driver!==null;
-    if(!petOnly&&this.gameActive&&(!hit||!bathBusy&&this.play.overToy(x,y))){
+    if(!petOnly&&!bath&&this.gameActive&&(!hit||this.play.overToy(x,y))){
       if(this.driver!==null&&this.driver!==id)return false;
       this.driver=id;this.toyDown(x,y);return;
     }
@@ -318,7 +327,7 @@ export class Game {
       this.name==='lift'||this.name==='roll'||this.name==='dizzy'||tricks.includes(this.name);
     const foot=this.foot(x,y);
     const height=(y-this.pose.air-this.pathY)/this.petScale;
-    const pad=!!foot||(height<.478&&abs(x-this.shownX)>.435*this.petScale);
+    const pad=!!foot||(this.mode!=='bath'&&height<.478&&abs(x-this.shownX)>.435*this.petScale);
     const head=height>1.47;
     const d={id,layered,music,petOnly,answer,x,y,px:x,py:y,first:this.firstTap,dx:x-this.x,time:this.clock,side:foot||(x>this.shownX?1:-1),pad,head,
       laughAt:0,lastLaugh:-5,laughs:0,lastRub:0,
@@ -393,6 +402,7 @@ export class Game {
     w.queued=true;
   }
   drag(x,y,id=0) {
+    if(this.mode==='bath'&&this.driver===id)return this.toyDrag(x,y);
     if(this.responding&&this.response.pinch&&movePinch(this,x,y,id))return;
     if(this.peek.move(x,y,id))return;
     if(this.jam?.pointers?.has(id)){
@@ -451,6 +461,10 @@ export class Game {
     return speed;
   }
   up(x,y,cancel=false,id=0) {
+    if(this.mode==='bath'&&this.driver===id){
+      this.driver=null;
+      return this.toyUp(x,y,cancel);
+    }
     if(this.responding&&this.response.pinch&&letGo(this,cancel,id))return;
     if(this.peek.up(id,cancel))return;
     if(this.jam?.pointers?.delete(id))return;
@@ -1007,10 +1021,10 @@ export class Game {
     this.nextAsk=this.clock+rand(47,97);
     this.begin('idle');this.events.mode?.(this.mode,0);
   }
-  bathTool(tool,x,y,id){
-    if(this.mode!=='bath'||this.driver!==null||this.events.panel?.())return false;
+  bathTool(target,x,y,id){
+    if(this.mode!=='bath'||!target||target==='blocked'||this.driver!==null||this.events.panel?.())return false;
     this.driver=id;
-    this.play.extra.down(x,y,tool);
+    this.play.extra.down(x,y,target);
     return true;
   }
   repeatEcho(){if(this.mode==='echo')this.play.startEcho(true)}

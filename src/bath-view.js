@@ -1,4 +1,4 @@
-import {sin,cos,max,ramp,mix,clamp,abs} from './math.js';
+import {sin,cos,ramp,mix,clamp,abs} from './math.js';
 import {sticker,sparkle,shadow,oval} from './effects.js';
 import {filmAlpha,filmSize,hairFrame,lockAt,rimScale,rimY,shapes,surface,tuftRadius} from './foam.js';
 import {coatFrame} from './bath.js';
@@ -208,8 +208,7 @@ function water(c,b,art,small){
   // The spray ends at the fingertip. Leave space for the handle even
   // above a tall hairstyle on a short phone.
   const t=b.time,x=b.x,y=-b.y;
-  const top=max(y-.737,.449-b.p.stage.ceiling);
-  const shift=clamp(x,-1.15,1.15);
+  const top=-b.showerY,shift=b.showerX;
   sticker(c,art.shower,shift+.091,top,.924,-.536);
   const streams=small?2:3,dots=small?1:3;
   c.beginPath();

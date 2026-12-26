@@ -89,6 +89,15 @@ try{
     assert.equal(await p.textContent('#gameName'),title);
     await checkLayout();await shot('start');
 
+    // The porcelain and the guide sit over the playfield, outside the water.
+    const empty=pt(0,-.34);
+    await p.touchscreen.tap(empty.x,empty.y);
+    await tap('#gameTip');
+    assert.ok(await p.evaluate(()=>{
+      const g=__crest.game,b=g.play.extra;
+      return !b.splash&&!g.response&&!g.touch&&!g.play.userPlays&&g.driver===null;
+    }));
+
     await touch('touchStart',pt(-.63,1.05));
     await touch('touchStart',pt(-.63,1.05),pt(.63,1.05,2));
     await touch('touchMove',pt(-.31,1.05),pt(.31,1.05,2));
@@ -204,11 +213,19 @@ try{
         record.stream.type==='lowpass'&&record.src.buffer.numberOfChannels===1&&record.g.gain.value>.005;
     }));
     await shot('rinse');
+    // A second finger landing on rim foam must not rub the hidden
+    // feet, even if it slides up the belly while the shower is held.
+    await touch('touchStart',pt(-.58,1.659),pt(.89,.22,2));
+    await touch('touchMove',pt(-.58,1.659),pt(.22,.96,2));
+    assert.ok(await p.evaluate(()=>{
+      const {game:g,audio}=__crest;
+      return g.driver!==null&&g.play.extra.shower&&!g.responding&&!g.touch&&!audio.loops.has('purr');
+    }));
     // Chrome can acknowledge the CDP request before the compositor
     // delivers pointercancel. Wait for the DOM event before stepping time.
     await p.evaluate(()=>{window.cancelled=false;document.addEventListener('pointercancel',()=>{window.cancelled=true},{once:true,capture:true})});
     await touch('touchCancel');
-    await p.waitForFunction(()=>window.cancelled,null,{polling:16,timeout:1800});
+    await p.waitForFunction(()=>window.cancelled&&__crest.game.driver===null,null,{polling:16,timeout:1800});
     const interrupted=await advance(.32);assert.equal(interrupted.driver,null);
     assert.equal(interrupted.held,null);assert.ok(!interrupted.shower);
     assert.equal(await running(),false);

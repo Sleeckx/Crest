@@ -21,7 +21,7 @@ export class Duck {
     // Keep a generous grab radius in the clear. Where it overlaps the
     // foam, test the bill, head and body in the duck drawing's 120 px box.
     const dx=x-this.x,dy=this.y-y;
-    if(!overFoam)return hypot(dx,dy)<(this.bath.tool?.251:.372);
+    if(!overFoam)return hypot(dx,dy)<(this.bath.tool?.315:.372);
     if(abs(dx)>.35||abs(dy)>.35)return false;
     const a=this.angle,c=cos(a),s=sin(a),u=dx/this.scaleX;
     const X=60+(u*c+dy*s)*120/.619,Y=60+(dy*c-u*s)*120/.619;
