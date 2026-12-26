@@ -1,5 +1,6 @@
 import {abs,clamp,cos,damp,hypot,max,min,ramp,rand,sin} from './math.js';
 import {Duck} from './duck.js';
+import {foamAt,rimFoam,rimY} from './foam.js';
 import {projectPoint} from './rig.js';
 
 const tools=['wash','style','rinse'];
@@ -52,6 +53,7 @@ export class Bath {
     this.p=play;this.g=play.g;
     this.tool=null;this.held=null;this.tracking=false;this.x=0;this.y=1.6;
     this.suds=[];this.drops=[];this.bubbles=[];
+    this.rim=rimFoam();this.popAt=-4;this.popRun=0;
     this.crown=0;this.locks=[0,0,0];
     this.blinkUntil=-2;this.waterOff=-2;this.sneezeAt=-20;this.nextSneeze=0;
     this.flecks=[];this.sniffSide=1;
@@ -82,7 +84,7 @@ export class Bath {
   get hasFoam(){return !!(this.crown||this.suds.length)}
   onPet(x,y){return y>.387&&y<2.422&&abs(x)<1.12-.43*ramp(1.48,2.38,y)}
   over(x,y){
-    return this.duck.hit(x,y)||y<.418||this.tool&&this.inReach(x,y);
+    return this.duck.hit(x,y)||y<.418||this.tool&&this.inReach(x,y)||!!foamAt(this,x,y,coatFrame(this.g.pose));
   }
   inReach(x,y){
     return this.onPet(x,y)||this.tool!=='wash'&&y>.408&&y<3.319&&abs(x)<1.264;
@@ -204,9 +206,40 @@ export class Bath {
     this.bubbles.push({x,y,vx:rand(-.321,.321),vy:rand(.318,.665),phase:rand(0,6.28),
       age:0,life:rand(1.47,3.74),r:small?rand(.043,.123):rand(.078,.209)});
   }
-  pop(b){
-    this.bubbles.splice(this.bubbles.indexOf(b),1);
-    this.g.sound.bubble(b.r);this.g.fx.spawn('ring',b.x,b.y,1,.48);
+  pop(hit){
+    const {film,rim,tuft,lock,x,y,r}=hit;
+    if(film)this.bubbles.splice(this.bubbles.indexOf(film),1);
+    else if(rim){
+      // Pop a small cluster around a fingertip. A lone gap in a dense
+      // bank would be invisible behind its neighbours.
+      for(const v of this.rim){
+        if(v.refill>this.time)continue;
+        if(v===rim||hypot(x-v.x,y-rimY(v,this.time,this))<max(.103,r*1.14))
+          v.refill=this.time+rand(1.42,2.29);
+      }
+    }else{
+      if(tuft)this.suds.splice(this.suds.indexOf(tuft),1);
+      else{
+        this.locks[lock]=max(0,this.locks[lock]-.5);
+        if(this.locks[lock]<.139)this.locks[lock]=0;
+        if(!this.locks.some(Boolean))this.crown=this.height=this.bendTo=0;
+      }
+      if(!this.hasFoam)this.effort=0;
+      this.guide();
+    }
+    const g=this.g;
+    this.popRun=this.time-this.popAt<.884?this.popRun+1:1;
+    this.popAt=this.time;
+    g.sound.bubble(clamp(r*1.32,.08,.381));
+    g.fx.spawn('ring',x,y,1,clamp(.17+1.79*r,.32,.82));
+    g.fx.spawn('twinkle',x,y,4,.526);
+    g.buzz(0);
+    if(!this.squint&&this.sniff>1.6&&!g.responding){
+      g.animator.jiggle(.254);
+      if(this.popRun>=3&&this.time>=this.p.nextSound){
+        g.laugh(.51,.198);this.p.nextSound=this.time+1.348;this.popRun=0;
+      }
+    }
   }
   down(x,y,tool){
     this.duck.stop();
@@ -224,11 +257,11 @@ export class Bath {
     if(this.duck.hit(x,y)){
       this.held='duck';this.duck.grab();return;
     }
+    const foam=foamAt(this,x,y,coatFrame(this.g.pose));
+    if(foam){this.pop(foam);return}
     if(this.tool&&this.inReach(x,y)){
       this.tracking=true;this.use(x,y);return;
     }
-    const b=this.bubbles.find(b=>hypot(b.x-x,b.y-y)<b.r+.128);
-    if(b){this.pop(b);return}
     if(y<.44){
       this.splash=1;this.bob=1;
       this.spray(x,.426,13);this.g.sound.clip('froth',.178,.919);

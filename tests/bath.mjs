@@ -110,6 +110,25 @@ try{
     const sent=await advance(.694);
     assert.ok(sent.duck.x<-.2&&sent.score===0&&!sent.foam);
 
+    // Pop the foam opposite the duck with a real phone tap. Check
+    // for a gap on every graphics tier, then let the bubbles return.
+    const tub=()=>p.evaluate(()=>{
+      const b=__crest.game.play.extra;
+      return {missing:b.rim.filter(v=>v.refill>b.time).length,splash:b.splash,
+        foam:b.foam,pop:b.popAt,t:b.time,x:b.duck.x};
+    });
+    const rim=await tub();
+    const spot=pt(rim.x>0?-1.203:1.203,.215);
+    await p.touchscreen.tap(spot.x,spot.y);await advance(.118);
+    const popped=await tub();
+    assert.ok(popped.missing>0&&popped.pop>=rim.t);
+    assert.equal(popped.splash,0);assert.equal(popped.foam,0);
+    await shot('pop');
+    await advance(2.94);assert.equal((await tub()).missing,0);
+    const water=pt(0,.088);
+    await p.touchscreen.tap(water.x,water.y);await advance(.06);
+    assert.ok((await tub()).splash>0);
+    await advance(.84);
     const button=name=>'[data-bath='+name+']';
     const select=async name=>{
       await tap(button(name));
@@ -179,7 +198,11 @@ try{
         record.stream.type==='lowpass'&&record.src.buffer.numberOfChannels===1&&record.g.gain.value>.005;
     }));
     await shot('rinse');
+    // Chrome can acknowledge the CDP request before the compositor
+    // delivers pointercancel. Wait for the DOM event before stepping time.
+    await p.evaluate(()=>{window.cancelled=false;document.addEventListener('pointercancel',()=>{window.cancelled=true},{once:true,capture:true})});
     await touch('touchCancel');
+    await p.waitForFunction(()=>window.cancelled,null,{polling:16,timeout:1800});
     const interrupted=await advance(.32);assert.equal(interrupted.driver,null);
     assert.equal(interrupted.held,null);assert.ok(!interrupted.shower);
     assert.equal(await running(),false);

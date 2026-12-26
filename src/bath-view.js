@@ -1,6 +1,6 @@
-import {PI,TAU,sin,cos,min,max,ramp,mix,clamp,abs} from './math.js';
+import {sin,cos,max,ramp,mix,clamp,abs} from './math.js';
 import {sticker,sparkle,shadow,oval} from './effects.js';
-import {projectPoint} from './rig.js';
+import {filmAlpha,filmSize,hairFrame,lockAt,rimScale,rimY,shapes,surface,tuftRadius} from './foam.js';
 import {coatFrame} from './bath.js';
 
 // The moving highlights cost one small sprite each, even with a full
@@ -74,8 +74,7 @@ export function behindTub(c,g,s,simple){
   }
   c.restore();
 }
-// The porcelain, rim and dense banks of suds can be painted once.
-// Keep the water, reflections, duck and every interactive tuft live.
+// The porcelain can be painted once. The foam on top is interactive.
 function basin(c,b,t,small){
   // Two little gold feet, a glazed ceramic basin and a rolled porcelain lip.
   for(const x of [-.874,.874]){
@@ -111,19 +110,12 @@ function basin(c,b,t,small){
   stroke(c,.206,'#519fc9');stroke(c,.179,glaze(c,-.177,.128,'#feffff','#fff9ff','#a2c6fa'));
   c.beginPath();c.moveTo(-1.403,-.246);c.bezierCurveTo(-1.357,.052,1.361,.052,1.403,-.246);
   stroke(c,.037,'#ffffff');
-  for(let i=0;i<24;i++){
-    const x=(i-11.5)*.11;
-    bead(c,x,surface(x,t,b)+.012+.027*cos(i*2.31),.064+.029*sin(i*9.91),i%4?'foam':'film');
-  }
-  for(const side of [-1,1]){
-    for(let i=0;i<9;i++){
-      const d=(i-3)*.073;
-      bead(c,side*(1.008+d),-.223+.077*sin(i*7.72+t*.426),.156+.043*sin(i*4.54));
-    }
-    bead(c,.917*side,-.04,.113);
-    bead(c,side*1.058,-.026,.082);
-    bead(c,side*.859,.061,.064);
-    bead(c,side*.586,-.264+.015*sin(t*4.31),.052,'film');
+}
+
+function rim(c,b){
+  for(const v of b.rim){
+    const scale=rimScale(v,b.time);
+    if(scale)bead(c,v.x,-rimY(v,b.time,b),v.r*scale,v.film?'film':'foam');
   }
 }
 
@@ -139,38 +131,17 @@ function tub(c,b,small){
       basin(ctx,{bob:0},0,true);
     }
     c.drawImage(ceramic,-240/144,-86/144,480/144,192/144);
-    // Let the foam respond to each splash over the glazed lip.
-    for(let i=-4;i<=4;i++){
-      const x=i*.263;
-      bead(c,x,surface(x,t,b)-.008,.056+.023*sin(i*5.45),i%4?'foam':'film');
-    }
   }else basin(c,b,t,false);
+  rim(c,b);
   for(let i=0;i<4;i++){
     const x=.526*sin(i*16.1+t*.39);
     oval(c,x,-.187+.053*sin(t*2.767+i*4.27),.096+.045*sin(i),.013,'#edffffbd');
   }
 }
-function surface(x,t,b){
-  return -.366+.088*x*x+.031*sin(x*5.47+t*2.629)+.017*cos(t*4.61-8.78*x)+b.bob*.063*sin(x*3.12-t*12);
-}
-
-// Each shape has a distinct silhouette. A row is [x, height, radius] in
-// local crown coordinates, painted from the base to the highest tuft.
-const shapes={
-  swirl:[[.03,.333,.52],[-.369,.44,.33],[.404,.379,.31],[.118,.649,.394],[-.109,.813,.271],
-    [-.124,1.013,.167],[.027,1.105,.107],[.105,1.194,.047]],
-  buns:[[-.603,.533,.392],[.603,.533,.392],[-.471,.746,.271],[.471,.746,.271],
-    [-.748,.607,.228],[.748,.607,.228],[0,.252,.38],[-.158,.213,.231],[.158,.213,.231]],
-  spikes:[[-.516,.426,.296],[.532,.415,.299],[-.319,.68,.236],[.339,.66,.23],[0,.533,.348],
-    [0,.894,.24],[0,1.114,.144],[.05,1.283,.072],[-.531,.736,.106],[.573,.73,.106]],
-  bunny:[[-.378,.509,.254],[.378,.509,.254],[-.43,.816,.222],[.43,.816,.222],
-    [-.478,1.083,.177],[.478,1.083,.177],[0,.213,.39]],
-  heart:[[0,.219,.246],[0,.448,.401],[-.212,.592,.374],[.212,.592,.374],[-.318,.811,.309],[.318,.811,.309]]
-};
 const caps=new Map();
 function foamCap(c,style,t,wiggle,small,locks){
   const left=locks?.[0]??1,center=locks?.[1]??1,right=locks?.[2]??1;
-  const fullness=x=>x<-.221?left:x>.221?right:center;
+  const fullness=x=>locks?.[lockAt(x)]??1;
   if(!small)shadow(c,0,-.091,.909,.328,.143*(left+center+right),'#54458a');
   for(const [x,y,size] of shapes[style]){
     const f=fullness(x),r=size*Math.sqrt(f),top=-y*f;
@@ -205,18 +176,13 @@ function foamCap(c,style,t,wiggle,small,locks){
 }
 function hairstyle(c,g,b,small){
   if(!b.crown)return;
-  const p=g.pose,o=projectPoint(p,0,.769,.491),t=b.time;
-  const style=b.hair;
-  const amount=ramp(0,.55,b.crown),full=ramp(.073,.986,b.crown);
-  const a=1-ramp(.0,.45,t-b.lastStyle);
-  const spring=g.calm?1:1-.091*a*cos(23*(t-b.lastStyle));
-  const move=g.calm?.21:1;
+  const f=hairFrame(b),t=b.time,style=b.hair;
   c.save();
-  c.translate(o.x,-o.y-p.air+.061);
-  c.rotate(-p.tilt);
-  c.scale((.452+.583*amount)*spring,.321+.646*full+.05*amount+b.height*full);
-  c.transform(1,0,-b.bend-.05*move*sin(t*4.623)*b.wiggle,1,0,0);
-  c.globalAlpha=.88+.12*amount;
+  c.translate(f.x,-f.y);
+  c.rotate(-f.angle);
+  c.scale(f.w,f.h);
+  c.transform(1,0,-f.shear,1,0,0);
+  c.globalAlpha=.88+.12*f.amount;
   if(small&&b.locks.every(f=>f===1)){
     // Five silhouettes share the same live scale, bend and spring. At
     // low detail paint the tiny individual beads only once per style.
@@ -229,11 +195,11 @@ function hairstyle(c,g,b,small){
       caps.set(style,tile);
     }
     c.drawImage(caps.get(style),-152/128,-192/128,304/128,240/128);
-  }else foamCap(c,style,t,move*b.wiggle,small,b.locks);
+  }else foamCap(c,style,t,(g.calm?.21:1)*b.wiggle,small,b.locks);
   c.scale(.5,.5);
   for(const [x,y] of [[-.681,.467],[.16,.403],[.623,.189],[-.36,.063]]){
     const glow=.5+.5*sin(t*3.21+6.46*x);
-    if(b.locks[x<-.221?0:x>.221?2:1]<.8)continue;
+    if(b.locks[lockAt(x)]<.8)continue;
     sparkle(c,2*x,-2*y,.108+.047*glow,'#ffffff',.32+.68*glow);
   }
   c.restore();
@@ -268,10 +234,7 @@ export function bathView(c,g,s,art,photo=false){
   c.translate(face.x,-face.y);
   c.rotate(-g.pose.tilt);
   for(const soap of b.suds){
-    const age=t-soap.at;
-    const size=.64+.57*ramp(0,.16,age)+.071*sin(age*4.5);
-    const r=soap.r*size*(.789+.436*ramp(0,.19,soap.amount));
-    const {x,y}=soap;
+    const {x,y}=soap,r=tuftRadius(b,soap);
     bead(c,x,-y,r);
     if(!small){
       bead(c,x-.752*r,-y-.358*r,r*.55);
@@ -296,12 +259,7 @@ export function bathView(c,g,s,art,photo=false){
     }
   }
   for(const bbl of b.bubbles){
-    const a=ramp(0,.26,bbl.age)*(1-ramp(bbl.life-.32,bbl.life,bbl.age));
-    // Let floating bubbles drift past without hiding an eye or a smile.
-    const dx=bbl.x-face.x,dy=bbl.y-face.y;
-    const x=abs(dx*face.a+dy*face.b),h=dy*face.a-dx*face.b;
-    const edge=max(x-.804,(h>0?h-.447:-h-.394)+max(x-.484,0)*.463);
-    bead(c,bbl.x,-bbl.y,bbl.r*a,'film',.098+.886*ramp(bbl.r-.027,bbl.r+.077,edge));
+    bead(c,bbl.x,-bbl.y,filmSize(bbl),'film',filmAlpha(bbl,face));
   }
   for(const d of b.drops)bead(c,d.x,-d.y,d.r,'water',1-ramp(.49,.966,d.age));
   for(const d of b.flecks)bead(c,d.x,-d.y,d.r,'foam',1-ramp(.38,.866,d.age));

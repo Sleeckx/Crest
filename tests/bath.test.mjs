@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import {Game} from '../src/game.js';
 import {Stage} from '../src/layout.js';
 import {favourite,milestones,normalize} from '../src/memory.js';
-import {hairstyles} from '../src/bath.js';
+import {coatFrame,hairstyles} from '../src/bath.js';
+import {hairFrame,rimY,rimScale} from '../src/foam.js';
 import {solveRig,projectPoint,footClearance} from '../src/rig.js';
 
 function bath(hz=60,calm=false){
@@ -214,6 +215,79 @@ test('rinsing the nose before the tickle builds cancels the sneeze',()=>{
   assert.equal(g.score,0);
   assert.ok(!events.some(([k,v])=>k==='say'&&v==='achoo'));
   assert.ok(!b.foam&&!b.flecks.length);
+});
+
+test('tapping the moving foam on either rim pops a little cluster and leaves open water splashable',()=>{
+  for(const calm of [false,true])for(const hz of [20,60]){
+    const {g,b,tap,step,events}=bath(hz,calm);
+    b.duck.x=0;
+    for(const x of [-1.226,1.226,-.86]){
+      const near=b.rim.find(v=>Math.abs(v.x-x)<.012&&v.phase!==undefined);
+      assert.ok(near);
+      tap(near.x,rimY(near,b.time,b));step(.16);
+      assert.ok(b.rim.some(v=>Math.abs(v.x-x)<.19&&rimScale(v,b.time)===0));
+      assert.equal(b.splash,0);assert.equal(g.driver,null);
+      assert.ok(!b.held&&!g.responding);
+    }
+    assert.equal(events.filter(([k,v])=>k==='spawn'&&v==='ring').length,3);
+    assert.equal(b.popRun,0);
+    assert.ok(!b.hasFoam&&!b.ready&&!g.score);
+    step(2.84);
+    assert.ok(b.rim.every(v=>rimScale(v,b.time)===1));
+    tap(0,.098);assert.ok(b.splash>0);
+    b.choose('wash');tap(1.22,.19);assert.ok(!b.foam&&b.tool==='wash');
+  }
+});
+
+test('visible bubbles in front of Crest pop without petting, faded bubbles let a pat through',()=>{
+  const {g,b,tap,step,events}=bath();
+  b.bubbles.length=0;
+  b.blob(0,1.74);b.blob(.472,1.165);
+  for(const v of b.bubbles){v.age=.5;v.r=.129}
+  const [high,low]=b.bubbles;
+  assert.ok(g.hit(high.x,high.y));
+  tap(high.x,high.y);assert.deepEqual(b.bubbles,[low]);
+  assert.ok(!g.response);assert.equal(events.filter(([k])=>k==='bubble').length,1);
+  tap(low.x,low.y);assert.equal(b.bubbles.length,1);assert.ok(g.response);
+  step(.61);
+  b.choose('rinse');tap(0,1.341);
+  assert.equal(events.filter(([k,v])=>k==='rinse'&&v).length,1);
+  assert.equal(g.score,0);
+});
+
+test('putting down the sponge lets fingers pop each cheek patch without completing a bath',()=>{
+  const {g,b,tap,step,events}=bath();
+  b.choose('wash');tap(-.486,1.12);tap(.437,1.12);
+  b.choose('wash');step(.173);
+  assert.ok(b.squint&&b.suds.length===2);
+  b.bubbles.length=0;
+  const pop=()=>{
+    const f=coatFrame(g.pose),{x,y}=b.suds[0];
+    tap(f.x+x*f.a-y*f.b,f.y+x*f.b+y*f.a);
+  };
+  pop();assert.equal(b.suds.length,1);
+  pop();assert.equal(b.suds.length,0);
+  assert.equal(b.effort,0);step(2.35);
+  assert.ok(!events.some(([k,v])=>k==='say'&&v==='achoo'));
+  assert.equal(g.score,0);assert.ok(!b.squint&&!b.shower&&!b.hasFoam);
+});
+
+test('touching a tilted foam hairstyle shrinks only that lock and still allows a final rinse',()=>{
+  for(let i=0;i<hairstyles.length;i++){
+    const {g,b,tap,step,stroke}=bath();
+    stroke();b.choose('style');
+    for(let n=0;n<=i;n++)tap(0,2.104);
+    step(.37);
+    b.choose('style');b.bubbles.length=0;
+    const f=hairFrame(b),a=Math.cos(f.angle),s=Math.sin(f.angle);
+    // Tap the outer bead along the base shared by all five styles.
+    const x=(.496+f.shear*.138)*f.w,y=.138*f.h;
+    tap(f.x+x*a-y*s,f.y+x*s+y*a);
+    assert.deepEqual(b.locks,[1,1,.5],b.hair);assert.ok(b.hasFoam);
+    assert.equal(g.score,0);assert.ok(!g.responding);
+    b.choose('rinse');g.down(-.78,1.949);g.drag(.89,2.072);g.up(.89,2.072);
+    assert.equal(g.score,1);assert.equal(b.foam,0);assert.ok(!b.shower);
+  }
 });
 
 test('the duck bobs, coasts and draws a look, a splash and shake stay bounded on a busy phone',()=>{

@@ -151,6 +151,16 @@ function splashPose(p,b,calm){
   }
   squeeze(p,.029*splash+.021*wash+.073*wet-.051*pride+.037*wriggle);
   if(b.duck.paddle)paddleDuck(p,b.duck,t,calm);
+  const popAge=t-b.popAt;
+  if(popAge<.72&&!b.held&&!b.squint&&b.sniff>1.6){
+    const blink=bell(popAge,.108,.053),grin=rise(popAge,.105,.208,.37,.69);
+    p.open*=1-blink;
+    p.glint+=.19*grin;
+    p.blush+=.212*grin;
+    p.mouth=mix(p.mouth,.713,grin);
+    pair(p,.472,-.187,.945,grin*.46);
+    squeeze(p,(calm?.31:1)*(.037*blink-.038*grin));
+  }
   // A fresh splash gets a tight little squint, then a quick blink as
   // the last drops fall. Keep the two reactions independent of the tools.
   const after=t-b.waterOff;
