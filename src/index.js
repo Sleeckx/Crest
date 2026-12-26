@@ -33,11 +33,11 @@ async function init(){
     },
     guide:msg=>ui?.playGuide(msg),bathTool:tool=>ui?.bathTool(tool),
     announce:msg=>ui?.announce(msg),hint:(msg,icon)=>ui?.hint(msg,icon),
-    panel:()=>ui?.open,controlsVisible:()=>ui?.showing||ui?.install?.reserved(),railOpen:()=>ui?.showing&&!ui.open,change:()=>ui?.updateMemory(),fed:()=>ui?.fed()
+    panel:()=>ui?.open||!!ui?.together?.match,controlsVisible:()=>ui?.showing||ui?.together?.live||ui?.install?.reserved(),railOpen:()=>ui?.showing&&!ui.open,change:()=>ui?.updateMemory(),fed:()=>ui?.fed()
   });
   const scene=new Scene(stage,game,art);
   const senses=new Senses({settings:m,
-    onShake:strength=>{if(!ui?.open&&m.motion)game.shake(strength)},
+    onShake:strength=>{if(!ui?.open&&!ui?.together?.match&&m.motion)game.shake(strength)},
     onStatus:status=>ui?.refreshSensors(status),
     onCover:covered=>game.peek.sensor(covered),
     onLight:lux=>{if(lux<12)game.dim=.69;else if(lux>30)game.dim=0}
@@ -134,6 +134,7 @@ async function init(){
   window.addEventListener('resize',reflow);
   screen.orientation.addEventListener('change',reflow);
   await document.fonts.ready;fit();
+  ui.together.fromURL();
   let lastDraw=0;
   function frame(t){
     if(document.hidden)return;
@@ -165,6 +166,7 @@ async function init(){
     else if(scene.quality.sample(gap))scene.fitLayers();
     if(!lost&&(!ui.page||t-lastDraw>=32)){
       lastDraw=t;scene.draw();
+      ui.together.frame(t);
     }
     raf=requestAnimationFrame(frame);
   }
@@ -193,6 +195,7 @@ async function init(){
     cancelAnimationFrame(raf);last=undefined;
     if(hidden){
       hiddenAt=Date.now();
+      ui.together.suspend();
       ui.selfie.pause();
       cancelGestures();
       senses.stop();awake.release();saveMemory(m);
@@ -205,7 +208,7 @@ async function init(){
     audio.suspend(hidden);
   }
   document.addEventListener('visibilitychange',lifecycle);
-  window.addEventListener('pagehide',()=>{ui.selfie.pause();awake.release();saveMemory(m)});
+  window.addEventListener('pagehide',()=>{ui.together.suspend(true);ui.selfie.pause();awake.release();saveMemory(m)});
   window.addEventListener('pageshow',()=>awake.request());
   lifecycle();
   $('#boot').hidden=true;

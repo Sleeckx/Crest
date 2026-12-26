@@ -14,6 +14,7 @@
     "check:updates": "node tests/update.mjs",
     "check:portugal": "node tools/build.mjs --test && node tests/portugal.mjs",
     "check:phone": "node tools/build.mjs --test && node tests/phone.mjs",
+    "check:together": "node tools/build.mjs --test && node tests/together.mjs",
     "check:gestures": "node tools/build.mjs --test && node tests/phone-gestures.mjs",
     "check:contact": "node tools/build.mjs --test && node tests/contact.mjs",
     "check:tickles": "node tools/build.mjs --test && node tests/tickles.mjs",
@@ -32,11 +33,15 @@
     "apk": "bash android/build.sh"
   },
   "dependencies": {
-    "three": "0.181.2",
-    "@fontsource-variable/fredoka": "^5.2.6"
+    "@fontsource-variable/fredoka": "^5.2.6",
+    "jsqr": "1.4.0",
+    "peerjs": "1.5.5",
+    "qrcode-generator": "2.0.4",
+    "three": "0.181.2"
   },
   "devDependencies": {
     "esbuild": "^0.27.2",
+    "peer": "1.0.2",
     "playwright": "^1.57.0",
     "sharp": "^0.34.5"
   }

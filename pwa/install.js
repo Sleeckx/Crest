@@ -386,6 +386,7 @@ if (window.isSecureContext && /^https?:$/.test(location.protocol) && window.top 
       game.sound.say(fresh?'update':'home',again?.33:.39,again?1.09:1.027,.18);
     }
     function step(){
+      if(ui.together?.live){hide();return}
       if(!bubble.hidden){
         if(game.name==='idle')game.nextEmote=Math.max(game.nextEmote,until+.1);
         if(game.clock>=until || ui.showing || ui.open || game.gameActive || game.air>0 ||

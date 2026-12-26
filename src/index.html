@@ -29,6 +29,7 @@
         </span>
       </button>
       <div class="tools">
+        <button id="together" data-do="together" class="round" aria-haspopup="dialog"><span data-icon="together"></span><b></b></button>
         <button data-do="photo" class="round" aria-label="Take a photo" title="Take a photo"><span data-icon="camera"></span></button>
         <button data-do="settings" class="round" aria-label="Settings" title="Settings"><span data-icon="settings"></span></button>
       </div>
@@ -64,6 +65,17 @@
     </div>
     <button id="hangUp" data-do="hangUp" hidden><svg aria-hidden="true" viewBox="0 0 32 32"><path fill="currentColor" d="M1 17C3 7 28 7 31 17Q32 21 29 22L24 22Q22 22 22 20L21 16Q16 14 11 16L10 20Q10 22 8 22H3Q0 21 1 17Z"/></svg></button>
     <button id="invitation" data-do="invite" hidden></button>
+    <aside id="visitor" hidden>
+      <button id="visitorPicture" data-pair="size"><video autoplay muted playsinline disablepictureinpicture></video>
+        <span class="liveDot"></span><span class="zoom" data-icon="zoom"></span>
+      </button>
+      <div id="visitorTools">
+        <button data-pair="invite"><img data-art="star" alt=""><b></b></button>
+        <button data-pair="end"></button>
+      </div>
+    </aside>
+    <div id="relayInvite" hidden></div>
+    <section id="relay" hidden></section>
     <aside id="tray" role="dialog" aria-labelledby="trayLabel" hidden>
       <div class="trayHead"><h2 id="trayLabel"></h2><button id="stopSong" data-do="stopSong" hidden></button><button class="dismiss" data-do="close" aria-label="Back to activities"><span data-icon="close"></span></button></div>
       <div id="choices"></div>

@@ -19,6 +19,59 @@ Waking up Crest…|Crest wordt wakker…|O Crest está a acordar…
 Restoring the 3D scene…|De 3D-wereld wordt hersteld…|A repor o cenário 3D…
 Take a photo|Foto maken|Tirar uma fotografia
 Settings|Instellingen|Definições
+Together|Samen|Juntos
+Star Relay|Sterrenrace|Estafeta de estrelas
+See your friend’s Crest live and play Star Relay together.|Zie de Crest van je vriendje live en speel samen de Sterrenrace.|Vê o Crest de um amigo em direto e joguem juntos à Estafeta de estrelas.
+Show code|Code tonen|Mostrar código
+Scan QR|QR scannen|Ler QR
+Or enter their code|Of vul de code van je vriendje in|Ou introduz o código do teu amigo
+Join|Meedoen|Entrar
+Only your Crests and game sounds are shared. Your microphone stays off.|Je deelt alleen jullie Crests en spelgeluiden. Je microfoon blijft uit.|Só partilham os vossos Crests e os sons do jogo. O microfone fica desligado.
+Scan this with the other phone or enter the code in Together.|Scan dit met de andere telefoon of voer de code in bij Samen.|Lê o QR com o outro telemóvel ou introduz o código em Juntos.
+Valid for 3 minutes. Only share it with a friend.|3 minuten geldig. Deel de code alleen met een vriendje.|Válido durante 3 minutos. Partilha-o apenas com um amigo.
+A friend is here!|Er is een vriendje!|Chegou um amigo!
+Waiting for your friend…|Wachten op je vriendje…|À espera do teu amigo…
+Check that these four characters match on both phones.|Controleer of deze vier tekens op beide telefoons gelijk zijn.|Confirma se estes quatro caracteres são iguais nos dois telemóveis.
+Decline|Weigeren|Recusar
+Let them in|Toelaten|Aceitar
+Connecting…|Verbinden…|A estabelecer ligação…
+Centre the QR code in the square.|Houd de QR-code midden in het vak.|Centra o código QR no quadrado.
+Enter code|Code invoeren|Introduzir código
+That code isn’t active. Ask for a new one.|Die code is niet actief. Vraag een nieuwe.|Esse código já não está ativo. Pede outro.
+Couldn’t connect. Check both phones are online and try again.|Verbinden lukt niet. Controleer of beide telefoons online zijn en probeer opnieuw.|Não foi possível estabelecer ligação. Confirma se os dois telemóveis têm Internet e tenta de novo.
+Your friend declined.|Je vriendje heeft geweigerd.|O teu amigo recusou.
+The code expired. Try a new one.|De code is verlopen. Probeer een nieuwe.|O código expirou. Experimenta um novo.
+Camera unavailable. Enter the code instead.|Camera niet beschikbaar. Vul de code in.|A câmara não está disponível. Introduz o código.
+Enlarge garden|Tuin vergroten|Ampliar o jardim
+Shrink garden|Tuin verkleinen|Reduzir o jardim
+Play Star Relay?|Samen Sterrenrace spelen?|Jogamos à Estafeta de estrelas?
+Take turns throwing a star through rings and catching it. Make 12 catches together!|Gooi de ster om de beurt door een ring en vang hem op. Vang hem samen 12 keer!|À vez, lancem uma estrela por um aro e apanhem-na. Tentem apanhá-la 12 vezes em equipa!
+Cancel|Annuleren|Cancelar
+Wide basket|Brede mand|Cesto largo
+Catch farther from the centre.|Vang de ster ook verder van het midden.|Apanha a estrela mais longe do centro.
+Quiet skies|Rustige lucht|Céu tranquilo
+Slow the rings, star and wind.|Vertraag de ringen, de ster en de wind.|Abranda os aros, a estrela e o vento.
+Stardust|Sterrenstof|Pó de estrelas
+Earn 50% more points.|Verdien 50% meer punten.|Ganhem mais 50% de pontos.
+Sea breeze|Zeebries|Brisa do mar
+Aurora|Poollicht|Aurora
+{0} hearts|{0} hartjes|{0} corações
+Over to you!|Nu jij!|Agora tu!
+Aim at a ring, then let go|Mik op een ring en laat los|Aponta para um aro e larga
+Slide to catch the star|Schuif om de ster te vangen|Desliza para apanhar a estrela
+Mint restores a heart · Gold doubles points|Groen geeft een hartje · Goud telt dubbel|Verde dá um coração · Ouro duplica os pontos
+Drag anywhere to move|Sleep waar je maar wilt|Arrasta o dedo em qualquer lado
+Perfect catch!|Perfect gevangen!|Em cheio!
+Nice catch!|Mooi gevangen!|Boa, apanhaste-a!
+So close!|Bijna!|Quase!
+Aim through a ring!|Mik door een ring!|Acerta num aro!
+{0} in a row!|{0} op rij!|{0} seguidas!
+You lit up the sky!|Jullie laten de hemel stralen!|Iluminaram o céu!
+One more flight?|Nog eens gooien?|Mais uma volta?
+{0} catches · {1} points|{0} gevangen · {1} punten|{0} apanhadas · {1} pontos
+Best score on this phone · {0}|Record op deze telefoon · {0}|Recorde neste telemóvel · {0}
+Choose a gift for both Crests|Kies een cadeau voor beide Crests|Escolhe um presente para os dois Crests
+Your friend is choosing a gift…|Je vriendje kiest een cadeau…|O teu amigo está a escolher um presente…
 Can I live on your phone?|Mag ik op je telefoon wonen?|Posso viver no teu telemóvel?
 Take me home! Can we play offline?|Neem me mee! Spelen we offline?|Leva-me contigo! Jogamos sem Internet?
 My update is ready! Reload with me?|Mijn update is klaar! Samen herladen?|A minha atualização está pronta! Recarregamos?
@@ -345,6 +398,7 @@ Meet Crest, a tiny pet who loves candy, belly rubs and dancing.|Maak kennis met 
   const [en,nl,pt]=line.split('|');strings[en]=[nl,pt];
 }
 export const guides=[
+  ['pose-cheer','Together','Samen','Juntos','Open Together on two phones. Show a code on one, then scan or enter it on the other. Compare the four characters before accepting. Tap the live garden to enlarge it, drag it to move it or try Star Relay.','Open Samen op twee telefoons. Toon de code op de ene telefoon en scan of typ hem op de andere. Vergelijk de vier tekens voordat je accepteert. Tik op de tuin om hem te vergroten, versleep hem of speel Sterrenrace.','Abre Juntos nos dois telemóveis. Mostra o código num e lê-o ou introduz o código no outro. Compara os quatro caracteres antes de aceitares. Toca no jardim em direto para o ampliar, arrasta-o ou joga à Estafeta de estrelas.'],
   ['paw','Play together','Samen spelen','Brincar juntos','Tap the paw for activities. Tap the toy Crest brings to play.','Tik op het pootje voor het menu. Tik op het speelgoed dat Crest brengt om mee te spelen.','Toca na patinha para abrir o menu. Se o Crest te trouxer um brinquedo, toca nele para começar a jogar.'],
   ['sweet','Treats','Lekkernijen','Guloseimas','Tap the sky to drop a treat or choose one under Feed.','Tik in de lucht voor iets lekkers of kies een hapje bij Voeren.','Toca no céu para fazer cair um doce ou escolhe uma guloseima em «Dar comida».'],
   ['paw','Touch & cuddle','Aaien en knuffelen','Mimos e cócegas','Rub the belly slowly for a purr or quickly for giggles, even during games. Tickle a foot or tap it for a high five. Tap twice to jump. Drag up to lift, then wiggle your finger or gently shake your phone for a laugh.','Aai zachtjes over het buikje om Crest te laten spinnen of kietel het voor gegiechel, ook tijdens spelletjes. Tik op een voetje voor een high five. Tik twee keer om te springen. Til Crest op en wiebel met je vinger of schud zachtjes met je telefoon om hem te laten lachen.','Faz festinhas na barriga do Crest para o ouvires ronronar ou cócegas para o ouvires rir, mesmo durante os jogos. Toca num pezinho para dar mais cinco. Toca duas vezes para ele saltar. Pega-lhe ao colo e mexe o dedo de um lado para o outro ou abana o telemóvel de leve para o fazeres rir.'],

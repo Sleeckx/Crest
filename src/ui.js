@@ -11,9 +11,13 @@ import {games,gameArt} from './play.js';
 import {bathTools} from './bath-art.js';
 import {pickTool} from './bath.js';
 import {Selfie} from './selfie.js';
+import {Together} from './together.js';
 
 const $=s=>document.querySelector(s);
 const glyphs={
+  together:'<rect x="1" y="5" width="15" height="14" rx="4"/><path d="M16 10 22 6v12l-6-4" fill="currentColor"/><path d="M8.5 15.5C2 11 7 8 8.5 11c1.7-3 6.5 0 0 4.5Z" fill="#ec688c" stroke="#ec688c" stroke-width="1"/>',
+  zoom:'<path d="M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6"/>',
+  scan:'<path d="M3 8V3h5m8 0h5v5M3 16v5h5m8 0h5v-5M6 12h12"/><path d="M8 8h1m6 0h1m-8 8h1m6 0h1"/>',
   selfie:'<circle cx="8" cy="8" r="3.5"/><path d="M1.5 19a6.5 6.5 0 0 1 11-4.7M17.5 21c-6.5-4-4-9.6 0-6.8 4-2.8 6.5 2.8 0 6.8Z" fill="currentColor"/><path d="M18 3v6m-3-3h6"/>',
   timer:'<path d="M10 2h4m-2 0v3m6 2 2-2m-8 8V8"/><circle cx="12" cy="13" r="8.5"/><circle cx="12" cy="13" r="1.1"/>',
   auto:'<path d="M3 8V5a2 2 0 0 1 2-2h3m8 0h3a2 2 0 0 1 2 2v3M3 16v3a2 2 0 0 0 2 2h3m8 0h3a2 2 0 0 0 2-2v-3"/><path d="M12 6.6C12.8 10.1 13.9 11.2 17.4 12C13.9 12.8 12.8 13.9 12 17.4C11.2 13.9 10.1 12.8 6.6 12C10.1 11.2 11.2 10.1 12 6.6Z" fill="currentColor"/>',
@@ -107,6 +111,7 @@ export class UI {
     if(!this.install)document.querySelector('link[rel=icon]').href=toyData.crest;
     this.outfit=new Outfit(this,icon);
     this.selfie=new Selfie(this,icon);
+    this.together=new Together(this,icon);
     $('#bathTools').innerHTML=Object.entries(bathTools).map(([id,t])=>
       '<button data-bath="'+id+'" aria-pressed="false">'+t.svg+'<span></span></button>').join('');
     this.saved=true;
@@ -187,6 +192,7 @@ export class UI {
   }
   setLanguage(value,persist=true){
     this.m.lang=value;selectLanguage(value);
+    this.together.refresh();
     document.title=tr('Crest · Pocket Pet');
     $('meta[name=description]').content=tr('Meet Crest, a tiny pet who loves candy, belly rubs and dancing.');
     $('#stopSong').textContent=tr('Stop');
@@ -259,6 +265,7 @@ export class UI {
     this.controls(false);
   }
   back(){
+    if(this.together.back())return true;
     if(this.open){this.close();return true}
     if(this.game.name==='phone'){this.game.hangUp();return true}
     if(this.game.gameActive){this.game.endGame();return true}
@@ -384,6 +391,7 @@ export class UI {
     if(document.documentElement.matches(':focus-within'))this.dialog.querySelector('.dismiss').focus({preventScroll:true});
   }
   close(refocus=true) {
+    if(this.page==='together')this.together.closed();
     if(this.page==='selfie')this.selfie.close();
     const trigger=this.trigger;
     if(this.tray==='outfit')this.outfit.refreshIcon();
@@ -570,6 +578,7 @@ export class UI {
     const el=e.target.closest('button,a');
     if(!el||el.disabled)return;
     const key=el.dataset.do;
+    if(el.dataset.pair){this.together.click(el.dataset.pair);return}
     if(key==='selfie'){this.selfie.open();return}
     if(this.page==='selfie'&&key!=='close'){this.selfie.click(el);return}
     if(el.dataset.bath){
@@ -630,6 +639,7 @@ export class UI {
     if(key==='repeat'){this.game.repeatEcho();return}
     if(this.tray)this.close(false);
     if(!this.open)this.trigger=el;
+    if(key==='together'){this.together.open();return}
     if(key==='photo'){this.takePhoto();return}
     if(['settings','profile','help','phrases'].includes(key)){this[key]();return}
     if(this.game.asleep&&key!=='nap')this.game.act('wake');
@@ -656,6 +666,7 @@ export class UI {
   }
   key(e){
     if(e.key==='Escape'){if(this.back())e.preventDefault();return}
+    if(this.together.match){this.together.match.key(e);return}
     if(this.page==='selfie'&&this.selfie.key(e))return;
     if(e.key==='Tab'&&this.page){
       const elems=[...this.dialog.querySelectorAll('button:not([disabled]),a[href],input,select,[tabindex="0"]')].filter(o=>o.getClientRects().length);

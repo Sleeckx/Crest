@@ -2,6 +2,28 @@
 
 [Play Crest in Chrome](https://sleeckx.github.io/Crest/)
 
+## Bring two Crests together
+
+1. On both phones, tap **Paw → Together**. On the first phone choose **Show code**.
+2. On the second phone tap **Scan QR**, or type the eight characters and tap **Join**. The first code lasts three minutes.
+3. Check that the **four new characters** match on both phones. On the first phone tap **Let them in**.
+
+Try a wave, a new coat, a tickle or a bath. Drag your friend’s little garden out of the way, or tap it to see the whole scene. The red phone ends the call. Keep both games in the foreground during a call. Switching away ends sharing.
+
+Together uses the public PeerJS service to introduce the two browsers, then WebRTC carries the game animation, pet sounds and play events. You need internet on both phones. Network restrictions can prevent pairing. Share codes only with someone you know. WebRTC can reveal network addresses to the other device or use a relay. Crest sends a drawing of the garden and its sound effects. Microphones stay off. Camera images, menus, save files, background tracks and imported guitar audio stay local. QR scanning uses the back camera on request and stops when the scanner closes.
+
+### Star Relay
+
+Tap **Star Relay** under your friend’s garden. Once your friend accepts, the person who sent the invitation throws first. You always play at the bottom of your own screen.
+
+- **Throw** by sliding your finger to aim the dotted path through a moving ring, then lift to release. Watch for wind and bounces off the edges.
+- **Catch** by sliding the basket under the landing point. Aim for the centre for a bonus. The catch counts on the catcher’s phone, even when the network is slow.
+- **Trade roles** after every throw. A missed ring or dropped star costs one shared heart. A mint ring restores a heart and a gold ring speeds up the star for more points. After four and eight catches, take turns choosing a wider basket, gentler wind or extra points for the team.
+
+Land twelve catches to light up the sky. You can play again or leave the match and stay on the call. Each phone remembers its best score.
+
+## In the garden
+
 Tap Crest to say hello. Rub the belly for a purr or a foot for giggles. Rub faster to build up to a squeal, then pause and watch Crest catch its breath. The feet roll underneath as Crest stands, flatten as they take the weight, then spring back during a kick or jump. Open the paw menu for games and music. On a new save, Crest points to it once after 30 seconds in the garden. Opening the menu yourself skips that lesson permanently. The game opens directly on the page.
 
 You can pet Crest during games, songs, tricks and feeding, and while choosing an outfit. Put a finger on each pink cheek, slide them towards the middle, then let go for a giggle. Rub a horn for a happy shiver that ripples all the way to the tips. Try lifting Crest by dragging up, then wiggle your finger from side to side or up and down. A little giggle builds into laughter. A gentle phone shake while holding Crest also works with **Tilt & shake** on. On a touchscreen, try rubbing Crest’s tummy with one finger while you flip a card or drag a snack with another. A gesture that starts on a toy stays with that toy.
@@ -14,7 +36,7 @@ Tap the garden to toss a treat, or pick a favourite from **Paw → Feed**. Crest
 
 ## Take a selfie with Crest
 
-Tap **Paw → Camera → Selfie**. In a game, use the camera at the top. Choose **Snapshot** for a picture of the garden or the current activity. Only **Selfie** asks Chrome for camera access.
+Tap **Paw → Camera → Selfie**. In a game, use the camera at the top. Choose **Snapshot** for a picture of the garden or the current activity. Taking a snapshot uses only the game drawing.
 
 Turn your phone either way for a landscape selfie. The shutter moves beside the picture. If Android keeps the screen in portrait, enable **Tilt & shake** and hold the phone sideways for a moment. Turning the phone after the shutter leaves your photo the way you took it.
 
@@ -86,6 +108,7 @@ Use Node.js 24 and run `npm ci`, then `npm test`. The unbundled game lives in `s
 - `npm run check:gestures` verifies Peekaboo, cheek squeezes, horn rubs, lifts and simulated sensors in phone-size Chrome.
 - `npm run check:bath` washes, styles and rinses with touch input in all three languages, including tool toggles, local foam, simultaneous tickles and stopping the water sound on release, cancellation or opening the camera.
 - `npm run check:phone` checks the Call tile in three languages, shuffled friends across a reload, both sides of the conversation, rotation, hang-ups and touch reactions in offline Chrome.
+- `npm run check:together` pairs two mobile Chrome contexts using a local PeerServer and real WebRTC. It checks QR and code entry, audio, rotation, a full match and cleanup. Set `CLOUD=yes` to use the public PeerJS service instead.
 - `npm run check:contact` tests petting and playing at the same time, spontaneous chatter and snack placement against the rendered lips in Chrome.
 - `npm run check:treats` checks queued treats, distinct calls and lip movements with the music off in offline Chrome.
 - `npm run check:feet` checks that the feet stay connected and match the touch targets across 64 phone poses. Use `LEVEL=6 npm run check:feet` for the lightest graphics setting.

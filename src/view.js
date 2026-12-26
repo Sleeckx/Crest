@@ -415,6 +415,23 @@ export class Scene {
     if(g.bubbles.length)bubbles(c,g,s,this);
     if(!g.performing||!singleLayer)g.fx.paint(c,g.performing?'front':'all');
   }
+  // Sample the game layers immediately after drawing WebGL. This never
+  // reads the page, the pairing UI, camera previews or a remote video.
+  shareFrame(ctx){
+    const {w,h,u}=this.stage,g=this.game;
+    if(!this.sky.hidden){
+      ctx.drawImage(this.day,0,0,w,h);
+      if(this.dark&&this.night>.001){
+        ctx.globalAlpha=this.night;ctx.drawImage(this.dark,0,0,w,h);ctx.globalAlpha=1;
+      }
+      this.daylight.draw(ctx);
+    }
+    ctx.drawImage(this.bgCanvas,0,0,w,h);
+    const x=this.stage.px(g.shownX),y=this.stage.py(g.pose.air+g.pathY);
+    const {left,top,right,bottom}=this.pet.camera;
+    ctx.drawImage(this.glass,x+left*u,y-top*u,(right-left)*u,(top-bottom)*u);
+    if(!this.fxCanvas.hidden)ctx.drawImage(this.fxCanvas,0,0,w,h);
+  }
   photo(){
     // Capture only the world, without controls or personal device information.
     const {w,h,u}=this.stage,g=this.game;

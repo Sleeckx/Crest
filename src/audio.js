@@ -54,6 +54,9 @@ export class Sound {
         const comp=c.createDynamicsCompressor();
         comp.threshold.value=-11;comp.knee.value=9;comp.ratio.value=5;comp.attack.value=.006;comp.release.value=.15;
         this.master.connect(comp);comp.connect(c.destination);
+        // Keep backing tracks and imported guitar parts on this phone.
+        // Only the pet/effects bus feeds a live garden call.
+        this.localMusic=c.createGain();this.localMusic.gain.value=.78;this.localMusic.connect(comp);
         const noise=c.createBuffer(1,c.sampleRate*.5,c.sampleRate);
         const f=noise.getChannelData(0);for(let i=0;i<f.length;i++)f[i]=Math.random()*2-1;
         this.noise=noise;
@@ -135,7 +138,8 @@ export class Sound {
     this.lastEffects.set(name,when);
     const buffer=await this.buffer(name);
     if(!buffer||this.pause||c.currentTime-when>.45)return;
-    return this.schedule(name,buffer,pitch,volume,Math.max(when,c.currentTime),pick);
+    return this.schedule(name,buffer,pitch,volume,Math.max(when,c.currentTime),pick,
+      pick===undefined?this.master:this.localMusic);
   }
   // One voice channel, even for calls made from several syllables. Cancelling a
   // question cancels any future syllables as well as the sound already playing.
@@ -253,7 +257,7 @@ export class Sound {
     if(transition)stop();
     if(channel==='music')this.playingTrack=name;
     const g=c.createGain(),src=c.createBufferSource();
-    src.buffer=buffer;src.loop=true;g.connect(this.master);
+    src.buffer=buffer;src.loop=true;g.connect(channel==='music'?this.localMusic:this.master);
     let stream;
     if(name==='rinse'){
       // One soft spray with a different starting point on each stroke.

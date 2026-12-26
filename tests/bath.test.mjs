@@ -315,6 +315,9 @@ test('rinsing the nose before the tickle builds cancels the sneeze',()=>{
 test('tapping the moving foam on either rim pops a little cluster and leaves open water splashable',()=>{
   for(const calm of [false,true])for(const hz of [20,60]){
     const {g,b,tap,step,events}=bath(hz,calm);
+    // A randomly drifting bubble can cover the rim and correctly win
+    // the hit test. Isolate the rim, as in the duck test below.
+    b.bubbles.length=0;b.nextBubble=Infinity;
     b.duck.x=0;
     for(const x of [-1.226,1.226,-.86]){
       const near=b.rim.find(v=>Math.abs(v.x-x)<.012&&v.phase!==undefined);
