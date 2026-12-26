@@ -119,10 +119,10 @@ export class Sound {
     if(value)this.ctx.suspend().catch(()=>{});
     else this.ctx.resume().catch(()=>{});
   }
-  schedule(name,buffer,pitch,volume,time,pick){
+  schedule(name,buffer,pitch,volume,time,pick,output=this.master){
     const c=this.ctx,src=c.createBufferSource(),g=c.createGain();
     src.buffer=buffer;src.playbackRate.value=pitch;g.gain.value=volume;
-    src.connect(g);g.connect(this.master);
+    src.connect(g);g.connect(output);
     if(pick===undefined)src.start(time);
     else src.start(time,pick*pickSeconds,pickSeconds);
     return {src,g,name,time};
@@ -142,7 +142,7 @@ export class Sound {
   async say(name,volume=.39,pitch=1,delay=0,preview=false){
     const c=this.ctx;if(!c||this.pause)return;
     const line=typeof name==='object'?name:null;
-    if(line)name='chat';
+    if(line)name=line.phone?'phone':'chat';
     const when=c.currentTime+delay,laugh=isLaugh(name);
     if(!preview&&name!=='peep'&&when-this.lastVoice<.242&&(!laugh||isLaugh(this.wantedVoice)))return;
     const order=++this.voiceOrder;
@@ -156,14 +156,23 @@ export class Sound {
     const start=Math.max(c.currentTime+.002,when);
     let at=start;
     this.cutVoice(.032);
+    let output=this.master;
+    if(line?.remote&&!this.earpiece){
+      // A warm, small speaker sound for the other end of the phone.
+      const low=c.createBiquadFilter(),high=c.createBiquadFilter();
+      low.type='lowpass';low.frequency.value=3750;low.Q.value=-.5;
+      high.type='highpass';high.frequency.value=590;high.Q.value=-.5;
+      high.connect(low);low.connect(this.master);this.earpiece=high;
+    }
+    if(line?.remote)output=this.earpiece;
     const notes=parts.map((p,i)=>{
-      const buffer=buffers[i],note=this.schedule(p.name,buffer,p.pitch,p.gain*volume,at);
+      const buffer=buffers[i],note=this.schedule(p.name,buffer,p.pitch,p.gain*volume,at,undefined,output);
       note.end=at+buffer.duration/p.pitch;
       note.wide=p.wide;
       at=note.end+p.pause;
       return note;
     });
-    this.voice={name,notes,start,end:notes.at(-1).end,speaking,laugh,preview,treat,tone:line?.tone};
+    this.voice={name,notes,start,end:notes.at(-1).end,speaking,laugh,preview,treat,tone:line?.tone,remote:line?.remote};
     return this.voice;
   }
   // Drive the mouth with a short window of the actual recorded waveforms.
@@ -173,7 +182,7 @@ export class Sound {
     const time=this.ctx.currentTime;
     if(time<v.start||time>v.end)return;
     const n=v.notes.find(note=>time>=note.time&&time<=note.end);
-    if(!n)return {level:0,wide:.84};
+    if(!n)return {level:0,wide:.84,remote:v.remote};
     const b=n.src.buffer,y=b.getChannelData(0),idx=(time-n.time)*n.src.playbackRate.value*b.sampleRate;
     const from=Math.max(0,Math.floor(idx-.017*b.sampleRate)),to=Math.min(y.length,idx+.024*b.sampleRate);
     let power=0;
@@ -182,7 +191,7 @@ export class Sound {
     const level=clamp(Math.sqrt(power*8/Math.max(1,to-from))*drive);
     // A contented hum is mostly closed-mouth, with a tiny smiling flutter.
     if(v.treat==='savor')return {level:level*.19,wide:1.04};
-    return {level,wide:n.wide,laugh:v.laugh};
+    return {level,wide:n.wide,laugh:v.laugh,remote:v.remote};
   }
   cutVoice(fade){
     if(!this.voice)return;
@@ -190,7 +199,7 @@ export class Sound {
     this.voice=null;
   }
   hush(){
-    if(['ask','wonder','home','update','chat','sleep','yawn'].includes(this.wantedVoice)){
+    if(['ask','wonder','home','update','chat','phone','sleep','yawn'].includes(this.wantedVoice)){
       this.voiceOrder++;this.cutVoice(.071);this.lastVoice=-10;this.wantedVoice=null;
     }
   }
@@ -433,6 +442,38 @@ export class Sound {
       tone.connect(amp);amp.connect(this.master);tone.start();tone.stop(now+decay+.012);
     }
     this.puff(.11*level,1681+i*172,.071);
+  }
+  // Two short, softly warbling rings from a pretend handset.
+  dial(answer){
+    const c=this.ctx;if(!c||this.pause)return;
+    const t=c.currentTime,base=answer?784:659;
+    const gain=c.createGain();gain.connect(this.master);
+    gain.gain.setValueAtTime(0,t);
+    gain.gain.linearRampToValueAtTime(.043,t+.016);
+    gain.gain.exponentialRampToValueAtTime(.018,t+.125);
+    gain.gain.exponentialRampToValueAtTime(.0001,t+.241);
+    for(const ratio of [1,1.036]){
+      const o=c.createOscillator();o.connect(gain);
+      o.frequency.setValueAtTime(base*ratio*.83,t);
+      o.frequency.exponentialRampToValueAtTime(base*ratio,t+.037);
+      o.frequency.exponentialRampToValueAtTime(base*ratio*1.024,t+.234);
+      o.start(t);o.stop(t+.245);
+    }
+    this.ringer=gain;
+  }
+  hangUp(){
+    if(this.wantedVoice==='phone')this.hush();
+    if(this.ringer){
+      const t=this.ctx.currentTime;
+      this.ringer.gain.cancelAndHoldAtTime(t);
+      this.ringer.gain.setTargetAtTime(0,t,.009);
+      this.ringer=null;
+    }
+    // A soft two-part disconnect, followed by the handset settling.
+    this.pop(1.69,.048,.118,true,.019);
+    this.pop(1.189,.043,.09,true,.124);
+    this.puff(.108,1790,.068,.216);
+    this.puff(.065,631,.093,.239);
   }
   // Procedural UI and contact sounds have continuously variable energy and pitch.
   pop(pitch=1,vol=.09,duration=.092,down=false,delay=0){

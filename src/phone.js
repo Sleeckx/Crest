@@ -1,0 +1,170 @@
+import {Chatter} from './chirp.js';
+import {bell,clamp,cos,mix,pick,ramp,rand,rise,sin} from './math.js';
+
+// Keep the exchange on the game's clock. Pausing Chrome pauses both sides
+// of the conversation. There are no timers left behind after a hang-up.
+export class PhoneCall {
+  constructor(side){
+    this.side=side;
+    this.chatter=new Chatter();
+    this.turn=0;
+    this.next=1.84;
+    this.started=0;
+    this.length=0;
+    this.speaker='';
+    this.tone='curious';
+    this.gesture='wave';
+    this.level=0;
+    this.amused=false;
+  }
+  speak(game,t){
+    const friend=this.turn%2===0;
+    const opening=this.turn<2;
+    const laugh=!friend&&this.amused;
+    const line=this.chatter.choose();
+    if(opening){
+      // A tiny answering chirp, followed by Crest's lifted greeting.
+      line.parts=friend?line.parts.slice(0,2):line.parts.slice(-3);
+      line.tone=friend?'delight':'curious';
+    }
+    if(laugh){
+      const clip=game.laughter.choose(.52);
+      line.parts=[{name:clip.name,pitch:clip.pitch,wide:1.04,gain:clip.gain,pause:0}];
+      line.tone='laugh';
+      game.animator.jiggle(.61);
+      game.fx.spawn('heart',game.shownX-this.side*.88,1.64,1,.6);
+    }
+    const tone=line.tone;
+    if(friend){
+      this.amused=this.turn===2||this.turn>3&&(tone==='delight'||Math.random()<.13);
+      this.gesture=tone==='secret'?'listen':tone==='curious'?'wonder':'nod';
+    }else{
+      this.gesture=opening?'wave':laugh?'giggle':tone==='curious'?'wonder':
+        tone==='secret'?'whisper':pick(['wave','tell','tell','nod']);
+    }
+    this.speaker=friend?'friend':'crest';
+    this.tone=tone;this.started=t;
+    this.length=0;
+    for(const part of line.parts){
+      // A higher, softer voice on the other end of the receiver.
+      if(friend){part.pitch*=1.245;part.pause+=.033}
+      this.length+=(part.name==='pi'?.157:.366)/part.pitch+part.pause;
+    }
+    const breath=opening?.31:friend?rand(.32,.68):rand(.59,1.19);
+    const space=this.turn>5&&this.turn%7===0?rand(.85,1.74):0;
+    const rest=breath+space;
+    this.next=t+this.length+rest;
+    this.turn++;
+    const turn=this.turn;
+    line.remote=friend;
+    line.phone=true;
+    const voice=game.sound.say(line,(friend?.188:laugh?.271:.245)*(tone==='secret'?.79:1));
+    // The recorded syllables have different lengths. Let every phrase
+    // finish, including the last syllable of an excited question.
+    voice?.then?.(v=>{
+      if(v&&game.action.call===this&&turn===this.turn){
+        this.length=v.end-v.start;
+        this.next=game.action.time+this.length+rest;
+      }
+    });
+  }
+  step(game,t,at){
+    if(at(.279))game.sound.clip('ruffle',.074,1.2);
+    if(at(.73)||at(1.13))game.sound.dial?.(t>1);
+    if(t>=this.next)this.speak(game,t);
+    const speech=game.sound.mouth?.();
+    const age=t-this.started;
+    const envelope=rise(age,0,.068,this.length-.078,this.length);
+    const level=Number.isFinite(speech?.level)?speech.level:
+      envelope*(.42+.37*sin(17.2*age)+.14*sin(26.5*age));
+    this.level=clamp(level);
+    this.wide=speech?.wide||.86;
+  }
+}
+
+// The same circle is used for painting the caller and tapping goodbye.
+// Keep it off the horns in portrait and beside the pet on a short screen.
+export function friendBubble(game){
+  const closing=game.hangup,call=game.action.call??closing?.call;
+  if(!call)return null;
+  const s=game.stage,side=call.side;
+  const age=closing?game.clock-closing.at:0;
+  const time=closing?closing.time+age:game.action.time;
+  const wide=s.w>s.h;
+  const r=Math.min(wide?s.h*.15:s.w*.161,s.h*.097+(wide?15:0),91);
+  const x=clamp(s.px(game.shownX)+side*(wide?1.37*s.u+r:Math.min(s.u*.83,s.w*.22)),r+14,s.w-r-14);
+  const y=wide?s.py(1.896):s.py(2.78)-r*.92;
+  const alpha=ramp(.655,1.08,time)*(1-ramp(.268,.642,age));
+  return {x,y:clamp(y+(game.calm?0:Math.sin(time*2.9)*.042*r),r+13,s.h-r-14),
+    r,side,alpha,time,call,age};
+}
+
+// The receiver leaves with the same paw that picked it up. This short
+// follow-through runs alongside the reaction to the player's first touch.
+export function lowerReceiver(q,state){
+  const end=state.hangup;
+  if(!end?.phone)return;
+  const elapsed=state.clock-end.at;
+  const {phone,grip}=end,i=phone.i;
+  const w=ramp(0,.318,elapsed);
+  if(w>=1||q.guitar||q.hits||q.mic)return;
+  const drop=ramp(0,.286,elapsed);
+  const target=[phone.side*1.037,-.353,.971];
+  q.hands[i]=q.hands[i].map((v,j)=>mix(mix(grip[j],target[j],drop),v,ramp(.167,.318,elapsed)));
+  q.paws[i]*=w;
+  q.phone={...phone,angle:mix(phone.angle,1.48,drop),scale:phone.scale*(1-ramp(.096,.294,elapsed))};
+}
+
+export function phonePose(p,a,hand,smile,squeeze,calm){
+  const {side,time:t,call:c}=a;
+  const i=side===1?1:0,other=1-i;
+  const fetch=ramp(.015,.39,t),up=ramp(.36,.95,t);
+  const reveal=ramp(.202,.528,t);
+  const pickup=rise(t,.01,.287,.46,.923);
+  const listen=c.speaker==='friend',talk=c.speaker==='crest';
+  const elapsed=t-c.started;
+  const act=c.turn?rise(elapsed,.012,.248,c.length+.031,c.length+.324):0;
+  const gesture=c.gesture;
+  const nod=gesture==='nod'?act:0;
+  const giggle=gesture==='giggle'?act:0;
+  const wave=gesture==='wave'?act:0;
+  const curious=gesture==='wonder'?act:0;
+  const whisper=gesture==='whisper'?act:0;
+  const tell=gesture==='tell'?act:0;
+  const answered=bell(t,1.911,.21);
+  const tilt=listen?act:0, motion=calm?.42:1;
+  const bounce=sin(elapsed*15.32)*giggle;
+  const beat=sin(8.7*elapsed)*nod;
+  const ear=bell(t,.934,.152);
+  p.turn=p.turn*.178+side*(.29*pickup-.126*up+.047*tilt+.026*sin(2.26*t));
+  p.tilt=side*(.115*pickup-.071*up-.124*tilt+.127*curious+.042*wave+.036*sin(t*3.1));
+  p.pitch=p.pitch*.13+.187*pickup-.073*up+.09*beat-.069*answered-.065*curious-.051*bounce+.12*whisper;
+  p.bend=side*(.084*pickup+.046*tilt);
+  p.gazeX=side*(.93*pickup+(listen?.624:.278)*up+.102*sin(2.41*t)-.697*tell);
+  p.gazeY=-.912*pickup+up*(.182+.463*tilt+.411*curious+.083*cos(t*2.83));
+  p.open+=.148*answered+.126*curious+.062*tilt;
+  p.open*=1-rise(t,.363,.421,.463,.574);
+  p.glint+=.308*answered+.154*tilt+.112*wave;
+  p.mouth=mix(.207,.112+.781*c.level*Number(talk),act)+.346*answered+.061*sin(t*3.64);
+  p.wide=mix(.926,c.wide||1,talk?act:0);
+  p.blush+=.202*tilt+.227*whisper;
+  p.near=.042*up+.161*whisper;
+  squeeze(p,.079*pickup-.046*ear+.029*beat+.041*bounce-.034*answered);
+  smile(p,Math.max(giggle,rise(t,1.92,2.088,2.236,2.435)),.62+.224*c.level);
+  // A low pickup arcs out and back towards the cheek. The receiver is
+  // attached to the solved paw, so even foot clearance moves it with the grip.
+  const pad=p.hat==='phones'?.102:0;
+  const out=1.111-(.259-pad)*up+.079*sin(Math.PI*up);
+  hand(p,i,out,-.348+.344*up+.049*ear+.019*sin(t*3.19),
+    .718+.336*up+.081*pickup,fetch,0,.093*up);
+  p.phone={i,side,scale:reveal,angle:.954-.267*up+.044*ear+.019*sin(t*3.27)};
+  // A free paw waves hello, counts a story out and covers a giggle.
+  const flutter=sin(elapsed*14.1)*wave;
+  hand(p,other,.381,-.329+.04*sin(3.72*t),.986,up*.86);
+  hand(p,other,1.142+.129*flutter*motion,.402+.098*wave+.062*flutter*motion,.574,wave,1);
+  hand(p,other,.954+.126*cos(9.8*elapsed)*motion,-.048+.173*sin(7.5*elapsed)*motion,.803,tell,.96);
+  hand(p,other,.514,-.206,.983,curious,.14);
+  hand(p,other,.173+.03*bounce,-.188+.048*bounce,1.068,Math.max(whisper,giggle));
+  p.feet[other][3]+=(.14*sin(t*5.18)+.182*bounce)*up*motion;
+  p.feet[other][1]+=.037*wave+.048*clamp(bounce)*motion;
+}

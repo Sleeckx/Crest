@@ -46,14 +46,14 @@ const words={
   sweet:'Candy',berry:'Berry',donut:'Donut',cookie:'Cookie',feed:'Feed',play:'Play',tricks:'Tricks',
   nap:'Nap',outfit:'Dress up',dance:'Dance',sing:'Sing',plain:'None',bow:'Bow',bloom:'Daisy',phones:'Beats',glasses:'Specs',star:'Stars',
   wave:'Wave',cheer:'Cheer',beg:'Beg',peekaboo:'Peekaboo',sneeze:'Sneeze',stretch:'Stretch',
-  jump:'Jump',spin:'Spin',bubbles:'Bubbles',ball:'Catch',flies:'Fireflies',echo:'Echo',cups:'Cups',
+  jump:'Jump',spin:'Spin',phone:'Call',bubbles:'Bubbles',ball:'Catch',flies:'Fireflies',echo:'Echo',cups:'Cups',
   bounce:'Bounce',pairs:'Pairs',snacks:'Cravings',bath:'Bubble Bath'
 };
 const pictures={feed:'sweet',play:'ball',outfit:'dress',...gameArt};
 const asks={ball:'Play catch?',bubbles:'Pop bubbles?',flies:'Find fireflies?',echo:'Play the drums?',
   cups:'Find the star?',bounce:'Bounce with me?',pairs:'Play pairs?',snacks:'Guess my snack?',bath:'Bath time?'};
 const trayTitles={dance:'Pick a song',sing:'Sing',feed:'Pick a treat',play:'Play together',tricks:'Pick a trick',outfit:'Dress up'};
-const trayOptions={...playlists,feed:treats,play:games,tricks:[...tricks,'jump','spin'],outfit:wardrobe};
+const trayOptions={...playlists,feed:treats,play:games,tricks:[...tricks,'jump','spin','phone'],outfit:wardrobe};
 const controls=['feed','play','tricks','dance','sing','outfit','nap'];
 const modes={
   ball:['Tap to toss or flick the ball','ball'],
@@ -190,6 +190,8 @@ export class UI {
     document.title=tr('Crest · Pocket Pet');
     $('meta[name=description]').content=tr('Meet Crest, a tiny pet who loves candy, belly rubs and dancing.');
     $('#stopSong').textContent=tr('Stop');
+    $('#hangUp').setAttribute('aria-label',tr('Hang up'));
+    $('#hangUp').title=tr('Hang up');
     this.player.setAttribute('aria-label',tr('Music'));
     for(const [key,label] of [['previousSong','Previous song'],['nextSong','Next song'],['endPerformance','Stop']]){
       const button=this.player.querySelector('[data-do="'+key+'"]');
@@ -237,7 +239,7 @@ export class UI {
     },delay);
   }
   controls(show){
-    if(show&&['fetch','invite','solo','yawn','chat'].includes(this.game.name))this.game.attend();
+    if(show&&['fetch','invite','solo','yawn','chat','phone'].includes(this.game.name))this.game.attend();
     this.showing=show;
     if(show){
       if(this.game.pawTime>=0&&this.game.name==='idle')this.game.begin('idle');
@@ -258,6 +260,7 @@ export class UI {
   }
   back(){
     if(this.open){this.close();return true}
+    if(this.game.name==='phone'){this.game.hangUp();return true}
     if(this.game.gameActive){this.game.endGame();return true}
     if(this.game.asleep||this.game.performing){this.game.act(this.game.name);return true}
     if(this.showing){this.tuck();return true}
@@ -291,6 +294,8 @@ export class UI {
   action(){
     const g=this.game;
     const wish=g.name==='invite'&&g.action.wish;
+    $('#hangUp').hidden=g.name!=='phone';
+    if(g.name==='phone')this.announce(tr('{0} is calling a friend.',g.memory.name));
     const invitation=$('#invitation');
     invitation.hidden=!wish;
     if(wish) {
@@ -410,6 +415,7 @@ export class UI {
       const art=key==='tricks'?'pose-'+id:pictures[id]||id;
       return tile(id,art,true);
     }).join('');
+    if(key==='tricks')choices.querySelector('[data-choice=phone]').setAttribute('aria-label',tr('Call a friend'));
     if(key==='dance'&&this.audio.guitars.rock.chart)
       choices.querySelector('[data-choice=rock] span').textContent=this.audio.guitars.rock.chart.title;
     this.resize();
@@ -581,6 +587,13 @@ export class UI {
       if(this.game.name!=='invite'||this.game.action.wish!==el.dataset.game)return;
       this.game.startGame(el.dataset.game);
       this.audio.say('found',.27,1.041);return;
+    }
+    if(key==='hangUp'){
+      if(this.game.name==='phone'){
+        this.game.hangUp();
+        this.announce(tr('Call ended.'));
+      }
+      return;
     }
     if(key!=='toggle')this.game.attend();
     if(this.tray==='outfit'&&(el.dataset.look||el.dataset.lookTab||el.dataset.lookTool)){

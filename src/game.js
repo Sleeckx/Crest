@@ -7,6 +7,7 @@ import {Animator,lengths,apparentSize} from './pose.js';
 import {Play,games,gameArt} from './play.js';
 import {PeekGesture} from './peek.js';
 import {cheekSide,pinch,movePinch,letGo,strokeCheeks,hornAt,rubHorns} from './touch.js';
+import {PhoneCall,friendBubble} from './phone.js';
 import {Personality} from './personality.js';
 import {tripOffset,soloPlay,selectedToy} from './companion.js';
 import {solveRig,projectPoint,pointOn} from './rig.js';
@@ -30,6 +31,7 @@ export class Game {
     this.driver=null;this.response=null;this.peek=new PeekGesture(this);
     this.nextAsk=rand(14,22);this.lastGame=null;this.returnX=0;
     this.lastPlay=-Infinity;this.quietAfter=0;
+    this.nextPhone=0;
     this.pose=this.animator.current;
     this.pose.hat=this.hat;this.pose.look=memory;
     this.begin(memory.calm?'idle':'hi',{side:-1,auto:true});
@@ -59,13 +61,21 @@ export class Game {
     this.showPaw=false;
     if(!this.memory.pawKnown){this.memory.pawKnown=true;this.save()}
   }
+  hangUp(){
+    if(this.name!=='phone')return;
+    const side=-this.action.side;
+    this.attend();
+    this.begin('wave',{side,auto:true,goodbye:true});
+    this.buzz(0);
+  }
   attend() {
+    const calling=this.name==='phone';
     this.quietAfter=this.clock+4.6;
-    if(['fetch','invite','solo','yawn','chat'].includes(this.name)){
+    if(['fetch','invite','solo','yawn','chat','phone'].includes(this.name)){
       this.sound.hush?.();this.begin('idle');
     }
     const welcome=this.feelings.attend();
-    if(welcome>.16) {
+    if(!calling&&welcome>.16) {
       this.fx.spawn('heart',this.x,1.58,1+Math.round(welcome*2),.73);
       this.sound.say(welcome>.66?'back':'hello',.334,1.03);
       this.animator.jiggle(.72);this.buzz();
@@ -77,6 +87,7 @@ export class Game {
     // Also leave a dance, a nap, an airborne pet or a game exactly in progress.
     this.quietAfter=this.clock+6;
     if(seconds>3.65)this.tasting.resetPace();
+    if(this.name==='phone')return;
     if(this.name==='yawn'||this.name==='chat'){this.sound.hush?.();this.begin('idle')}
     this.nextChat=max(this.nextChat,this.clock+rand(7.5,13));
     const waiting=this.feelings.bored>0;
@@ -115,6 +126,14 @@ export class Game {
   }
   begin(name,params={}) {
     const prev=this.action?.name;
+    if(prev==='phone'){
+      const {call,time}=this.action,phone=this.pose.phone;
+      this.hangup={at:this.clock,call,time,phone,grip:phone&&solveRig(this.pose).arms[phone.i].b.slice()};
+      this.sound.hangUp?.();
+      this.nextPhone=this.clock+rand(153,195);
+      this.nextChat=max(this.nextChat,this.clock+rand(9,17));
+      this.nextAsk=max(this.nextAsk,this.clock+rand(14,24));
+    }
     if(prev==='nap'){
       this.sound.hush?.();this.feelings.rest();
       this.idleSince=this.clock;this.nextAsk=this.clock+rand(23,39);
@@ -127,6 +146,12 @@ export class Game {
       this.returnX=current-this.x;
     }
     const a=this.action={id:++this.id,name,time:0,side:this.x>.12?-1:1,progress:0,...params};
+    if(name==='phone'){
+      this.hangup=null;
+      a.side=params.side??(abs(this.x)>.126?-Math.sign(this.x):pick([-1,1]));
+      a.call=new PhoneCall(a.side);
+      this.sound.hush?.();
+    }
     if(name==='nap'){
       this.tasting.resetPace();
       this.sound.hush?.();
@@ -270,6 +295,14 @@ export class Game {
     const foot=this.mode!=='bath'&&py<.582&&py>-.095&&abs(px)<1.17;
     if(body||crown||foot||this.foot(x,y))return true;
     const p=solveRig(this.pose);
+    if(p.phone?.scale>.4){
+      const {i,side,angle,scale}=p.phone;
+      const [x,y,z]=p.arms[i].b;
+      for(const end of [-1,1]){
+        const q=projectPoint(p,x+side*scale*(.073+end*.36*sin(angle)),y+scale*(.027+end*.36*cos(angle)),z-.128*scale);
+        if(hypot(q.x-px,q.y-py)<.208)return true;
+      }
+    }
     for(let i=0;i<2;i++){
       for(let j=0;j<=4;j++){
         const q=projectPoint(p,...pointOn(p.arms[i],j/4));
@@ -295,6 +328,13 @@ export class Game {
       const game=selectedToy(this,x,y);
       if(game){
         this.startGame(game);this.sound.say('found',.271,1.034);
+        return;
+      }
+    }
+    if(this.name==='phone'){
+      const bubble=friendBubble(this);
+      if(bubble?.alpha>.18&&hypot(this.stage.px(x)-bubble.x,this.stage.py(y)-bubble.y)<bubble.r*1.12){
+        this.hangUp();
         return;
       }
     }
@@ -671,7 +711,7 @@ export class Game {
     const {name:n,time:t}=a,at=v=>old<v&&t>=v,s=this.sound,m=this.memory,x=this.x;
     const burst=(type,y,count,z)=>this.fx.spawn(type,x,y,count,z);
     if(n==='hi'||n==='wave'){
-      if(at(.31)&&n==='wave')s.say('hello',.43);
+      if(at(.31)&&n==='wave'&&!a.goodbye)s.say('hello',.43);
       if(at(.31)&&a.returning)s.say('back',.323,1.04);
       if(at(.574))this.fx.spawn('heart',x+a.side*.92,1.78,2,.661);
       if(at(1.22))this.fx.spawn('twinkle',x+a.side*1.04,1.54,4,.65);
@@ -713,6 +753,7 @@ export class Game {
       }
       if(at(4.91))this.laugh(.31,.157);
     }
+    if(n==='phone')a.call.step(this,t,at);
     if(n==='chat'&&at(.475))s.say(a.line,a.line.tone==='secret'?.214:.268);
     if(n==='dizzy'){
       if(at(.091))s.say(pick(['brrp','trill','lilt']),.234,rand(.85,.981));
@@ -860,7 +901,7 @@ export class Game {
     }
   }
   spendEnergy(dt){
-    if(this.asleep||this.name==='wake'||this.name==='yawn')return;
+    if(this.asleep||this.name==='wake'||this.name==='yawn'||this.name==='phone')return;
     const play=this.play;
     let rate=1/this.feelings.energySpan;
     if(play&&!play.table){
@@ -873,6 +914,7 @@ export class Game {
   step(dt) {
     if(!dt)return;
     this.clock+=dt;
+    if(this.hangup&&this.clock-this.hangup.at>.652)this.hangup=null;
     if(this.tingle&&this.clock-this.tingle.start>1.133)this.tingle=null;
     this.peek.hold();
     this.balance(dt);
@@ -903,7 +945,7 @@ export class Game {
     }
     this.returnX=damp(this.returnX,0,9.3,dt);
     if(abs(this.returnX)<.0001)this.returnX=0;
-    this.feelings.step(dt,!available||this.busy||this.performing||this.asleep||this.name==='wake'||this.name==='yawn');
+    this.feelings.step(dt,!available||this.busy||this.performing||this.asleep||this.name==='phone'||this.name==='wake'||this.name==='yawn');
     const a=this.action,old=a.time;
     const mt=this.performing?this.sound.songTime():null;
     a.time=mt===null?old+dt:max(old,mt);
@@ -967,6 +1009,12 @@ export class Game {
         !this.touch&&!this.air&&!this.treats.length&&!a.pending&&this.pawTime<0&&
         this.clock>=this.quietAfter&&idleFor>.6&&!this.gameActive){
       this.begin('yawn',{auto:true,side:this.x>.12?-1:1});
+    }else if(a.name==='idle'&&a===this.action&&available&&!this.inviting&&!this.touch&&!this.air&&
+        !this.gameActive&&!this.treats.length&&!a.pending&&this.pawTime<0&&!this.peek.waiting.size&&
+        idleFor>.52&&this.clock>=this.nextPhone&&this.clock>=this.quietAfter&&
+        this.feelings.alone>=this.feelings.phoneAt&&this.feelings.alone<this.feelings.napAfter-14&&
+        this.feelings.fatigue<.74){
+      this.begin('phone',{auto:true});
     }else if(a.name==='idle'&&!panel&&!this.responding&&!this.touch&&this.air===0&&this.pawTime<0&&idleFor>.345&&!this.events.controlsVisible?.()&&
         this.feelings.alone>12&&this.feelings.alone<this.feelings.napAfter-14&&this.clock>=this.nextAsk){
       this.askToPlay();
@@ -987,6 +1035,7 @@ export class Game {
     }
     this.x=this.stage.safe(this.x);
     if(this.performing)this.x=damp(this.x,0,21,dt);
+    if(this.name==='phone')this.x=damp(this.x,0,3.8,dt);
     if(this.name==='yawn'||this.asleep)this.x=damp(this.x,0,3.8,dt);
     // Leave room for both hands during a big gesture begun at the stage edge.
     if(this.events.railOpen?.()&&this.stage.h>this.stage.w&&this.name==='idle'&&!this.touch){

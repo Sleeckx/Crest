@@ -14,6 +14,25 @@ const sides=[-1,1];
 const group=(parent,...coords)=>attach(parent,new T.Group(),...coords);
 const tmp=new T.Vector3();
 
+// The handset curves towards the cheek. The grip sits inside the paw
+// while both cushioned ends and the little star remain visible.
+export function phoneReceiver(parent,toy){
+  const g=group(parent),pink=toy('berry','',.14,.99),rose=toy('rose','',.23,.99);
+  const gold=toy('lemon','',.28,1),cream=toy('vanilla','',.14,.96);
+  const arc=new T.QuadraticBezierCurve3(new T.Vector3(-.087,-.353,0),
+    new T.Vector3(.112,0,0),new T.Vector3(-.087,.353,0));
+  attach(g,new T.Mesh(new T.TubeGeometry(arc,14,.075,10,false),pink));
+  for(const s of [-1,1]){
+    ball(g,pink,-.094,s*.357,0,.146,.119,.135).rotation.z=-s*.293;
+    ball(g,gold,-.167,s*.34,0,.072,.134,.138).rotation.z=s*.308;
+    ball(g,rose,-.198,s*.333,0,.082,.14,.146).rotation.z=s*.308;
+    ball(g,cream,-.242,s*.317,0,.046,.106,.114).rotation.z=s*.308;
+    smallBall(g,rose,-.033,s*.349,.11,.053,.04,.021);
+  }
+  attach(g,new T.Mesh(softenedStar(.078,.012,.51,'small'),gold),-.072,.352,.128);
+  return paintedPiece(g,toy);
+}
+
 // Tiny velvet friends, each baked into a single mesh on its first nap.
 function plushToy(parent,toy,who){
   const g=group(parent),duck=who==='duck',bear=who==='bear';
@@ -431,6 +450,16 @@ export class Puppet {
     // A soft hat follows Crest's head a fraction of a beat late.
     if(p.hat==='santa'||p.hat==='elf'){
       this.hats[p.hat].rotation.z=(p.hat==='elf'?.114:-.074)+p.plumes[1]*.135;
+    }
+    if(this.receiver)this.receiver.visible=false;
+    if(p.phone?.scale>.003){
+      const handset=this.receiver??=phoneReceiver(body,this.materials.toy);
+      const {i,side,scale,angle}=p.phone;
+      const [x,y,z]=p.arms[i].b;
+      handset.position.set(x+side*.073*scale,y+.027*scale,z-.128*scale);
+      handset.rotation.set(.044,-side*.177,-side*angle,'YXZ');
+      handset.scale.set(side*scale,scale,scale);
+      handset.visible=true;
     }
     if(this.friend)this.friend.visible=false;
     if(p.plush>.005&&p.toy){

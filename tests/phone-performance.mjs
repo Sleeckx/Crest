@@ -62,6 +62,7 @@ try {
       if(name==='menu')ui.settings();
       else if(['dance','rock','adios','pretender','drumset','techno'].includes(name))g.act('dance',{song:name});
       else if(['sing','groove','skip'].includes(name))g.act('sing',{song:name});
+      else if(name==='phone')g.act('phone');
       else if(name!=='idle')g.startGame(name);
       if(play&&name==='bath'){
         const b=g.play.extra;

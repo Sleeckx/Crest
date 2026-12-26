@@ -7,6 +7,7 @@ import {normalize} from '../src/memory.js';
 import {footClearance,projectPoint,solveRig} from '../src/rig.js';
 import {seeded} from '../src/math.js';
 import {companionToy} from '../src/companion.js';
+import {friendBubble} from '../src/phone.js';
 
 const phones=[[320,568],[360,740],[390,746],[412,919],[430,916]];
 function create(mode,w=390,h=746,hz=60){
@@ -139,7 +140,7 @@ test('cards flip, give a hint about a seen card, and collect each pair once',()=
   }
 });
 test('requests use the idle window, respect an open panel, and vary their games',()=>{
-  const {g,step,until}=create();
+  const {g,step,until,tap}=create();
   g.events.panel=()=>true;step(43);assert.equal(g.name,'idle');
   g.events.panel=()=>false;
   g.feelings.random=seeded(10);
@@ -152,8 +153,91 @@ test('requests use the idle window, respect an open panel, and vary their games'
     else {g.startGame(wish);assert.equal(g.mode,wish);g.endGame();assert.ok(g.nextAsk>g.clock+40)}
   }
   assert.equal(new Set(wishes).size,games.length);
-  until(()=>g.asleep,118);assert.equal(g.feelings.alone,0);
+  until(()=>g.name==='phone',80);assert.ok(g.action.auto);
+  step(121);assert.equal(g.name,'phone');tap(g.shownX,1.14);
+  until(()=>g.asleep,122);assert.equal(g.feelings.alone,0);
 });
+test('Crest and the friend take turns for as long as the player wants, even across a pause',()=>{
+  const {g,step,events}=create(null,360,740,24);
+  g.act('phone');const call=g.action.call;
+  assert.ok(call);
+  step(56);const turn=call.turn;
+  assert.ok(turn>16);
+  g.resume(780);
+  assert.equal(g.action.call,call);assert.equal(call.turn,turn);
+  step(320);assert.equal(g.action.call,call);assert.ok(call.turn>turn+80);
+  const lines=events.filter(([type,line])=>type==='say'&&line.phone).map(e=>e[1]);
+  assert.equal(lines.length,call.turn);
+  assert.ok(lines.every((line,i)=>line.remote===(i%2===0)&&line.parts.length>0));
+  assert.ok(lines.some(line=>line.tone==='laugh'));
+  assert.ok(new Set(lines.map(line=>line.tone)).size>=4);
+  assert.equal(events.filter(([k])=>k==='dial').length,2);
+  assert.ok(!events.some(([k])=>k==='hangUp'));
+  assert.equal(g.asleep,false);
+  g.down(g.shownX,1.14,1);step(.36);
+  assert.equal(g.name,'cuddle');g.up(g.shownX,1.14,false,1);
+  assert.ok(g.hangup);step(.47);
+  assert.ok(!g.hangup&&!g.pose.phone&&!friendBubble(g));
+  assert.equal(events.filter(([k])=>k==='hangUp').length,1);
+  assert.equal(events.filter(([k,v])=>k==='say'&&v.phone).length,lines.length);
+});
+
+test('a call waits for the garden and a foot tickle both hangs up and starts a giggle',()=>{
+  const {g,step,events,until}=create();
+  g.events.controlsVisible=()=>true;
+  step(68);assert.notEqual(g.name,'phone');
+  g.events.controlsVisible=()=>false;
+  until(()=>g.name==='phone',78);assert.ok(g.action.auto);
+  step(4);
+  const [dx,dy]=solveRig(g.pose).feet[0];
+  const x=g.shownX+dx*g.petScale,y=g.pathY+dy*g.petScale;
+  g.down(x,y);step(.36);
+  assert.equal(g.name,'tickling');assert.ok(g.touch.laughs>0);
+  assert.equal(events.filter(([k])=>k==='hangUp').length,1);
+  g.up(x,y);step(1);
+  assert.ok(!g.hangup&&!g.pose.phone);
+  assert.ok(g.nextPhone>g.clock+120);
+});
+
+test('the red phone, tapping the friend, changing activity and interrupting the ring each hang up once',()=>{
+  for(const end of ['button','friend','dance','ring']){
+    const {g,s,tap,step,events}=create();g.act('phone');step(end==='ring'?.87:2.1);
+    const bubble=friendBubble(g);
+    if(end==='friend'){
+      const {x,y}=s.point(bubble.x,bubble.y);tap(x,y);
+    }else if(end==='dance')g.act('dance');
+    else {g.hangUp();g.hangUp()}
+    assert.equal(g.name,end==='dance'?'dance':'wave');
+    assert.ok(g.hangup);step(.13);
+    assert.ok(friendBubble(g)?.age>0);step(1);
+    assert.ok(!g.hangup&&!g.pose.phone&&!friendBubble(g));
+    assert.equal(events.filter(([k])=>k==='hangUp').length,1);
+    assert.equal(events.filter(([k,v])=>k==='say'&&v.phone).length,end==='ring'?0:1);
+  }
+});
+
+test('the receiver stays on its paw with room for both feet and the caller stays on screen',()=>{
+  for(const [w,h] of [[320,568],[390,844],[640,320],[844,390]]){
+    for(const side of [-1,1]){
+      const {g,s,frame}=create(null,w,h,30);
+      s.fit(w,h,w>h?35:90,54);
+      g.memory.hat=side===1?'phones':'glasses';
+      g.act('phone',{side});
+      for(let j=0;j<390;j++){
+        frame();const p=solveRig(g.pose),b=friendBubble(g);
+        assert.ok(b.x>b.r&&b.y>b.r&&b.x+b.r<s.w&&b.y+b.r<s.h);
+        if(j>24){
+          assert.equal(p.phone.i,side===1?1:0);
+          const grip=p.arms[p.phone.i].b;
+          assert.ok(grip[0]*side>.69&&grip[2]>.93);
+          assert.equal(p.phone.scale,1);
+          assert.ok(footClearance(p,p.arms[p.phone.i],p.phone.i)<.006);
+        }
+      }
+    }
+  }
+});
+
 test('all games handle touch cancellation, arm and foot clearance, and mid-flight exit',()=>{
   for(const mode of games){
     const {g,s,frame,step}=create(mode,320,568,54);
@@ -177,6 +261,8 @@ test('all games handle touch cancellation, arm and foot clearance, and mid-fligh
 
 test('a five-minute visit has self-play, peaceful naps and no cries, penalties or rewards',()=>{
   const {g,frame,events,step,until}=create();
+  // A visit in the cooldown between phone calls still has the nap cycle.
+  g.nextPhone=Infinity;
   const history=[];
   for(let i=0;i<60*300;i++){
     frame();
@@ -449,6 +535,7 @@ test('Fireflies and naps reach full night and return to the room light',()=>{
 });
 test('a long quiet visit ends with a peaceful rest, then a fresh idle cycle',()=>{
   const {g,step,until}=create(undefined,390,746,30);
+  g.nextPhone=Infinity;
   g.feelings.energySpan=355;
   step(89);assert.ok(g.feelings.bored&&!g.feelings.tired);
   until(()=>g.asleep,30);step(1.3);

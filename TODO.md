@@ -1,5 +1,8 @@
 # Crest’s to-do list
 
+- [x] Let Crest phone a visible, animated friend when bored or from the Call tile in Tricks.
+- [x] Keep both kinds of call going until interrupted, hang up and react to the same touch.
+
 - [x] Play Adios and The Pretender from Dance, with a gentle sway through the quiet intro and a stronger nod for the riff.
 - [x] Watch the fretboard, lean back into a guitar solo and grin when the player joins in.
 - [x] Let a local guitar track carry pick and fret timing through repeated loops and offline launches.

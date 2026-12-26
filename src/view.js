@@ -7,6 +7,7 @@ import {sticker,sparkle,shadow,oval} from './effects.js';
 import {landscape,daylight,ornaments} from './sky.js';
 import {playView,trampoline} from './play-view.js';
 import {behindTub} from './bath-view.js';
+import {paintCall} from './phone-view.js';
 import {companionToy} from './companion.js';
 
 function film(canvas,w,h,dpr){
@@ -392,9 +393,10 @@ export class Scene {
     const c=this.fg;
     if(this.fgDirty)c.clearRect(0,0,w,h);
     if(g.performing)g.fx.paint(this.bg,singleLayer?'all':'behind');
-    this.fgDirty=!!(dizzy||g.gameActive||toy||g.treats.length||g.ball||g.bubbles.length||g.fx.list.length);
+    this.fgDirty=!!(dizzy||g.action.call||g.hangup||g.gameActive||toy||g.treats.length||g.ball||g.bubbles.length||g.fx.list.length);
     if(!this.fgDirty)return;
     if(dizzy)dizzyStars(c,g,s,this.art,true);
+    if(g.action.call||g.hangup)paintCall(c,g);
     if(g.gameActive)playView(c,g,s,this.art);
     if(toy&&toy.size>.005){
       const x=s.px(toy.x),y=s.py(toy.y),size=toy.size*u;

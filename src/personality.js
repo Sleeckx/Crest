@@ -18,6 +18,7 @@ export class Personality {
   resetQuiet(){
     this.alone=0;this.playtime=32+this.random()*9;
     this.napAfter=95+this.random()*14;
+    this.phoneAt=45+this.random()*9;
   }
   // Active play uses energy, and a quiet garden is an invitation to snooze.
   // Time behind a menu, in a game or with the screen off never counts as quiet.

@@ -149,8 +149,14 @@ try {
   assert.equal(await app.textContent('#trackTitle'),'The Pretender');
   await app.waitForFunction(()=>window.playedLoops.some(d=>Math.abs(d-84*60/89)<.001));
   await app.tap('[data-do=endPerformance]');
-  await hasMenu(app);await app.tap('[data-do=settings]');
   console.log('Both built-in guitar arrangements decoded and played offline from the installed app.');
+  await hasMenu(app);await app.tap('[data-do=tricks]');
+  await app.tap('#choices .tile[data-choice=phone]');
+  await app.waitForSelector('#hangUp:visible');
+  await app.waitForTimeout(2350);await app.tap('#hangUp');
+  await app.waitForSelector('#hangUp',{state:'hidden'});
+  console.log('Started a friend call and hung up in the offline installed app.');
+  await hasMenu(app);await app.tap('[data-do=settings]');
   const choose=async buffer=>{
     const [chooser]=await Promise.all([app.waitForEvent('filechooser'),app.tap('[data-do=guitarFile]')]);
     await chooser.setFiles({name:'guitar.mp3',mimeType:'audio/mpeg',buffer});

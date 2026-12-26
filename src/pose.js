@@ -1,5 +1,6 @@
 import {PI,TAU,sin,cos,abs,min,max,clamp,mix,ease,ramp,rise,bell,damp,rand,Spring} from "./math.js";
 import {guitarTarget,localGuitar,beatIntro} from './jam.js';
+import {phonePose,lowerReceiver} from './phone.js';
 import {trip,soloPlay} from './companion.js';
 import {firstBite,lastBite} from './mouth.js';
 import {bellyPoint} from './rig.js';
@@ -28,7 +29,7 @@ export const lengths = {
   dance:Infinity,sing:Infinity,yawn:3.85,nap:Infinity,wake:1.72,pat:.84,watch:Infinity,
   wink:1.31,look:2.36,sway:2.73,proud:1.67,skip:Infinity,
   sniffle:1.68,lick:1.67,bashful:2.36,kiss:1.85,hiccup:1.45,snuggle:2.89,toes:2.21,
-  fidget:3.34,search:4.71,chat:3.693,fetch:3.878,invite:8.6,solo:5.774
+  fidget:3.34,search:4.71,phone:Infinity,chat:3.693,fetch:3.878,invite:8.6,solo:5.774
 };
 
 function arc(t,start,duration) {
@@ -658,7 +659,7 @@ export class Animator {
     const {name,time:t,side,id}=a;
     const mood=state.feelings;
     this.bored=damp(this.bored,mood?.bored||0,4.87,dt);
-    const lively=a.home||name==='solo'||name==='fetch'||name==='invite';
+    const lively=a.home||name==='phone'||name==='solo'||name==='fetch'||name==='invite';
     const bored=lively?this.bored*.127:this.bored,reunion=mood?.reunion||0;
     const gaze=state.focus;
     const focusWeight=gaze?.weight||0;
@@ -851,6 +852,9 @@ export class Animator {
         smile(p,rise(t,4.881,5.057,5.224,5.591),.842);
         break;
       }
+      case 'phone':
+        phonePose(p,a,hand,smile,squeeze,calm);
+        break;
       case 'chat':{
         // A glance at the world, then eye contact. Leave the last beat
         // open for the player, with no text, thought bubble or prop.
@@ -1466,7 +1470,7 @@ export class Animator {
     const biting=name==='eat'&&t<1.09||state.mode==='snacks'&&state.play.phase==='eat'&&state.play.phaseTime<lastBite;
     affection(p,state,biting);
     if(state.tingle)hornShiver(p,state,biting);
-    const speech=biting?null:state.sound?.mouth?.();
+    const speech=biting||name==='phone'?null:state.sound?.mouth?.();
     if(speech?.laugh&&(state.response&&name!=='sing'||['tickling','tickle','cuddle','boop','bashful','proud','jump','roll','dizzy','eat','watch','lift','fall'].includes(name))){
       // Match the little rests between peals, including a laugh that carries
       // over from a moving finger into the release animation.
@@ -1527,6 +1531,7 @@ export class Animator {
       q.instrumentScale*=1-ramp(.016,.262,q.air);
       q.targets=q.hits.map(({grip:[x,y,z]})=>[x,y-q.air,z]);
     }
+    if(state.hangup)lowerReceiver(q,state);
     if(q.guitar)holdGuitar(q);
     q.drips=null;
     q.night=state.night;

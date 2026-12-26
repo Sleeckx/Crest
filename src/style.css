@@ -112,7 +112,6 @@ body.sleeping .tile[aria-pressed=true]{background:#fff5be}
 .choice span{padding-bottom:0}
 .choice img{height:61%;max-width:91%}
 .choice img[src=""]{display:none}
-#tray[data-tray="tricks"] .tile{--tile:min(9vw,11.1vh,98px);font-size:min(1.48vw,1.95vh,17px)}
 #tray[data-tray="play"] .tile{--tile:clamp(94px,13.67vh,135px)}
 @keyframes slide{from{transform:translate(-50%,24px);opacity:0}to{transform:translate(-50%,0);opacity:1}}
 #curtain{touch-action:none;position:absolute;inset:0;display:grid;place-items:center;background:#45213e45;backdrop-filter:blur(7px);padding:calc(var(--top) + 18px) calc(var(--right) + 14px) calc(var(--bottom) + 18px) calc(var(--left) + 14px);animation:fade .19s}
@@ -196,8 +195,6 @@ body.lost #lost{display:flex}
 @media(max-width:820px) {
   :root{--margin:clamp(18px,4.17vw,32px);--gap:clamp(6px,1.67vw,13px);--tile:min(calc((100vw - 32px - var(--gap)*5 - var(--left) - var(--right))/6),11.29vh,104px);--tileH:min(13.7vh,calc(var(--tile)*1.25))}
   .tile{font-size:clamp(13px,2.43vw,18px)}
-  #tray[data-tray="tricks"] #choices{display:grid;grid-template-columns:repeat(5,1fr)}
-  #tray[data-tray="tricks"] .tile{--tile:min(16.45vw,10.2vh);--tileH:calc(1.15*var(--tile));font-size:clamp(11px,2.32vw,15px)}
   #tray[data-tray="feed"] .tile{--tile:min(20.8vw,11.49vh);--tileH:calc(1.156*var(--tile));font-size:clamp(13px,3.57vw,17px)}
   .score{font-size:15px;height:29px}
   .score img{width:22px;height:22px}
@@ -220,8 +217,6 @@ body.lost #lost{display:flex}
   .dialogHead h2{font-size:25px}
   #toast{top:calc(var(--top) + 16vh);width:max-content}
   #tray{bottom:calc(var(--bottom) + 3.72vh)}
-  #tray[data-tray="tricks"] #choices{gap:12px 5px}
-  #tray[data-tray="tricks"] .tile{--tile:17.1vw;font-size:clamp(11px,2.9vw,14px)}
   .trayHead{margin-bottom:2px}
 }
 @media(max-height:610px) and (orientation:landscape){
@@ -239,7 +234,6 @@ body.lost #lost{display:flex}
   #dockWrap{gap:8px}
   #tray[data-tray] #choices{display:flex;gap:5px}
   #tray[data-tray] .tile{height:17vh;width:min(17vh,12vw);font-size:12px;gap:3px}
-  #tray[data-tray="tricks"] .tile{width:min(8.554vw,16.7vh);font-size:clamp(10px,2.66vh,13px)}
   .trayHead{gap:8px;padding:3px 4px 3px 12px}
   .trayHead .dismiss{--button:28px}
   .trayHead h2{font-size:15px}
@@ -343,6 +337,19 @@ body.playing #toast{top:calc(var(--top) + clamp(65px,10.22vh,116px))}
   transition:transform .21s var(--spring),background .18s;
 }
 #fab:active{transform:scale(.92)}
+#hangUp{
+  position:absolute;bottom:calc(var(--bottom) + clamp(15px,2.7vh,31px));
+  left:50%;translate:-50% 0;display:grid;place-items:center;
+  height:var(--fab);min-height:44px;width:calc(var(--fab)*1.44);border-radius:40px;
+  background:linear-gradient(160deg,#ff7384,#eb365e 85%);color:white;
+  box-shadow:inset 0 2px #ffc1c8,0 4px #c33355,0 7px 12px #9c36532b;
+  border:2px solid #fff9ee;
+}
+#hangUp svg{width:32px;height:32px}
+#hangUp:active{scale:.92}
+@media(orientation:landscape){
+  #hangUp{left:calc(var(--left) + var(--edge) + 10px);translate:0 0;bottom:calc(var(--bottom) + 12px)}
+}
 #fab img,#fab span{position:absolute;transition:opacity .177s,transform .28s var(--spring)}
 #fab span{width:55%}
 #fab img{width:81%;height:81%;object-fit:contain;opacity:0;transform:scale(.41) rotate(-51deg)}
@@ -441,6 +448,26 @@ body.calm #invitation{animation:none}
 #choices .tile span,.song span{max-width:100%}
 #tray[data-tray="play"] .tile[data-choice="flies"] span{font-size:.902em}
 :lang(pt) #tray[data-tray="play"] .tile[data-choice="bath"]{gap:0;line-height:1.04}
+/* A short final row stays centered and uses the same tap targets. */
+#tray[data-tray="tricks"] #choices{
+  --side:min(21.3vw,10.22dvh,94px,calc((100vw - var(--left) - var(--right) - 46px)/4));
+  --space:clamp(5px,1.9vw,8px);
+  display:flex;flex-wrap:wrap;gap:clamp(8px,1.25vh,14px) var(--space);
+  width:calc(4 * var(--side) + 3 * var(--space));
+}
+#tray[data-tray="tricks"] .tile{
+  width:var(--side);height:calc(var(--side)*1.088);gap:3px;
+  font-size:clamp(11px,calc(var(--side)*.178),16px);
+}
+@media (orientation:landscape){
+  #tray[data-tray="tricks"] #choices{
+    --side:min(17dvh,90px,calc((100vw - var(--left) - var(--right) - 72px)/11));
+    gap:5px;width:auto;flex-wrap:nowrap;
+  }
+  #tray[data-tray="tricks"] .tile{
+    height:clamp(44px,18dvh,99px);font-size:clamp(9px,calc(var(--side)*.185),16px);gap:2px;
+  }
+}
 #tray[data-tray="tricks"] .tile[data-choice="peekaboo"] span{font-size:.93em}
 /* Three thumb targets sit below the tub, clear of the washing area. */
 #bathTools{

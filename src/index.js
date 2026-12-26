@@ -154,7 +154,7 @@ async function init(){
     // Resting, breathing and bath water have their own damping. They need
     // fewer substeps than a throw or jump when the screen runs below 54 Hz.
     const quiet=!game.air&&!game.touch&&!game.responding&&!game.treats.length&&
-      (game.name==='idle'||game.name==='nap'||game.mode==='bath');
+      (game.name==='idle'||game.name==='nap'||game.name==='phone'||game.mode==='bath');
     const steps=game.performing&&!game.air&&!game.touch?1:Math.ceil(dt*(quiet?24:54));
     for(let i=0;i<steps;i++)game.step(dt/steps);
     ui.prompt();

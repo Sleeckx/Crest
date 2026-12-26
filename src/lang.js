@@ -52,6 +52,11 @@ Cookie|Koekje|Bolacha
 Feed|Voeren|Dar comida
 Play|Spelen|Brincar
 Tricks|Trucjes|Truques
+Call|Bellen|Ligar
+Call a friend|Bel een vriendje|Ligar a um amigo
+Hang up|Ophangen|Desligar
+{0} is calling a friend.|{0} belt een vriendje.|O {0} está a ligar a um amigo.
+Call ended.|Gesprek beëindigd.|Chamada terminada.
 Nap|Slapen|Dormir
 Dress up|Verkleden|Vestir
 Body|Lijfje|Corpo
@@ -356,6 +361,7 @@ export const guides=[
   ['cards','Pairs','Paren','Pares','Flip two cards at a time to find the matching pairs.','Draai telkens twee kaarten om en vind de paren.','Vira duas cartas de cada vez até encontrares todos os pares.'],
   ['paw','Peekaboo','Kiekeboe','Cu-cu!','Swipe across Crest’s eyes in the garden, or hold the top of the screen with a finger or two. Lift your hand for a surprise!','Veeg in de tuin over de oogjes van Crest of houd een of twee vingers bovenaan het scherm. Til je hand op voor een verrassing!','No jardim, desliza o dedo sobre os olhos do Crest ou mantém um ou dois dedos no topo do ecrã. Levanta a mão para uma surpresa!'],
   ['tricks','Tricks','Trucjes','Truques','Try Peekaboo, Sneeze and more.','Probeer Kiekeboe, Nies en meer.','Experimenta o «Cu-cu!», o «Espirrar» e os outros truques.'],
+  ['pose-phone','Call a friend','Bel een vriendje','Ligar a um amigo','Pick Call in Tricks or wait for Crest to call. Pet Crest or tap the red phone to hang up.','Kies Bellen bij Trucjes of wacht tot Crest zelf belt. Aai Crest of tik op de rode telefoon om op te hangen.','Escolhe Ligar em Truques ou espera que o Crest ligue. Faz-lhe festinhas ou toca no telefone vermelho para desligar.'],
   ['nap','Sweet dreams','Slaap lekker','Bons sonhos','After lots of play, Crest may yawn and nap for a little while. Tap to wake Crest up. If you choose Nap, Crest sleeps until you wake your pet.','Na veel spelen gaat Crest soms gapen en even slapen. Tik om je maatje te wekken. Kies je zelf Slapen, dan slaapt Crest tot je hem wakker maakt.','Depois de brincar muito, o Crest pode bocejar e fazer uma sesta curta. Toca nele para o acordares. Se escolheres «Dormir», o Crest dorme até o acordares.'],
   ['dress','Dress up','Verkleden','Vestir','Pick colours, horns and paw pads. Tap the dice for a surprise, or save your pet’s icon from the profile.','Kies kleuren, hoorns en voetzooltjes. Tik op de dobbelsteen voor een verrassing of sla het icoon van je maatje op via het profiel.','Escolhe as cores, os chifres e as almofadinhas das patas. Toca no dado para teres uma surpresa ou guarda o ícone do Crest no perfil.'],
   ['star','Phone motion','Beweging','Movimento do telemóvel','Tilt to slide or roll the ball. Turn upside down for a back roll. Shake gently for stars and giggles.','Kantel om te glijden of de bal te rollen. Houd je telefoon ondersteboven en Crest rolt op zijn rug. Schud zachtjes voor sterretjes en gegiechel.','Inclina o telemóvel para o Crest deslizar ou para fazeres rolar a bola. Vira-o de pernas para o ar e o Crest deita-se de costas. Abana-o de leve para veres estrelinhas e ouvires o Crest rir.'],
