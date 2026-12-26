@@ -5,6 +5,7 @@ import {firstBite,lastBite} from './mouth.js';
 import {bellyPoint} from './rig.js';
 import {restingHeight} from './feet.js';
 import {sneezePop} from './bath.js';
+import {duckTap} from './duck.js';
 const sides=[-1,1];
 export const apparentSize=pose=>1+.115*pose.near;
 export function neutral() {
@@ -125,7 +126,7 @@ function splashPose(p,b,calm){
   const splash=b.splash,dry=b.dry,wet=b.wet,wash=b.scrub;
   p.submerged=true;
   const wriggle=sin(28*t)*dry*(calm?.176:1);
-  const quack=rise(t-b.quack,0,.187,.624,1.219);
+  const quack=rise(t-b.duck.quack,0,.187,.624,1.219);
   const pride=rise(t-b.lastStyle,0,.286,.851,1.443);
   const scrub=sin(t*17)*wash;
   p.turn*=.462;p.tilt*=.616;
@@ -146,9 +147,10 @@ function splashPose(p,b,calm){
     hand(p,i,.463,-.217+.028*scrub,.944,wet);
     hand(p,i,1.051,.174+.11*s*wriggle,.596,dry,.94);
     hand(p,i,.568,-.129+.023*rock,.923,pride*.874);
-    if(b.duckX*s>0)hand(p,i,.89,-.304+.065*rock,.701,quack);
+    if(b.duck.x*s>0&&!b.duck.paddle)hand(p,i,.89,-.304+.065*rock,.701,quack);
   }
   squeeze(p,.029*splash+.021*wash+.073*wet-.051*pride+.037*wriggle);
+  if(b.duck.paddle)paddleDuck(p,b.duck,t,calm);
   // A fresh splash gets a tight little squint, then a quick blink as
   // the last drops fall. Keep the two reactions independent of the tools.
   const after=t-b.waterOff;
@@ -183,6 +185,42 @@ function splashPose(p,b,calm){
     smile(p,burst,.834);
     p.blush+=.278*settle;
   }
+}
+
+// Follow the toy first with the eyes, then with the shoulders and paw.
+// Only follow through a short way after contact so the duck can escape.
+function paddleDuck(p,duck,time,calm){
+  const a=duck.paddle,side=a.side,i=side>0?1:0;
+  const t=(a.cancelled||time)-a.start;
+  const w=a.cancelled?1-ramp(0,.162,time-a.cancelled):1;
+  const peek=w*rise(t,0,.266,.685,1.218);
+  const raise=w*rise(t,.117,.448,.492,.718);
+  const reach=w*rise(t,.215,.639,.911,1.247);
+  const delight=w*rise(t,.969,1.226,1.513,1.91);
+  const dip=w*bell(t,duckTap,.115);
+  const follow=ramp(duckTap,duckTap+.252,t);
+  const small=calm?.53:1;
+  const from=a.x??duck.x,across=ramp(.077,1.121,abs(from));
+  p.turn+=side*.148*peek*small*across;
+  p.bend+=side*.104*peek*small*across;
+  p.tilt+=side*(.044*raise-.069*dip-.048*peek)*small*across;
+  p.pitch+=.012*peek+.016*dip;
+  p.blush+=.211*peek;
+  p.glint+=.252*peek;
+  p.open+=.116*peek;
+  p.gazeY=mix(p.gazeY,-.836,peek);
+  p.mouth=mix(p.mouth,.217,peek);
+  p.wide-=.331*raise;p.smile-=.511*raise;
+  squeeze(p,small*(.011*dip-.046*raise+.029*delight*sin(16*t)));
+  hand(p,1-i,.373,-.253,.938,peek);
+  hand(p,i,1.021,.096+.116*raise,.65,raise,.76);
+  if(reach>0){
+    const x=side*clamp(side*from+.079+(.32-.21*across)*raise-.289*follow,.128,1.323);
+    const y=(a.y??duck.y)+.283+(.117+.22*across)*raise+.081*follow;
+    p.paddle={i,x,y,z:1.074-.374*ramp(.478,1.321,abs(x)),reach};
+  }
+  smile(p,delight,.658+.112*sin(t*16));
+  pair(p,.273,-.224+.044*sin(t*13),.946,delight*.847);
 }
 
 function hornShiver(p,state,biting){

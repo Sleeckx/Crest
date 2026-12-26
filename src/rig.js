@@ -124,6 +124,12 @@ export function solveRig(p) {
       p.hands[i]=p.hands[i].map((v,j)=>mix(v,paw[j],weight));
     }
   }
+  if(p.paddle){
+    const {i,x,y,z,reach}=p.paddle;
+    const target=bellyLocal(p,x,y-p.air,z);
+    p.hands=p.hands.slice();
+    p.hands[i]=p.hands[i].map((v,k)=>mix(v,target[k],reach));
+  }
   if(p.targets){
     // Invert the belly transform and keep the pick or stick at the paw tip.
     for(const [i,[x,y,z]] of p.targets.entries()){
@@ -135,7 +141,7 @@ export function solveRig(p) {
     const arm=forearm(p,i);
     // The instrument pose already sits clear of the face. The free wave
     // constraints here would move the grip off the neck or stick.
-    if(p.targets)arm.b=p.hands[i].slice();
+    if(p.targets||p.paddle?.i===i)arm.b=p.hands[i].slice();
     if(p.guitar)guitarArm(p,arm,i);
     if(p.plush){
       // Curve the elbows in front of the belly and cup the toy from below.
@@ -166,12 +172,12 @@ export function solveRig(p) {
       arm.c[2]+=.254*p.striking;
     }
     let needed=footClearance(p,arm,i);
-    if(p.plush&&needed>.003){
-      // The near foot can sit directly below the elbow. Flex around it
-      // before lifting the wrist, so the paw keeps cupping the toy.
-      const bend=needed*ramp(.421,.79,p.collect);
+    if((p.plush||p.paddle?.i===i)&&needed>.003){
+      // Bend the elbow around the near foot so contact with the plush
+      // or the duck stays at the tip of the paw.
+      const bend=needed*(p.paddle?.reach??ramp(.421,.79,p.collect));
       raise(p,arm.a,bend*.793);
-      raise(p,arm.c,bend*.645);
+      raise(p,arm.c,bend*(p.paddle?.88:.645));
       needed=footClearance(p,arm,i);
     }
     const padding=clamp(needed*.47,0,.009);

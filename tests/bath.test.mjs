@@ -4,7 +4,7 @@ import {Game} from '../src/game.js';
 import {Stage} from '../src/layout.js';
 import {favourite,milestones,normalize} from '../src/memory.js';
 import {hairstyles} from '../src/bath.js';
-import {solveRig} from '../src/rig.js';
+import {solveRig,projectPoint,footClearance} from '../src/rig.js';
 
 function bath(hz=60,calm=false){
   const events=[];
@@ -83,7 +83,7 @@ test('only a manual scrub and rinse earns one bath, restores the outfit and reme
 test('lighter graphics keep the duck, suds and score with fewer spray particles',()=>{
   const {g,b,step,stroke,tap}=bath(24);
   g.fx.density=.21;
-  stroke();b.duck();
+  stroke();b.duck.peep();
   b.choose('style');
   for(let i=0;i<5;i++){tap(0,2.1);step(.14)}
   assert.ok(b.bubbles.length>0&&b.bubbles.length<=8);
@@ -199,11 +199,11 @@ test('rinsing the nose before the tickle builds cancels the sneeze',()=>{
 test('the duck bobs, coasts and draws a look, a splash and shake stay bounded on a busy phone',()=>{
   for(const calm of [true,false]){
     const {g,b,step,stroke,tap,events}=bath(30,calm);
-    g.down(b.duckX,b.duckY);
+    g.down(b.duck.x,b.duck.y);
     assert.equal(b.held,'duck');g.drag(.68,.42);step(.163);
-    assert.ok(b.duckY>.63&&b.duckX>.43&&g.focus.x>0);
-    g.up(.68,.42);const x=b.duckX;step(.124);
-    assert.ok(b.duckX>x&&b.drops.length>0);
+    assert.ok(b.duck.y>.63&&b.duck.x>.43&&g.focus.x>0);
+    g.up(.68,.42);const x=b.duck.x;step(.124);
+    assert.ok(b.duck.x>x&&b.drops.length>0);
     assert.ok(events.some(([k,v])=>k==='clip'&&v==='peep'));
     step(.9);tap(0,-.12);assert.ok(b.splash>0);
     stroke();b.choose('style');tap(0,2.1);const style=b.hair;
@@ -213,7 +213,7 @@ test('the duck bobs, coasts and draws a look, a splash and shake stay bounded on
       if(i%11===0)g.shake('light');
       else tap(.843*Math.sin(i*.204),1.534+.244*Math.sin(i*.683));
       step(.036);
-      assert.ok(Math.abs(b.duckX)<=1.256);
+      assert.ok(Math.abs(b.duck.x)<=1.256);
       assert.ok(b.suds.length<=56&&b.bubbles.length<=(calm?6:15)&&b.drops.length<=(calm?10:43));
       const p=solveRig(g.pose);
       assert.ok(p.arms.every(arm=>arm.b.every(Number.isFinite)));
@@ -224,4 +224,70 @@ test('the duck bobs, coasts and draws a look, a splash and shake stay bounded on
     assert.deepEqual(b.suds,kept);assert.equal(b.drops.length,0);
     assert.ok(b.bubbles.length<=7);
   }
+});
+test('Crest leans in, reaches the duck with the near paw and sends it across the tub',()=>{
+  for(const hz of [20,30,60,120])for(const calm of [false,true])for(const x of [-1.17,-.87,-.443,0,.492,.841,1.17]){
+    const {g,b,step,events}=bath(hz,calm);
+    const d=b.duck;
+    d.x=x;d.next=b.time+.08;
+    let last,previous,maxLift=0;
+    for(let i=0;i<hz*1.76;i++){
+      step(1/hz);
+      const a=d.paddle;
+      if(!a)continue;
+      const p=solveRig(g.pose),index=a.side>0?1:0,arm=p.arms[index];
+      const paw=projectPoint(p,...arm.b);
+      assert.ok(Math.abs(paw.x)<g.stage.half-.172);
+      assert.ok(footClearance(p,arm,index,32)<.007);
+      if(previous){
+        const dist=Math.hypot(previous.x-paw.x,previous.y-paw.y,previous.z-paw.z);
+        assert.ok(dist*hz<6.56,'paw jumped at '+x+' '+hz+' '+i);
+      }
+      previous=paw;
+      if(!a.struck){
+        assert.equal(d.x,x);
+        maxLift=Math.max(maxLift,paw.y);
+      }else if(!last){
+        const distance=Math.hypot(paw.x-d.x,paw.y-d.y);
+        assert.ok(maxLift>paw.y+.058,'lift first');
+        assert.ok(distance>.24&&distance<.389,'missed duck '+distance);
+        assert.ok(d.v*a.side<0);
+        last=a;
+      }
+    }
+    assert.ok(last?.laughed);
+    assert.ok(d.x*last.side<-.29);
+    assert.equal(events.filter(([k,v])=>k==='clip'&&v==='peep').length,1);
+    assert.equal(g.score,0);assert.equal(b.foam,0);assert.equal(b.tool,null);
+  }
+});
+
+test('the player can intercept a pass, pause it and get a playful return without changing tools',()=>{
+  const {g,b,step,events}=bath();
+  const d=b.duck;d.next=b.time+.02;
+  step(.857);assert.ok(d.paddle.struck);
+  b.choose('wash');
+  g.down(d.x,d.y);assert.equal(b.held,'duck');
+  g.drag(.84,.49);step(2.5);
+  assert.ok(Math.abs(d.x-.84)<.01&&!d.paddle);
+  g.up(.84,.49);step(.097);
+  assert.ok(Math.abs(d.x-.84)<.01&&d.v===0);
+  step(.91);
+  assert.ok(d.paddle.responding&&d.paddle.struck&&d.v<0);
+  step(.469);assert.ok(events.some(([k,v])=>k==='spawn'&&v==='heart'));
+  assert.equal(g.score,0);assert.equal(b.foam,0);assert.equal(b.tool,'wash');
+  step(1.38);assert.equal(d.paddle.side,-1);
+  step(.625);assert.ok(d.paddle.struck&&d.v>0);
+  assert.equal(b.tool,'wash');
+});
+
+test('a player’s stroke cancels a pending duck tap and the duck waits through a shower',()=>{
+  const {g,b,step}=bath();
+  const d=b.duck;d.next=b.time+.04;
+  step(.52);assert.ok(d.paddle&&!d.paddle.struck);
+  const x=d.x;
+  b.choose('rinse');g.down(.54,1.34);step(5.2);
+  assert.ok(b.shower&&!d.paddle);assert.equal(d.x,x);
+  g.up(.54,1.34);step(.55);assert.equal(d.x,x);
+  step(3.21);assert.ok(d.x>x);
 });

@@ -1,4 +1,5 @@
 import {abs,clamp,cos,damp,hypot,max,min,ramp,rand,sin} from './math.js';
+import {Duck} from './duck.js';
 import {projectPoint} from './rig.js';
 
 const tools=['wash','style','rinse'];
@@ -56,8 +57,7 @@ export class Bath {
     this.flecks=[];this.sniffSide=1;
     this.style=0;this.bend=0;this.bendTo=0;this.height=0;
     this.wiggle=0;this.splash=0;this.scrub=0;this.wet=0;
-    this.duckX=-1.118;this.duckY=.517;this.duckV=0;this.duckJump=0;
-    this.bob=0;this.quack=-8;
+    this.duck=new Duck(this);this.bob=0;
     this.lastFroth=-1;this.nextBubble=.342;this.nextSoap=this.nextWash=this.nextWater=this.nextDrop=0;
     this.lastStyle=-3;this.done=-4;this.dry=0;this.effort=0;
     this.p.phaseTo('play');this.p.guide(pickTool);
@@ -80,9 +80,8 @@ export class Bath {
   get shower(){return this.held==='rinse'}
   get hasFoam(){return !!(this.crown||this.suds.length)}
   onPet(x,y){return y>.387&&y<2.422&&abs(x)<1.12-.43*ramp(1.48,2.38,y)}
-  onDuck(x,y){return hypot(x-this.duckX,y-this.duckY)<.403}
   over(x,y){
-    return this.onDuck(x,y)||y<.418||this.tool&&this.inReach(x,y);
+    return this.duck.hit(x,y)||y<.418||this.tool&&this.inReach(x,y);
   }
   inReach(x,y){
     return this.onPet(x,y)||this.tool!=='wash'&&y>.408&&y<3.319&&abs(x)<1.264;
@@ -208,14 +207,8 @@ export class Bath {
     this.bubbles.splice(this.bubbles.indexOf(b),1);
     this.g.sound.bubble(b.r);this.g.fx.spawn('ring',b.x,b.y,1,.48);
   }
-  duck(){
-    this.quack=this.time;this.bob=1;this.duckJump=1;
-    this.g.sound.clip('peep',.18,1.15);
-    this.g.sound.clip('peep',.146,1.373,'fx',.113);
-    this.spray(this.duckX,this.duckY,8);
-    this.g.buzz(0);
-  }
   down(x,y,tool){
+    this.duck.stop();
     this.x=x;this.y=y;this.p.userPlays++;
     this.tracking=false;this.button=null;this.moved=false;
     if(tool){
@@ -227,8 +220,8 @@ export class Bath {
       this.tracking=true;
       return;
     }
-    if(this.onDuck(x,y)&&!(this.tool==='rinse'&&this.hasFoam&&this.onPet(x,y))){
-      this.held='duck';this.duck();return;
+    if(this.duck.hit(x,y)){
+      this.held='duck';this.duck.grab();return;
     }
     if(this.tool&&this.inReach(x,y)){
       this.tracking=true;this.use(x,y);return;
@@ -284,7 +277,7 @@ export class Bath {
   drag(x,y){
     if(this.held==='duck'){
       this.x=x;this.y=y;
-      this.duckV=clamp((x-this.duckX)*8,-4.2,4.2);
+      this.duck.drag(x);
       this.bob=.686;
     }else if(this.tracking){
       if(this.button&&hypot(x-this.fromX,y-this.fromY)>.16)this.moved=true;
@@ -297,13 +290,13 @@ export class Bath {
       else if(!cancel&&this.previous===this.tool)this.select(null);
     }
     if(!cancel&&this.held==='style'&&!this.moved)this.styleHair(1);
-    if(this.held==='duck'&&cancel)this.duckV=0;
+    if(this.held==='duck')this.duck.release(cancel);
     if(this.shower)this.waterOff=this.time;
     this.button=this.held=null;this.tracking=this.moved=false;
   }
   shake(){
     this.splash=this.bob=1;
-    this.duck();this.spray(.81,.496,9);
+    this.duck.peep();this.spray(.81,.496,9);
     if(this.crown&&this.tool==='style'&&!this.tracking)this.styleHair(1);
   }
   spray(x,y,count){
@@ -373,16 +366,9 @@ export class Bath {
     }
     if(this.held!=='style')this.bendTo=damp(this.bendTo,0,3.16,dt);
     this.bend=damp(this.bend,this.bendTo,13,dt);
-    if(this.held==='duck'){
-      this.duckX=damp(this.duckX,clamp(this.x,-1.191,1.191),16,dt);
-    }else{
-      this.duckX+=this.duckV*dt;this.duckV*=Math.exp(-2.861*dt);
-      if(abs(this.duckX)>1.255){this.duckX=clamp(this.duckX,-1.254,1.254);this.duckV*=-.692}
-    }
-    this.duckJump=max(0,this.duckJump-dt*1.872);
-    this.duckY=.525+.028*sin(3.21*t)+.225*sin(3.142*this.duckJump);
+    this.duck.step(dt);
     if(this.glee>2&&this.p.text===clean)this.guide();
-    if(t<this.quack+1.186||this.held==='duck')this.p.watch(this.duckX,this.duckY,.948);
+    if(this.held==='duck'||t<this.duck.quack+1.186&&!this.tracking)this.p.watch(this.duck.x,this.duck.y,.948);
     else if(this.shower)this.p.watch(this.x,this.y);
     else if(this.scrub||this.held)this.p.watch(this.x,this.y,.711);
     if(t>this.nextBubble){

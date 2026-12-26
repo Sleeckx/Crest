@@ -32,6 +32,7 @@ try{
         const b=g.play?.extra;
         return {mode:g.mode,tool:b?.tool,ready:b?.ready,foam:b?.foam,hair:b?.hair,
           shower:b?.shower,suds:b?.suds?.length,crown:b?.crown,open:g.pose.open,sniff:b?.sniff,flecks:b?.flecks?.length,
+          duck:b?.duck&&{x:b.duck.x,y:b.duck.y,playing:!!b.duck.paddle,hit:b.duck.paddle?.struck,v:b.duck.v},
           driver:g.driver,held:b?.held,ticklish:!!g.response?.ticklish,pinch:g.pose.pinch,
           score:g.score,baths:g.memory.bath,hat:g.hat};
       };
@@ -94,6 +95,20 @@ try{
     const squeeze=await advance(.25);
     assert.ok(squeeze.pinch>.78);assert.equal(squeeze.foam,0);
     await touch('touchEnd');await advance(.65);
+
+    const duck=await advance(.2);
+    await touch('touchStart',pt(duck.duck.x,duck.duck.y));
+    await touch('touchMove',pt(.749,.5));
+    const caught=await advance(.66);
+    assert.ok(caught.held==='duck'&&caught.duck.x>.6);
+    await touch('touchEnd');
+    const reaches=await advance(.654);
+    assert.ok(reaches.duck.playing&&!reaches.duck.hit);
+    await shot('reach');
+    const bats=await advance(.379);
+    assert.ok(bats.duck.hit&&bats.duck.v<0);await shot('duckie');
+    const sent=await advance(.694);
+    assert.ok(sent.duck.x<-.2&&sent.score===0&&!sent.foam);
 
     const button=name=>'[data-bath='+name+']';
     const select=async name=>{

@@ -84,7 +84,7 @@ try {
         }
         if(play&&name==='bath'&&t>=next){
           const bath=g.play.extra;
-          if(beat===0)bath.duck();
+          if(beat===0)bath.duck.peep();
           else if(beat<3){bath.down(0,2.1);bath.up()}
           else if(beat===3){bath.choose('rinse');bath.down(-.78,1.966)}
           else if(beat<7)bath.drag(-.78+.504*(beat-3),1.966);

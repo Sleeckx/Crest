@@ -280,13 +280,21 @@ export function bathView(c,g,s,art,photo=false){
   }
   c.restore();
   hairstyle(c,g,b,small);
-  const direction=b.duckX>0?1:-1;
-  c.save();c.translate(b.duckX,-b.duckY);
-  c.scale(direction,1);c.rotate(.124*sin(t*3.21)+.229*b.duckJump);
-  if(!small)shadow(c,0,.19,.319,.082,.351,'#4356ab');
+  const duck=b.duck,turn=duck.facing>0?1:-1;
+  if(!small)shadow(c,duck.x,-.336,.319,.082,.351,'#4356ab');
+  c.save();c.translate(duck.x,-duck.y);
+  c.scale(turn*(.674+.326*abs(duck.facing)),1);
+  c.rotate(.124*sin(t*3.21)+.229*duck.hop+.103*turn*clamp(duck.v,-2,2));
   sticker(c,art.duck,0,0,.619);
   bead(c,.139,.191,.063);bead(c,-.114,.193,.047);
   c.restore();
+  if(abs(duck.v)>.47&&!g.calm){
+    const trail=clamp(duck.v,-1,1);
+    for(let i=1;i<=4;i++){
+      const x=duck.x-trail*(.245+.071*i);
+      if(abs(x)<1.307)bead(c,x,-.369-.034*sin(t*27+i),.062-i*.009,'foam',.77);
+    }
+  }
   for(const bbl of b.bubbles){
     const a=ramp(0,.26,bbl.age)*(1-ramp(bbl.life-.32,bbl.life,bbl.age));
     // Let floating bubbles drift past without hiding an eye or a smile.
