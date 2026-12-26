@@ -1,11 +1,63 @@
 import {clamp,damp,hypot,max,min,rand} from './math.js';
 import {projectPoint} from './rig.js';
+import {hornsOf,hornRoot,hornAngle} from './looks.js';
 import {radiusAt,bellyX,bellyZ} from './feet.js';
 
 // All distances are measured on the live pose so aiming still works as
 // Crest leans, jumps, walks forward or wears a different accessory.
 function local(g,x,y){
   return [(x-g.shownX)/g.petScale,(y-g.pose.air-g.pathY)/g.petScale];
+}
+// Sample only the exposed part of each horn. The centres, bend, spring
+// angle and height come from the same model the player is touching.
+export function hornAt(g,x,y,extra=0){
+  const style=hornsOf(g.memory);
+  if(style==='smooth')return -1;
+  const [u,v]=local(g,x,y),p=g.pose;
+  let found=-1,best=clamp(16/g.stage.u,.184,.247)+extra;
+  for(let i=0;i<3;i++){
+    const root=hornRoot(style,i);
+    if(!root)continue;
+    const [across,base,height]=root,a=hornAngle(style,p,i);
+    for(const t of [.46,.687,.917]){
+      const q=projectPoint(p,(i-1)*across-Math.sin(a)*height*t,base+Math.cos(a)*height*t,-.092-.089*t*t);
+      const distance=hypot(u-q.x,v-q.y);
+      if(distance>=best)continue;
+      // The tip can turn away behind the fluffy head during a back roll.
+      if(q.z<0&&hypot(q.x-p.bend,q.y-p.bodyY)<.91)continue;
+      best=distance;found=i;
+    }
+  }
+  return found;
+}
+
+export function rubHorns(g,d,movement){
+  if(d.horn<0||d.pad||g.name==='lift'&&!d.layered)return false;
+  const i=hornAt(g,d.px,d.py,.092);
+  if(i<0)return !!d.shivering;
+  d.polish=(d.polish||0)+min(movement,.28);
+  // A single quick downward stroke from the crown can still become
+  // Peekaboo. A returning finger, a slow stroke or a sideways rub is clear.
+  const downward=d.y-d.py;
+  d.lowest=max(d.lowest||0,downward);
+  if(!d.shivering&&g.clock-d.time<.554&&downward>.07&&
+     d.lowest-downward<.045&&Math.abs(d.px-d.x)<.139)return true;
+  if(d.polish<.176||movement<.003)return true;
+  if(!d.shivering){
+    d.shivering=true;d.rubbing=false;
+    if(g.touch===d)g.begin('idle');
+    if(d.music&&g.driver===d.id){g.jam.release(true);g.driver=null}
+    g.sound.caress(false);
+  }
+  if(!g.tingle||g.clock-g.tingle.start>.942){
+    const previous=g.tingle;
+    g.tingle={start:g.clock,horn:i,side:i-1||d.side};
+    if(!previous||g.clock-previous.start>1.82)g.sound.clip('peep',.132,rand(1.11,1.336));
+    g.sound.clip(Math.random()<.54?'trill':'chirrup',.157,rand(1.071,1.214),'fx',.174);
+    g.animator.jiggle(g.calm?.26:.67);g.buzz(0);
+    g.fx.spawn('heart',d.px,d.py+.092,2,.56);
+  }
+  return true;
 }
 const cx=.664,cy=-.016,cz=bellyZ*Math.sqrt(radiusAt(cy)**2-(cx/bellyX)**2);
 export function cheekSide(g,x,y){

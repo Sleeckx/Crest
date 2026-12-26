@@ -162,5 +162,14 @@ try {
   assert.equal(cheeks.treats,0);
   assert.ok(await page.evaluate(()=>!__crest.game.responding&&__crest.game.pose.pinch<.01));
   console.log('Two fingers, one squeeze and clean release passed');
+  await touch('touchStart',await point(0,2.185,19));
+  await touch('touchMove',await point(.11,2.22,19));
+  await touch('touchMove',await point(-.117,2.194,19));
+  await advance(.421);
+  assert.ok(await page.evaluate(()=>__crest.game.tingle?.horn===1&&__crest.game.pose.open<.09));
+  await shot('shiver');await touch('touchEnd');
+  assert.equal((await advance(.864)).treats,0);
+  assert.ok(await page.evaluate(()=>!__crest.game.tingle&&!__crest.game.touch));
+  console.log('Horn rub, shiver and recovery passed');
   assert.deepEqual(errors,[]);
 }finally{await browser.close()}

@@ -7,6 +7,7 @@ import {normalize} from '../src/memory.js';
 import {Chatter,laughs,phrases} from '../src/chirp.js';
 import {seeded} from '../src/math.js';
 import {mouthPoint,firstBite,lastBite} from '../src/mouth.js';
+import {hornRoot,hornAngle} from '../src/looks.js';
 import {solveRig,footClearance,projectPoint} from '../src/rig.js';
 
 function setup(mode,hz=60,w=360,h=748){
@@ -59,6 +60,40 @@ test('two fingers on the same cheek do not pinch',()=>{
   const {g,step}=setup();
   g.down(-.64,.991,1);g.down(-.6,.951,2);step(.18);
   assert.equal(g.pose.pinch,0);assert.equal(g.touch.id,1);
+});
+test('rubbing each kind of horn sends a surprised shiver through the live pose',()=>{
+  for(const style of ['classic','twin','spiral','bunny','buds'])for(const mode of [null,'pairs','sing']){
+    const {g,step,events}=setup(mode==='pairs'?mode:null);
+    g.memory.horns=style;
+    if(mode==='sing')g.act('sing');
+    step(.38);
+    const i=style==='spiral'?1:2;
+    const [x,y,h]=hornRoot(style,i),a=hornAngle(style,g.pose,i);
+    const tip=projectPoint(g.pose,(i-1)*x-Math.sin(a)*h*.791,y+Math.cos(a)*h*.791,-.146);
+    const u=g.shownX+tip.x,v=tip.y+g.pose.air;
+    g.down(u,v,10);
+    for(const n of [-.08,.054,.091]){g.drag(u+n,v,10);step(.025)}
+    assert.ok(g.tingle,style+' '+mode);assert.equal(g.tingle.horn,i);
+    step(.115);assert.ok(g.pose.open>.8);
+    step(.294);assert.ok(g.pose.open<.1&&g.pose.blush>.888);
+    assert.ok(!events.some(([k,v])=>k==='caress'&&v));
+    assert.equal(g.treats.length,0);
+    g.up(u,v,false,10);step(1.562);
+    assert.equal(g.memory.cuddles,1);assert.ok(!g.tingle&&!g.responding&&!g.touch);
+    if(mode)assert.equal(g.name,mode==='sing'?'sing':'watch');
+  }
+});
+test('a smooth head, covered horns and a downward Peekaboo swipe skip the shiver',()=>{
+  for(const hat of ['santa','elf','reindeer','smooth']){
+    const {g,step}=setup();
+    if(hat==='smooth')g.memory.horns=hat;else g.memory.festive=hat;
+    g.down(.02,1.936,1);g.drag(-.154,1.922,1);g.drag(.159,1.936,1);step(.323);
+    assert.ok(!g.tingle);g.up(0,1.9,false,1);
+  }
+  const {g,step}=setup();
+  g.down(0,2.29,1);
+  for(const y of [2.192,2.047,1.869,1.672,1.3,1,.697]){g.drag(.02,y,1);step(.046)}
+  assert.equal(g.name,'peekaboo');assert.ok(!g.tingle);
 });
 function tickle(g,step,id=1,x=g.shownX,y=g.pose.air+.756){
   g.down(x,y,id);

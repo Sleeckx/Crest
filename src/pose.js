@@ -53,7 +53,7 @@ function smile(p,w=1,open=.58) {
 // still gets a full beat of eye contact even between two rendered frames.
 function affection(p,state,biting){
   const d=state.response;
-  if(!d)return;
+  if(!d||d.shivering)return;
   const age=state.clock-d.time,after=max(0,state.clock-(d.released??state.clock));
   if(d.pinch){
     const w=d.pinch.power,letGo=d.released!==undefined;
@@ -118,6 +118,31 @@ function affection(p,state,biting){
 function surprise(p,w) {
   p.smile=mix(p.smile,.07,w);p.mouth=mix(p.mouth,.53,w);
   p.wide=mix(p.wide,.51,w);p.open=mix(p.open,1.116,w);
+}
+function hornShiver(p,state,biting){
+  const a=state.tingle,t=state.clock-a.start;
+  const startle=rise(t,0,.088,.181,.307),enjoy=rise(t,.168,.34,.745,1.103);
+  const ripple=rise(t,.133,.206,.388,.831);
+  const small=state.calm?.21:1;
+  const flutter=sin(t*39.2)*ripple*small;
+  const free=state.name==='idle'&&!biting;
+  const movement=(free?1:.366)*small;
+  p.glint+=.324*startle;
+  p.gazeY=mix(p.gazeY,.93,startle);
+  p.gazeX=mix(p.gazeX,a.side*.41,startle);
+  if(!biting&&!state.singing){
+    surprise(p,startle);
+    smile(p,enjoy,.512+.186*flutter+.209*bell(t,.444,.133));
+  }else{
+    p.open*=1-enjoy;p.blush+=.384*enjoy;
+  }
+  p.tilt+=movement*(.047*flutter+.133*a.side*enjoy);
+  p.pitch-=movement*(.091*startle+.078*enjoy);
+  if(free){
+    squeeze(p,(-.072*startle+.038*flutter+.053*enjoy)*small);
+    pair(p,.478,-.17+.027*flutter,.99,enjoy);
+    for(let i=0;i<2;i++)p.feet[i][3]+=sides[i]*.125*flutter;
+  }
 }
 // The first hic lifts both feet. Crest tries to muffle the smaller one
 // in a paw, then relaxes into a sheepish smile.
@@ -1320,6 +1345,7 @@ export class Animator {
     if(name==='idle'||(name==='hi'&&!a.home&&state.inviting))beckon(p,state);
     const biting=name==='eat'&&t<1.09||state.mode==='snacks'&&state.play.phase==='eat'&&state.play.phaseTime<lastBite;
     affection(p,state,biting);
+    if(state.tingle)hornShiver(p,state,biting);
     const speech=biting?null:state.sound?.mouth?.();
     if(speech?.laugh&&(state.response&&name!=='sing'||['tickling','tickle','cuddle','boop','bashful','proud','jump','roll','dizzy','eat','watch','lift','fall'].includes(name))){
       // Match the little rests between peals, including a laugh that carries
@@ -1334,7 +1360,7 @@ export class Animator {
       p.smile=mix(p.smile,.951*speech.wide,.524);
       p.bodyY+=.028*speech.level;
     }
-    if(name!=='yawn'&&name!=='nap')p.open*=1-blink;
+    if(name!=='yawn'&&name!=='nap'&&!state.tingle)p.open*=1-blink;
     // Sample a bit of the outgoing pose to keep interrupts continuous.
     const transition=name==='land'?.042:name==='eat'?.09:name==='fall'?.076:name==='cuddle'||name==='tickling'?.086:name==='nap'?.34:name==='wake'?.594:.156;
     if(this.previousId!==id){this.previousId=id;this.from=this.current}
@@ -1368,7 +1394,12 @@ export class Animator {
     const follow=(q.tilt-this.current.tilt)*-3.68+(q.height-this.current.height)*.67;
     for(let i=0;i<3;i++){
       const target=follow+(i-1)*(q.height-1)*.43+.03*sin(t0*3.245+i*.518)*slow-tiltX*.087;
-      q.plumes[i]=clamp(this.fringe[i].step(target,dt,15+i*2,.375),-.478,.478);
+      let wiggle=0;
+      if(state.tingle){
+        const d=abs(i-state.tingle.horn),wave=t0-state.tingle.start-.055*d;
+        wiggle=rise(wave,0,.089,.336,.766)*sin(wave*33.1)*(calm?.043:.174)/(1+d);
+      }
+      q.plumes[i]=clamp(this.fringe[i].step(target,dt,15+i*2,.375)+wiggle,-.478,.478);
     }
     const localAir=q.air;q.air+=state.air;
     if(q.hits&&q.air>0){

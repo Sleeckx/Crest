@@ -1,12 +1,12 @@
 import {tr} from './lang.js';
 import {mouthPoint} from './mouth.js';
-import {hornRoot,hornAngle,hornsOf,hatOf,coversHorns} from './looks.js';
+import {hornsOf,hatOf,coversHorns} from './looks.js';
 import {Laughter,TreatReactions,Chatter} from './chirp.js';
 import {Jam,playlists} from './jam.js';
 import {Animator,lengths,apparentSize} from './pose.js';
 import {Play,games,gameArt} from './play.js';
 import {PeekGesture} from './peek.js';
-import {cheekSide,pinch,movePinch,letGo,strokeCheeks} from './touch.js';
+import {cheekSide,pinch,movePinch,letGo,strokeCheeks,hornAt,rubHorns} from './touch.js';
 import {Personality} from './personality.js';
 import {tripOffset,soloPlay,selectedToy} from './companion.js';
 import {solveRig,projectPoint,pointOn} from './rig.js';
@@ -181,7 +181,7 @@ export class Game {
     this.jam?.pointers?.clear();
     this.peek.reset();
     if(this.response)this.sound.caress(false);
-    this.driver=null;this.response=null;
+    this.driver=null;this.response=null;this.tingle=null;
     this.touch=null;this.rubs=0;
     if(this.air<=0)this.vx=this.vy=0;
   }
@@ -273,16 +273,7 @@ export class Game {
         if(hypot(q.x-px,q.y-py)<.269)return true;
       }
     }
-    for(let s=-1;s<=1;s++){
-      const style=hornsOf(this.memory),root=hornRoot(style,s+1);
-      if(!root)continue;
-      const [x,y,height]=root,angle=hornAngle(style,p,s+1);
-      for(const q of [.32,.64,.91]) {
-        const c=projectPoint(p,s*x-sin(angle)*height*q,y+cos(angle)*height*q,-.148);
-        if(hypot(c.x-px,c.y-py)<.192)return true;
-      }
-    }
-    return false;
+    return hornAt(this,x,y)>=0;
   }
   // A toy and a caress can each have a finger. Keep the owner until
   // release, even if a card flips or Crest crosses under a moving toy.
@@ -332,6 +323,8 @@ export class Game {
       turns:0,lastDir:0,turnX:x,speed:0,stroke:0,rhythm:0,cooAt:rand(1.75,3.8),
       groundStart:this.air<=0&&this.name!=='fall',distance:0,lastFx:this.clock,lastMove:this.clock,vy:0};
     d.cheek=cheekSide(this,x,y);
+    d.horn=hornAt(this,x,y);
+    if(d.horn>=0)d.head=true;
     this.firstTap=false;this.buzz(0);
     this.response=null;
     if(layered){
@@ -411,7 +404,7 @@ export class Game {
     }
     const d=this.responding&&this.response.id===id?this.response:this.touch;
     if(!d||d.id!==id)return;
-    if(this.peek.sweep(d,x,y))return;
+    if(!d.shivering&&this.peek.sweep(d,x,y))return;
     this.look(x,y,false);
     const movement=hypot(d.px-x,d.py-y);
     d.distance+=min(.37,movement);
@@ -426,6 +419,7 @@ export class Game {
       d.lastMove=this.clock;
     }
     d.px=x;d.py=y;
+    if(rubHorns(this,d,movement))return;
     const pad=this.foot(x,y);
     if(pad&&(d.layered||this.name!=='lift')&&movement>.004){
       d.side=pad;d.pad=true;d.head=false;
@@ -462,6 +456,13 @@ export class Game {
       this.driver=null;
       if(this.gameActive)this.toyUp(x,y,cancel);
       else this.jam?.release(cancel);
+    }
+    const shiver=this.responding&&this.response.id===id?this.response:this.touch;
+    if(shiver?.id===id&&shiver.shivering){
+      if(this.response===shiver)this.response=null;else this.touch=null;
+      if(cancel)this.tingle=null;
+      else this.finishStroke(shiver);
+      return;
     }
     if(this.responding&&this.response.id===id){
       const d=this.response;
@@ -596,7 +597,7 @@ export class Game {
       if(r.pinch)strokeCheeks(r.pinch,dt);
       if(!this.responding){
         if(this.clock>max(r.released+.49,r.laughAt))this.response=null;
-      }else if(r.pinch){
+      }else if(r.pinch||r.shivering){
         this.look(r.px,r.py,false);
       }else{
         if(!r.rubbing&&!r.music&&this.clock-r.time>.282)this.rub(r);
@@ -604,7 +605,7 @@ export class Game {
       }
     }
     if(d){
-      if(this.name==='press'&&this.clock-d.time>.282)this.rub(d);
+      if(!d.shivering&&this.name==='press'&&this.clock-d.time>.282)this.rub(d);
       if(this.name==='lift'){
         const w=d.swing;
         if(w?.queued&&this.clock>=d.laughAt){
@@ -856,6 +857,7 @@ export class Game {
   step(dt) {
     if(!dt)return;
     this.clock+=dt;
+    if(this.tingle&&this.clock-this.tingle.start>1.133)this.tingle=null;
     this.peek.hold();
     this.balance(dt);
     const panel=!!this.events.panel?.();
