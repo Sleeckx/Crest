@@ -719,7 +719,14 @@ export class Game {
       if(at(.602))s.say('love',.261*level,.99);
       if(at(1.185))this.fx.spawn('heart',x+.532*a.side,1.663,1,.42);
     }
-    if(n==='yawn'&&at(.468))s.say('yawn',.231,rand(.91,1.02));
+    if(n==='yawn'){
+      if(at(.468))s.say('yawn',.231,rand(.91,1.02));
+      if(at(2.058)||at(3.019)){
+        const first=t<2.8;
+        s.clip('peep',first?.119:.064,first?1.19:.984);
+        this.animator.jiggle(first?.42:.204);
+      }
+    }
     if(n==='nap'){
       if(at(.18))s.say('sleep',.19,.883);
       if(at(a.dreamAt+1.81))s.say('coo',.079,.841);

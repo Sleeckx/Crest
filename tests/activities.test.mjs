@@ -315,6 +315,22 @@ test('playing hard brings on a short nap after the last jump, never during the g
   assert.ok(quiet.g.feelings.fatigue<.12);quiet.g.endGame();
   quiet.step(12);assert.ok(!quiet.g.asleep&&!quiet.g.feelings.tired);
 });
+test('Crest nods off, springs awake twice and gives up, even when a blink was due',()=>{
+  for(const hz of [24,60,120])for(const calm of [false,true]){
+    const {g,step,until,events}=create(null,320,568,hz);
+    g.memory.calm=calm;g.begin('yawn',{auto:true,side:-1});
+    const at=v=>until(()=>g.action.time>=v);
+    at(1.89);assert.equal(g.pose.open,0);const nod=g.pose.height;
+    g.animator.nextBlink=g.clock+.19;
+    at(2.16);assert.ok(g.pose.open>1.04&&g.pose.height>nod+.11);
+    assert.ok(g.pose.hands.every(h=>h[1]>-.18));
+    at(2.85);assert.equal(g.pose.open,0);
+    at(3.08);assert.ok(g.pose.open>.91&&g.pose.open<1);
+    at(3.64);assert.ok(g.pose.height<.94&&g.pose.open===0);
+    step(.35);assert.ok(g.asleep&&g.pose.open===0);
+    assert.equal(events.filter(([k,v])=>k==='clip'&&v==='peep').length,2);
+  }
+});
 test('menu, snack, lift, song, game and leaving the app defer dozing off',()=>{
   const {g,step,until}=create();g.feelings.exert(1);
   let rail=true,panel=false;

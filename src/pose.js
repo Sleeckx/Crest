@@ -22,7 +22,7 @@ export const lengths = {
   hi:2.08,wave:2.05,stretch:3.26,cheer:2.3,beg:2.67,peekaboo:2.97,sneeze:2.63,
   spin:1.55,roll:Infinity,dizzy:2.501,jump:1.06,boop:1.14,tickle:1.65,press:Infinity,cuddle:Infinity,tickling:Infinity,
   lift:Infinity,fall:Infinity,land:1.04,approach:Infinity,eat:1.83,
-  dance:Infinity,sing:Infinity,yawn:2.79,nap:Infinity,wake:1.72,pat:.84,watch:Infinity,
+  dance:Infinity,sing:Infinity,yawn:3.85,nap:Infinity,wake:1.72,pat:.84,watch:Infinity,
   wink:1.31,look:2.36,sway:2.73,proud:1.67,skip:Infinity,
   sniffle:1.68,lick:1.67,bashful:2.36,kiss:1.85,hiccup:1.45,snuggle:2.89,toes:2.21,
   fidget:3.34,search:4.71,chat:3.693,fetch:3.878,invite:8.6,solo:5.774
@@ -1159,25 +1159,35 @@ export class Animator {
         break;
       }
       case 'yawn':{
-        // Nod once, rub a sleepy cheek, cover a wide yawn, then tuck in.
-        const nod=bell(t,.34,.188),inhale=rise(t,.387,.929,1.416,2.073);
-        const sink=ramp(1.65,2.528,t),rub=rise(t,.038,.381,.552,.984);
-        p.tilt=mix(p.tilt,side*(.143*nod-.107*inhale+.198*sink),.945);
-        p.pitch=.149*nod-.217*inhale+.129*sink;
-        p.turn=side*(.155*inhale+.117*sink);
-        p.gazeY=-.41;p.gazeX*=.235;
-        p.open=1-.965*rise(t,.062,.27,.374,.575);
-        p.open*=1-ramp(.574,.9,t);
-        p.arch=-1;p.glint+=.107;p.blush+=.297*inhale;
-        p.smile=.76-.716*inhale;p.wide=.923-.371*inhale;
-        p.mouth=.074+.902*inhale+.082*nod;
-        squeeze(p,.087*nod-.113*inhale+.122*sink);
-        pair(p,.357,-.35,.93,sink);
+        // A yawn, two increasingly hopeless attempts to prop up heavy
+        // eyelids, then a soft slump. The eyes lead each recovery.
+        const nod=bell(t,.34,.188),inhale=rise(t,.387,.929,1.385,1.934);
+        const rub=rise(t,.038,.381,.552,.984);
+        const dip=bell(t,1.927,.175),jolt=bell(t,2.185,.146);
+        const brace=rise(t,1.928,2.226,2.586,3.54);
+        const droop=bell(t,2.881,.214),tryAgain=bell(t,3.092,.106);
+        const awake=rise(t,1.923,2.084,2.438,2.839),peek=rise(t,2.924,3.051,3.138,3.412);
+        const sink=ramp(3.128,3.693,t),flop=bell(t,3.52,.146);
+        p.tilt=side*(.143*nod-.107*inhale+.111*dip-.052*jolt-.158*droop+.053*tryAgain);
+        p.tilt+=.155*sink+.061*flop;
+        p.pitch=.149*nod-.217*inhale+.269*dip-.138*jolt+.224*droop-.07*tryAgain+.18*flop-.034*sink;
+        p.turn=side*(.155*inhale+.086*droop)-.12*sink;
+        p.gazeY=-.41+.585*awake+.26*peek;p.gazeX*=.235;
+        p.open=(1-rise(t,.062,.27,.374,.575))*(1-ramp(.574,.9,t))+awake*(1+.192*jolt)+.967*peek;
+        p.arch=-1;p.glint+=.107+.225*awake;p.blush+=.297*inhale+.245*brace;
+        p.smile=.76-.716*inhale-.643*jolt-.521*tryAgain+.231*sink;
+        p.wide=.923-.371*inhale-.358*jolt-.175*tryAgain;
+        p.mouth=.074+.902*inhale+.082*nod+.38*jolt+.211*tryAgain;
+        squeeze(p,.087*nod-.113*inhale+.121*dip-.088*jolt+.087*droop-.043*tryAgain+.15*sink+.045*flop);
         const near=side<0?0:1;
         hand(p,near,.493,.033+.038*sin(24*t),1.142,rub);
         hand(p,near,.181,-.268+.026*sin(7*t),1.133,inhale);
         hand(p,1-near,.928,-.131,.644,inhale,.406);
-        for(let i=0;i<2;i++)p.feet[i][3]+=sides[i]*(.224*sink-.152*inhale);
+        pair(p,.556,-.123+.091*jolt-.046*droop+.087*tryAgain,.958,brace);
+        pair(p,.254,-.439,.81,sink);
+        hand(p,0,.389,-.231,.953,.692*sink);
+        p.feet[0][3]+=.143*sink;
+        for(let i=0;i<2;i++)p.feet[i][3]+=sides[i]*(.312*jolt+.171*tryAgain-.152*inhale);
         break;
       }
       case 'nap':case 'wake':{
@@ -1198,6 +1208,12 @@ export class Animator {
         p.wide-=.327*yawn;p.smile-=.842*yawn;
         pair(p,.254,-.439,.81,rest);
         if(sleeping){
+          if(!a.auto){
+            // Even when tucked in by the player, steal one last look up.
+            const peek=rise(t,.676,.855,1.021,1.359);
+            p.open+=peek;p.gazeY+=.384*peek;p.pitch-=.107*peek;
+            p.tilt-=.134*peek;squeeze(p,-.054*peek);
+          }
           p.tilt+=.039*cuddle;p.blush+=.28*cuddle;
           p.arch=mix(-1,1,cuddle);p.mouth+=.226*cuddle;
           p.smile+=.12*cuddle;
@@ -1231,7 +1247,7 @@ export class Animator {
       p.smile=mix(p.smile,.951*speech.wide,.524);
       p.bodyY+=.028*speech.level;
     }
-    p.open*=1-blink;
+    if(name!=='yawn'&&name!=='nap')p.open*=1-blink;
     // Sample a bit of the outgoing pose to keep interrupts continuous.
     const transition=name==='land'?.042:name==='eat'?.09:name==='fall'?.076:name==='cuddle'||name==='tickling'?.086:name==='nap'?.34:.156;
     if(this.previousId!==id){this.previousId=id;this.from=this.current}
