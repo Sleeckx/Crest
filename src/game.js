@@ -7,7 +7,7 @@ import {Animator,lengths,apparentSize} from './pose.js';
 import {Play,games,gameArt} from './play.js';
 import {PeekGesture} from './peek.js';
 import {Personality} from './personality.js';
-import {tripOffset,soloPlay,selectedToy} from './companion.js';
+import {tripOffset,soloPlay,selectedToy,sneezeBeat,sneezeStar} from './companion.js';
 import {solveRig,projectPoint,pointOn} from './rig.js';
 import {PI,TAU,sin,cos,min,max,hypot,clamp,mix,ease,ramp,rand,pick,abs,damp,Spring} from './math.js';
 import {tricks,treats,bond,milestones} from './memory.js';
@@ -669,7 +669,6 @@ export class Game {
         s.puff(.27,2310,.26);burst('cloud',1.007,9);this.buzz(2);
         this.animator.jiggle(1.44);
       }
-      if(at(1.899))burst('twinkle',1.37,7,1);
     }
     if(n==='stretch'&&at(.639))s.say('yawn',.24,.94);
     // Let brief, playful sounds accompany the gesture. Idle movements stay
@@ -682,7 +681,6 @@ export class Game {
         s.puff(.21*level,2753,.202);burst('cloud',1.004,6,.758);
         this.animator.jiggle(.952);if(!a.quiet)this.buzz();
       }
-      if(at(1.256))burst('twinkle',1.42,3,.731);
     }
     if(n==='toes'){
       if(at(.415))s.say(pick(['brrp','lilt']),.263*level,1.127);
@@ -912,6 +910,19 @@ export class Game {
     this.fx.step(dt);
     this.pose=this.animator.frame(this,dt);
     if(this.pose.guitar)this.jam?.played(this.pose);
+    if((a.name==='sneeze'||a.name==='sniffle')&&a===this.action){
+      const beat=sneezeBeat(a);
+      if(beat>=0&&!a.spark)a.spark=mouthPoint(this);
+      if(beat>=1&&!a.caught){
+        a.caught=true;
+        const star=sneezeStar(this);
+        if(star){
+          this.fx.spawn('twinkle',star.x,star.y,6,.63);
+          this.sound.sparkle(a.quiet?.26:.63);this.animator.jiggle(.48);
+          if(!a.quiet)this.buzz(0);
+        }
+      }
+    }
     if(this.crumbs){
       const {x,y}=mouthPoint(this);
       this.fx.spawn('crumb',x,y,this.crumbs,.56);

@@ -6,7 +6,7 @@ import {PI,TAU,sin,cos,min,max,ramp,mix,clamp} from './math.js';
 import {sticker,sparkle,shadow,oval} from './effects.js';
 import {landscape,daylight,ornaments} from './sky.js';
 import {playView,trampoline} from './play-view.js';
-import {companionToy} from './companion.js';
+import {companionToy,sneezeStar} from './companion.js';
 
 function film(canvas,w,h,dpr){
   canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);
@@ -162,6 +162,19 @@ function dreamBubble(c,g,s,art){
   sparkle(c,.37,-.188,.083,'#fff2a1');
   c.restore();
 }
+function fallingStar(c,s,art,star){
+  const {size,beat,angle}=star;
+  if(size<.005)return;
+  const x=s.px(star.x),y=s.py(star.y),r=size*s.u;
+  const glow=c.createRadialGradient(x,y,0,x,y,r*.927);
+  glow.addColorStop(0,'#fffaafed');glow.addColorStop(.52,'#fff2a87a');glow.addColorStop(1,'#ffdfa300');
+  oval(c,x,y,r,r,glow);
+  sticker(c,art.star,x,y,r,angle);
+  const k=sin(12*beat);
+  sparkle(c,x+.33*r,y-.26*r,r*(.116+.052*k),'#fffffe');
+  sparkle(c,x-.35*r,y+.26*r,r*(.098-.047*k),'#fffdf4');
+}
+
 function danceLights(c,g,s,lights){
   if(g.calm)return;
   const t=g.jam.beat*.5,e=ramp(0,.7,t);
@@ -323,14 +336,16 @@ export class Scene {
     const dizzy=g.name==='dizzy'&&g.action.time<1.418;
     if(dizzy)dizzyStars(bg,g,s,this.art,false);
     if(p.hits&&!simple)shadow(bg,s.px(g.shownX),s.floor+.036*u,1.817*u,.256*u,.519*p.instrumentScale,'#612852');
+    const star=g.name==='sneeze'||g.name==='sniffle'?sneezeStar(g):null;
     const toy=companionToy(g);
     if(!simple&&toy&&!toy.held&&toy.size>.02)shadow(bg,s.px(toy.x),s.floor+.062*u,toy.size*u*.744,u*.117,.278/(1+toy.y*.526));
     const c=this.fg;
     if(this.fgDirty)c.clearRect(0,0,w,h);
     if(g.performing)g.fx.paint(bg,singleLayer?'all':'behind');
-    this.fgDirty=!!(dizzy||g.gameActive||toy||g.treats.length||g.ball||g.bubbles.length||g.fx.list.length);
+    this.fgDirty=!!(dizzy||star||g.gameActive||toy||g.treats.length||g.ball||g.bubbles.length||g.fx.list.length);
     if(!this.fgDirty)return;
     if(dizzy)dizzyStars(c,g,s,this.art,true);
+    if(star)fallingStar(c,s,this.art,star);
     if(g.gameActive)playView(c,g,s,this.art);
     if(toy&&toy.size>.005){
       const x=s.px(toy.x),y=s.py(toy.y),size=toy.size*u;

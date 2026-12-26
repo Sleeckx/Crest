@@ -238,7 +238,10 @@ export function ornaments(c,stage,art,game){
   }
   if(game.performing||game.gameActive||game.night>=.51)return;
   const ax=min(.349*w,1.322*u);
-  const alpha=.89*(1-ramp(.18,.51,game.night));
+  // Give the little star that arcs into a paw clear sky on either side.
+  const sneeze=game.name==='sneeze'||game.name==='sniffle';
+  const time=game.action.time-(game.name==='sneeze'?1.404:.968);
+  const alpha=.89*(1-ramp(.18,.51,game.night))*(sneeze?1-ramp(-.44,0,time)*(1-ramp(.94,1.42,time)):1);
   const x=cx-ax+(.124*tilt+.041*cos(t*1.275))*u;
   const y=floor-u*(1.883+.067*sin(1.68*t));
   sticker(c,art.star,x,y,.323*u,-.194+sin(1.626*t)*.188,alpha);

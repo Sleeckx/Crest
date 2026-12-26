@@ -7,7 +7,8 @@ import {normalize} from '../src/memory.js';
 import {Chatter,laughs,phrases} from '../src/chirp.js';
 import {seeded} from '../src/math.js';
 import {mouthPoint,firstBite,lastBite} from '../src/mouth.js';
-import {solveRig,footClearance} from '../src/rig.js';
+import {sneezeStar} from '../src/companion.js';
+import {projectPoint,solveRig,footClearance} from '../src/rig.js';
 
 function setup(mode,hz=60,w=360,h=748){
   const events=[];
@@ -217,4 +218,33 @@ test('a spontaneous remark waits for a pause, yields to a touch and never speaks
   g.startGame('pairs');g.nextChat=0;step(35);
   g.act('sing');step(12);g.act('nap');step(39);
   assert.equal(events.filter(([k,v])=>k==='say'&&v?.tone).length,1);
+});
+
+test('both sneezes launch from the lips and land in the outstretched paw just once',()=>{
+  for(const name of ['sneeze','sniffle'])for(const side of [-1,1])for(const calm of [false,true]){
+    const {g,s,events}=setup(null,30,320,568);
+    g.memory.calm=calm;g.x=side*s.limit;g.begin(name,{side});
+    let start,peak=0,caught;
+    for(let i=0;i<115&&g.name===name;i++){
+      g.tiltX=Math.sin(i/15);g.step(1/30);
+      if(g.name!==name)break;
+      const star=sneezeStar(g);
+      if(!star)continue;
+      if(!start){
+        start=mouthPoint(g);
+        assert.deepEqual(g.action.spark,start);
+      }
+      assert.ok(Math.abs(star.x)+star.size*.44<s.half&&star.y+star.size*.5<s.ceiling);
+      peak=Math.max(peak,star.y);
+      if(star.beat>=1&&star.beat<1.17){
+        const paw=projectPoint(g.pose,...g.pose.arms[side>0?1:0].b);
+        assert.ok(Math.abs(g.shownX+paw.x-star.x)<.001);
+        assert.ok(Math.abs(star.y-g.pose.air-paw.y-.162)<.001);
+        caught=star;
+      }
+    }
+    assert.ok(peak>start.y+.55&&peak>caught.y+.32);
+    assert.equal(events.filter(([k])=>k==='sparkle').length,1);
+    assert.equal(sneezeStar(g),null);
+  }
 });

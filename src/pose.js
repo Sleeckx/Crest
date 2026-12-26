@@ -1,6 +1,6 @@
 import {PI,TAU,sin,cos,abs,min,max,clamp,mix,ease,ramp,rise,bell,damp,rand,Spring} from "./math.js";
 import {guitarTarget,localGuitar,beatIntro} from './jam.js';
-import {trip,soloPlay} from './companion.js';
+import {trip,soloPlay,sneezeBeat} from './companion.js';
 import {firstBite,lastBite} from './mouth.js';
 import {bellyPoint} from './rig.js';
 const sides=[-1,1];
@@ -19,12 +19,12 @@ export function neutral() {
 
 // Times are local to each beat, independent of display refresh rate.
 export const lengths = {
-  hi:2.08,wave:2.05,stretch:3.26,cheer:2.3,beg:2.67,peekaboo:2.97,sneeze:2.63,
+  hi:2.08,wave:2.05,stretch:3.26,cheer:2.3,beg:2.67,peekaboo:2.97,sneeze:3.37,
   spin:1.55,roll:Infinity,dizzy:2.501,jump:1.06,boop:1.14,tickle:1.65,press:Infinity,cuddle:Infinity,tickling:Infinity,
   lift:Infinity,fall:Infinity,land:1.04,approach:Infinity,eat:1.83,
   dance:Infinity,sing:Infinity,yawn:2.79,nap:Infinity,wake:1.72,pat:.84,watch:Infinity,
   wink:1.31,look:2.36,sway:2.73,proud:1.67,skip:Infinity,
-  sniffle:1.68,lick:1.67,bashful:2.36,kiss:1.85,hiccup:1.45,snuggle:2.89,toes:2.21,
+  sniffle:2.434,lick:1.67,bashful:2.36,kiss:1.85,hiccup:1.45,snuggle:2.89,toes:2.21,
   fidget:3.34,search:4.71,chat:3.693,fetch:3.878,invite:8.6,solo:5.774
 };
 
@@ -111,6 +111,27 @@ function doubleHiccup(p,t,side,calm){
   hand(p,side>0?0:1,.46,-.39,.93,rise(t,.03,.21,1.09,1.41));
   smile(p,rise(t,.96,1.064,1.189,1.421),.324);
   p.blush+=.51*rise(t,.314,.56,1.135,1.451);
+}
+function catchSneeze(p,a,calm){
+  const t=sneezeBeat(a);
+  if(t<.115)return;
+  const side=a.side,near=side===1?1:0;
+  const track=rise(t,.159,.4,1.117,1.368);
+  const reach=rise(t,.4,.816,1.181,1.457),draw=ramp(1.11,1.447,t);
+  const impact=bell(t,1.038,.052),hug=rise(t,1.133,1.298,1.376,1.541);
+  const above=sin(PI*clamp(t));
+  p.gazeX=mix(p.gazeX,side*.99,track);
+  p.gazeY=mix(p.gazeY,1.32*above-.45,track);
+  p.turn=mix(p.turn,side*.31,track);
+  p.pitch=mix(p.pitch,-.184*above+.111*reach,track);
+  p.tilt+=side*(.138*above-.118*reach+.134*hug)*(calm?.4:1);
+  p.bend+=side*.076*reach;
+  squeeze(p,.044*impact-.038*reach);
+  surprise(p,.826*rise(t,.33,.534,.917,1.143));
+  hand(p,near,1.039-.751*draw,.126+.086*above-.084*impact-.43*draw,.661+.276*draw,reach,.82*reach);
+  hand(p,1-near,.259,-.342,.913,reach);
+  p.blush+=.346*reach;
+  smile(p,hug,.63);
 }
 function relish(p,style,t,side) {
   if(!style||t<0||t>.568)return;
@@ -927,6 +948,7 @@ export class Animator {
         pair(p,.248,-.205,.976,rise(t,.024,.319,.839,1.018));
         pair(p,1.026,-.058,.624,rise(t,.841,1.027,1.114,1.479),.78);
         p.blush+=.317*settle;
+        catchSneeze(p,a,calm);
         break;
       }
       case 'bashful':{
@@ -1035,7 +1057,7 @@ export class Animator {
         surprise(p,max(wind,burst));
         p.open*=1-max(.54*tickle,rise(t,1.139,1.264,1.671,1.922));
         p.mouth+=.35*burst;
-        smile(p,bell(t,2.168,.18),.35);
+        catchSneeze(p,a,calm);
         break;
       }
       case 'stretch': {

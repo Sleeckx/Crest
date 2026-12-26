@@ -41,6 +41,29 @@ export function soloPlay(a){
     catch:rise(t,.273,.454,4.751,5.216)*Math.pow(1-h,1.8),angle:dir*3.88*t};
 }
 
+// A sneeze sends a tiny glint up and out beside the face. The large
+// sneeze and spontaneous sniffle share the same flight in different time.
+export function sneezeBeat(a){
+  const small=a.name==='sniffle';
+  return (a.time-(small?.968:1.404))/(small?.889:1.228);
+}
+export function sneezeStar(g){
+  const a=g.action,beat=sneezeBeat(a);
+  if(!a.spark||beat<0||beat>=1.49)return null;
+  const p=solveRig(g.pose),side=a.side;
+  const hand=projectPoint(p,...p.arms[side>0?1:0].b);
+  const reach=ramp(.67,1,beat),v=clamp(beat);
+  const contactX=g.shownX+hand.x*g.petScale;
+  const contactY=g.pathY+p.air+hand.y*g.petScale+.162;
+  const drift=side*(g.calm?.82:1.21);
+  const x=mix(mix(a.spark.x,g.shownX+drift,1-(1-clamp(v/.49))**2),contactX,reach);
+  const top=min(g.stage.ceiling-.294,g.calm?1.86:a.name==='sniffle'?2.17:2.483);
+  const y=mix(a.spark.y,1.171,v)+up(v)*(top-(a.spark.y+1.171)*.5)+reach*(contactY-1.171);
+  const pulse=bell(beat,1.079,.062);
+  const size=(a.name==='sniffle'?.37:.46)*rise(beat,0,.235,1.183,1.436)*(1+.217*pulse);
+  return {x,y,size,beat,angle:side*(g.calm?.12:3.58*v+1.19*beat)};
+}
+
 export function companionToy(g) {
   const a=g.action;
   if(a.name==='solo'){
