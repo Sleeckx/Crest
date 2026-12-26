@@ -9,7 +9,7 @@ export const apparentSize=pose=>1+.115*pose.near;
 export function neutral() {
   return {
     near:0,height:1,width:1,bodyY:.977,turn:0,tilt:0,pitch:0,
-    open:1,arch:1,wink:0,gazeX:0,gazeY:0,glint:1,blush:.62,cheek:0,
+    open:1,arch:1,wink:0,gazeX:0,gazeY:0,glint:1,blush:.62,pinch:0,cheek:0,
     mouth:.51,smile:1,wide:1,tongue:0,pout:0,sad:0,tear:0,air:0,stance:0,spin:0,
     plumes:[0,0,0],bend:0,feet:sides.map(s=>[s*.858,.258,.679,-s*.28,0]),
     hands:sides.map(s=>[s*.285,-.391,.823]),elbows:[0,0],
@@ -55,6 +55,30 @@ function affection(p,state,biting){
   const d=state.response;
   if(!d)return;
   const age=state.clock-d.time,after=max(0,state.clock-(d.released??state.clock));
+  if(d.pinch){
+    const w=d.pinch.power,letGo=d.released!==undefined;
+    const bounce=letGo?bell(after,.128,.09)*d.pinch.peak:0;
+    const giggle=letGo?rise(after,.011,.106,.287,.478):0;
+    const wiggle=sin(age*16)*w;
+    p.pinch=w;p.open*=1-ramp(.32,.68,w);
+    p.glint+=.233*w;p.arch=1;p.blush+=.62*w+.281*giggle;
+    p.cheek+=.052*w;
+    if(!biting&&!state.singing){
+      const o=ramp(.197,.813,w);
+      p.mouth=mix(p.mouth,.236+.031*wiggle,o);p.wide=mix(p.wide,.461,o);
+      p.smile=mix(p.smile,.118,o);
+      if(giggle>0)smile(p,giggle,.807);
+    }
+    const free=!biting&&!state.performing&&state.name==='idle';
+    if(free){
+      pair(p,.347,-.262+.049*wiggle,.922,w);
+      p.tilt+=.04*wiggle;
+      p.pitch-=.069*w;
+      squeeze(p,.092*bounce-.048*w);
+      p.air+=.071*bounce;
+    }
+    return;
+  }
   const tail=1-ramp(.056,.474,after);
   const giggle=d.laugh?1-ramp(d.laugh.seconds*.61,d.laugh.seconds+.084,state.clock-d.lastLaugh):0;
   const energy=clamp(d.speed/4.7);
@@ -462,7 +486,7 @@ function tuckIn(p,a,dream,cuddle,twitch){
     f[4]=(.153*twitch-(outer?.288:.246))*slide;
   }
 }
-const scalarKeys=['plush','collect','snug','resting','near','stance','height','width','bodyY','turn','tilt','pitch','open','arch','wink','gazeX','gazeY','glint','blush','cheek','mouth','smile','pout','sad','tear','wide','tongue','air','spin','bend','beat'];
+const scalarKeys=['pinch','plush','collect','snug','resting','near','stance','height','width','bodyY','turn','tilt','pitch','open','arch','wink','gazeX','gazeY','glint','blush','cheek','mouth','smile','pout','sad','tear','wide','tongue','air','spin','bend','beat'];
 export function blend(a,b,t){
   if(t>=1)return b;
   const out={...b,toy:b.toy||a.toy,toySide:b.toySide||a.toySide};

@@ -344,7 +344,7 @@ export class Puppet {
     const body=this.body,{global:U}=this.materials;
     U.blush.value=p.blush;U.dusk.value=p.night;U.air.value=p.air;U.glint.value=p.glint;
     U.tint.value.set(...p.tint);
-    U.dew.value=p.tear;
+    U.dew.value=p.tear;U.pinch.value=p.pinch;
     U.gaze.value.set(p.gazeX*.24,p.gazeY*.25);
     this.root.rotation.y=p.spin;
     this.root.scale.setScalar(apparentSize(p));

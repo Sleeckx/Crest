@@ -7,7 +7,7 @@ import {normalize} from '../src/memory.js';
 import {Chatter,laughs,phrases} from '../src/chirp.js';
 import {seeded} from '../src/math.js';
 import {mouthPoint,firstBite,lastBite} from '../src/mouth.js';
-import {solveRig,footClearance} from '../src/rig.js';
+import {solveRig,footClearance,projectPoint} from '../src/rig.js';
 
 function setup(mode,hz=60,w=360,h=748){
   const events=[];
@@ -26,6 +26,40 @@ function setup(mode,hz=60,w=360,h=748){
   return {g,s,p:g.play,a:g.play?.extra,events,tap,step};
 }
 
+test('two cheek touches squeeze and release once without stealing a toy or causing a swipe',()=>{
+  for(const mode of [null,'pairs','dance','sing','wave','eat','air']){
+    for(const cancel of [true,false]){
+      const {g,step,events}=setup(mode==='pairs'?mode:null);
+      if(mode==='dance'||mode==='sing'||mode==='wave')g.act(mode);
+      if(mode==='eat'){g.drop(0,2.1);step(1.09)}
+      if(mode==='air'){g.down(0,1.15);g.drag(.04,2.44);step(.19);g.up(.04,2.44)}
+      step(.126);
+      const play=g.play,jam=g.jam,start=g.memory.cuddles,treats=g.treats.length;
+      const at=s=>{
+        const pt=projectPoint(g.pose,s*.664,-.016,.677);
+        return [g.shownX+pt.x*g.petScale,g.pose.air+g.pathY+pt.y*g.petScale];
+      };
+      const a=at(-1),b=at(1);
+      g.down(...a,1);g.down(...b,2);step(.17);
+      assert.ok(g.response?.pinch,mode);
+      const power=g.pose.pinch;
+      g.drag(a[0]+.36,a[1],1);g.drag(b[0]-.36,b[1],2);step(.161);
+      assert.ok(g.pose.pinch>.87&&power<.42&&g.pose.blush>1,mode);
+      assert.equal(g.play,play);assert.equal(g.jam,jam);assert.notEqual(g.name,'peekaboo');
+      g.up(...a,cancel,1);g.drag(...b,2);g.up(...b,false,2);step(.52);
+      assert.ok(!g.responding&&g.pose.pinch<.01&&g.driver===null);
+      assert.equal(g.memory.cuddles,start+Number(!cancel));
+      assert.ok(g.treats.length<=treats);
+      assert.ok(events.some(([k,v])=>k==='clip'&&v==='peep'));
+      if(mode==='air')assert.equal(g.air,0);
+    }
+  }
+});
+test('two fingers on the same cheek do not pinch',()=>{
+  const {g,step}=setup();
+  g.down(-.64,.991,1);g.down(-.6,.951,2);step(.18);
+  assert.equal(g.pose.pinch,0);assert.equal(g.touch.id,1);
+});
 function tickle(g,step,id=1,x=g.shownX,y=g.pose.air+.756){
   g.down(x,y,id);
   for(const i of [1,-1,1,-1]){

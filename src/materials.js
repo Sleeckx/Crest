@@ -59,17 +59,46 @@ const heelLight = /* glsl */ `
     }
   #endif
 `;
+// Press in the soft part of each cheek and push a little volume upward.
+// The roots of the fleece move with the skin. Leave the eyes, lips and
+// their glints alone, even at full pressure.
+const squish = /* glsl */ `
+  #ifdef BODY
+    uniform float pinch;
+    void dimples(inout vec3 pos,inout vec3 n){
+      if(pinch>0. && abs(pos.x)>.37 && pos.z>-.17){
+        float x=abs(pos.x),y=pos.y+.028;
+        float mask=pinch*smoothstep(.37,.679,x)*smoothstep(-.21,.38,pos.z);
+        float dent=mask*(1.-smoothstep(.0,.388,abs(y)));
+        float cheek=mask*(1.-smoothstep(0.,.39,abs(x-.719)));
+        pos.x-=sign(pos.x)*.177*dent;
+        pos.y+=.057*dent;
+        pos.z+=.124*cheek*(1.-smoothstep(.0,.26,abs(y)));
+        n.y+=1.36*cheek*y;
+        n.x+=1.83*sign(pos.x)*cheek*(x-.671);
+      }
+    }
+  #endif
+`;
 const vertex = /* glsl */ `
   ${plushHeel}
+  ${squish}
   varying vec3 vN, vP, vWorld;
   varying vec2 vUV;
   void main() {
     vec3 pos=position,norm=normal;
+    #ifdef BODY
+      dimples(pos,norm);
+    #endif
     #ifdef FOOT
       tuck(pos,norm);
     #endif
     vN=normalize(normalMatrix*norm);
-    vP=pos;
+    #ifdef BODY
+      vP=position;
+    #else
+      vP=pos;
+    #endif
     vWorld=(modelMatrix*vec4(pos,1.)).xyz;
     vUV=uv;
     gl_Position=projectionMatrix*modelViewMatrix*vec4(pos,1.);
@@ -171,6 +200,7 @@ const smile = /* glsl */ `
 // vertex. Keep the face, glints and blush sharp at the final pixel resolution.
 const lightVertex = /* glsl */ `
   ${plushHeel}
+  ${squish}
   ${heelLight}
   varying vec3 vPaint;
   #ifdef PAINT
@@ -193,6 +223,9 @@ const lightVertex = /* glsl */ `
       float glaze=glossColor.a*1.25;
     #endif
     vec3 pos=position,norm=normal;
+    #ifdef BODY
+      dimples(pos,norm);
+    #endif
     #ifdef FOOT
       tuck(pos,norm);
     #endif
@@ -383,7 +416,7 @@ export function materials() {
     mouthShape:{value:new T.Vector4()},lipShape:{value:new T.Vector4()},lick:{value:0},
     simple:{value:false},grain:{value:grainTexture()},joints:{value:Array.from({length:8},()=>new T.Vector4())},
     center:{value:new T.Vector3()},gaze:{value:new T.Vector2()},glint:{value:1},
-    dusk:{value:0},tint:{value:new T.Vector3()},blush:{value:.67},air:{value:0},dew:{value:0}
+    pinch:{value:0},dusk:{value:0},tint:{value:new T.Vector3()},blush:{value:.67},air:{value:0},dew:{value:0}
   };
   const shared=new Map(),dyes=new Map();
   // Reuse material programs across the whole wardrobe. Only repaint a

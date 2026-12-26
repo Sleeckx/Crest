@@ -150,5 +150,17 @@ try {
   await touch('touchEnd');
   assert.equal((await advance(1.047)).air,0);
   console.log('A phone shake during a lift produces a giggle without interrupting gravity');
+  await page.evaluate(()=>__crest.game.begin('idle'));
+  await advance(.38);
+  const a=await point(-.663,.968,12),b=await point(.663,.968,15);
+  await touch('touchStart',a);await touch('touchStart',a,b);
+  await advance(.136);
+  await touch('touchMove',{...a,x:a.x+36},{...b,x:b.x-36});
+  await advance(.201);await shot('cheeks');
+  assert.ok(await page.evaluate(()=>__crest.game.pose.pinch>.92));
+  await touch('touchEnd');const cheeks=await advance(.542);
+  assert.equal(cheeks.treats,0);
+  assert.ok(await page.evaluate(()=>!__crest.game.responding&&__crest.game.pose.pinch<.01));
+  console.log('Two fingers, one squeeze and clean release passed');
   assert.deepEqual(errors,[]);
 }finally{await browser.close()}

@@ -6,6 +6,7 @@ import {Jam,playlists} from './jam.js';
 import {Animator,lengths,apparentSize} from './pose.js';
 import {Play,games,gameArt} from './play.js';
 import {PeekGesture} from './peek.js';
+import {cheekSide,pinch,movePinch,letGo,strokeCheeks} from './touch.js';
 import {Personality} from './personality.js';
 import {tripOffset,soloPlay,selectedToy} from './companion.js';
 import {solveRig,projectPoint,pointOn} from './rig.js';
@@ -286,7 +287,8 @@ export class Game {
   // A toy and a caress can each have a finger. Keep the owner until
   // release, even if a card flips or Crest crosses under a moving toy.
   down(x,y,id=0,petOnly=false,size=0) {
-    if(this.touch&&this.name!=='lift')return false;
+    if(pinch(this,x,y,id))return;
+    if(this.touch&&this.name!=='lift'||this.responding&&this.response.pinch)return false;
     if(!petOnly&&['invite','solo','fetch'].includes(this.name)){
       const game=selectedToy(this,x,y);
       if(game){
@@ -329,6 +331,7 @@ export class Game {
       laughAt:0,lastLaugh:-5,laughs:0,lastRub:0,
       turns:0,lastDir:0,turnX:x,speed:0,stroke:0,rhythm:0,cooAt:rand(1.75,3.8),
       groundStart:this.air<=0&&this.name!=='fall',distance:0,lastFx:this.clock,lastMove:this.clock,vy:0};
+    d.cheek=cheekSide(this,x,y);
     this.firstTap=false;this.buzz(0);
     this.response=null;
     if(layered){
@@ -395,6 +398,7 @@ export class Game {
     w.queued=true;
   }
   drag(x,y,id=0) {
+    if(this.responding&&this.response.pinch&&movePinch(this,x,y,id))return;
     if(this.peek.move(x,y,id))return;
     if(this.jam?.pointers?.has(id)){
       if(this.jam.onKit(x,y))this.jam.input(x,y,true);
@@ -451,6 +455,7 @@ export class Game {
     return speed;
   }
   up(x,y,cancel=false,id=0) {
+    if(this.responding&&this.response.pinch&&letGo(this,cancel,id))return;
     if(this.peek.up(id,cancel))return;
     if(this.jam?.pointers?.delete(id))return;
     if(this.driver===id){
@@ -588,8 +593,11 @@ export class Game {
   handlePhysical(dt) {
     const d=this.touch,s=this.stage,r=this.response;
     if(r){
+      if(r.pinch)strokeCheeks(r.pinch,dt);
       if(!this.responding){
         if(this.clock>max(r.released+.49,r.laughAt))this.response=null;
+      }else if(r.pinch){
+        this.look(r.px,r.py,false);
       }else{
         if(!r.rubbing&&!r.music&&this.clock-r.time>.282)this.rub(r);
         if(r.rubbing)this.stroke(r,dt);
