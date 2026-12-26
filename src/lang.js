@@ -219,7 +219,35 @@ Hello, {0}!|Hoi, {0}!|Olá, {0}!
 Saved to your pictures.|Foto opgeslagen.|Fotografia guardada na galeria.
 Photo wasn’t saved.|Foto niet opgeslagen.|Não foi possível guardar a fotografia.
 Saving…|Opslaan…|A guardar…
+Camera|Camera|Câmara
 Snapshot|Foto|Fotografia
+Selfie|Selfie|Selfie
+Selfie with Crest|Selfie met Crest|Selfie com o Crest
+Your selfie|Je selfie|A tua selfie
+Starting camera…|Camera starten…|A ligar a câmara…
+Only on this device|Alleen op dit apparaat|Só neste dispositivo
+Choose a pose|Kies een pose|Escolhe uma pose
+Plush hug|Knuffel|Peluche
+Hooray|Hoera|Viva
+Big smile|Brede lach|Sorriso
+Drag to move · Pinch to resize|Sleep om te bewegen · Knijp om te zoomen|Arrasta para mover · Ajusta com dois dedos
+Move Crest|Verplaats Crest|Move o Crest
+Auto|Auto|Auto
+Find a spot for Crest|Zoek een plekje voor Crest|Encontrar um lugar para o Crest
+Timer|Timer|Temporizador
+3-second timer|Timer van 3 seconden|Temporizador de 3 segundos
+Cancel timer|Timer stoppen|Cancelar temporizador
+Take selfie|Selfie maken|Tirar selfie
+Saving your selfie…|Selfie opslaan…|A guardar a selfie…
+Camera paused. Tap to start again.|Camera gepauzeerd. Tik om opnieuw te starten.|Câmara em pausa. Toca para recomeçar.
+Allow camera access in Chrome’s site settings, then try again.|Geef Chrome toegang tot de camera via de site-instellingen en probeer het opnieuw.|Permite o acesso à câmara nas definições do site no Chrome e tenta de novo.
+Close other apps using your camera and try again.|Sluit andere apps die de camera gebruiken en probeer het opnieuw.|Fecha as outras aplicações que usam a câmara e tenta de novo.
+Open Crest in Chrome over HTTPS to use the camera.|Open Crest in Chrome via HTTPS om de camera te gebruiken.|Abre o Crest no Chrome através de HTTPS para usares a câmara.
+No camera found on this device.|Geen camera gevonden op dit apparaat.|Não foi encontrada nenhuma câmara neste dispositivo.
+Couldn’t open the camera. Try again.|Kan de camera niet openen. Probeer het opnieuw.|Não foi possível ligar a câmara. Tenta de novo.
+Drag Crest into the picture|Sleep Crest in beeld|Arrasta o Crest para a fotografia
+Preparing your photo…|Foto voorbereiden…|A preparar a fotografia…
+Download started|Download gestart|Transferência iniciada
 Snapshot of your pet|Foto van je maatje|Fotografia do teu bichinho
 Retake|Opnieuw|Repetir
 Back in the garden|Terug in de tuin|De volta ao jardim
@@ -324,6 +352,7 @@ export const guides=[
   ['nap','Sweet dreams','Slaap lekker','Bons sonhos','After lots of play, Crest may yawn and nap for a little while. Tap to wake Crest up. If you choose Nap, Crest sleeps until you wake your pet.','Na veel spelen gaat Crest soms gapen en even slapen. Tik om je maatje te wekken. Kies je zelf Slapen, dan slaapt Crest tot je hem wakker maakt.','Depois de brincar muito, o Crest pode bocejar e fazer uma sesta curta. Toca nele para o acordares. Se escolheres «Dormir», o Crest dorme até o acordares.'],
   ['dress','Dress up','Verkleden','Vestir','Pick colours, horns and paw pads. Tap the dice for a surprise, or save your pet’s icon from the profile.','Kies kleuren, hoorns en voetzooltjes. Tik op de dobbelsteen voor een verrassing of sla het icoon van je maatje op via het profiel.','Escolhe as cores, os chifres e as almofadinhas das patas. Toca no dado para teres uma surpresa ou guarda o ícone do Crest no perfil.'],
   ['star','Phone motion','Beweging','Movimento do telemóvel','Tilt to slide or roll the ball. Turn upside down for a back roll. Shake gently for stars and giggles.','Kantel om te glijden of de bal te rollen. Houd je telefoon ondersteboven en Crest rolt op zijn rug. Schud zachtjes voor sterretjes en gegiechel.','Inclina o telemóvel para o Crest deslizar ou para fazeres rolar a bola. Vira-o de pernas para o ar e o Crest deita-se de costas. Abana-o de leve para veres estrelinhas e ouvires o Crest rir.'],
+  ['pose-wave','Selfie with Crest','Selfie met Crest','Selfie com o Crest','Open the camera and choose Selfie. Crest finds a spot next to you or between you. Drag to move, pinch to resize and tap a pose. You can still adjust Crest before saving.','Open de camera en kies Selfie. Crest zoekt een plekje naast je of tussen jullie in. Sleep om te verplaatsen, knijp om te verkleinen en tik op een pose. Je kunt Crest nog verplaatsen voor je de foto opslaat.','Abre a câmara e escolhe Selfie. O Crest encontra um lugar ao teu lado ou entre vocês. Arrasta-o para o mover, ajusta o tamanho com dois dedos e escolhe uma pose. Podes ajustá-lo antes de guardar.'],
   ['heart','Memories','Herinneringen','Recordações','Tap the name for friendship progress and stickers. The camera saves a photo.','Tik op de naam voor jullie vriendschap en stickers. Maak een foto met de camera.','Toca no nome para veres o nível de amizade e os autocolantes que já tens. Toca na máquina fotográfica para tirar uma fotografia.']
 ];
 export function guideEntries(){

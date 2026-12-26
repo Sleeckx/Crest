@@ -10,9 +10,13 @@ import {clamp} from './math.js';
 import {games,gameArt} from './play.js';
 import {bathTools} from './bath-art.js';
 import {pickTool} from './bath.js';
+import {Selfie} from './selfie.js';
 
 const $=s=>document.querySelector(s);
 const glyphs={
+  selfie:'<circle cx="8" cy="8" r="3.5"/><path d="M1.5 19a6.5 6.5 0 0 1 11-4.7M17.5 21c-6.5-4-4-9.6 0-6.8 4-2.8 6.5 2.8 0 6.8Z" fill="currentColor"/><path d="M18 3v6m-3-3h6"/>',
+  timer:'<path d="M10 2h4m-2 0v3m6 2 2-2m-8 8V8"/><circle cx="12" cy="13" r="8.5"/><circle cx="12" cy="13" r="1.1"/>',
+  auto:'<path d="M3 8V5a2 2 0 0 1 2-2h3m8 0h3a2 2 0 0 1 2 2v3M3 16v3a2 2 0 0 0 2 2h3m8 0h3a2 2 0 0 0 2-2v-3"/><path d="M12 6.6C12.8 10.1 13.9 11.2 17.4 12C13.9 12.8 12.8 13.9 12 17.4C11.2 13.9 10.1 12.8 6.6 12C10.1 11.2 11.2 10.1 12 6.6Z" fill="currentColor"/>',
   skip:'<path d="M5 6.7a1 1 0 0 1 1.53-.85l8.4 5.3a1 1 0 0 1 0 1.7l-8.4 5.3A1 1 0 0 1 5 17.3Z" fill="currentColor"/><path d="M19 5v14" stroke-width="3"/>',
   stop:'<rect x="5.5" y="5.5" width="13" height="13" rx="3" fill="currentColor"/>',
   more:'<path d="M6 14l6-6 6 6"/>',
@@ -102,6 +106,7 @@ export class UI {
     this.install=window.crestInstall?.connect(this,tr,icon);
     if(!this.install)document.querySelector('link[rel=icon]').href=toyData.crest;
     this.outfit=new Outfit(this,icon);
+    this.selfie=new Selfie(this,icon);
     $('#bathTools').innerHTML=Object.entries(bathTools).map(([id,t])=>
       '<button data-bath="'+id+'" aria-pressed="false">'+t.svg+'<span></span></button>').join('');
     this.saved=true;
@@ -214,6 +219,7 @@ export class UI {
       $('#gameName').textContent=tr(words[this.game.mode]);
       this.playGuide(this.game.play?.text||modes[this.game.mode][0]);
     }
+    if(this.page==='selfie')this.selfie.translate();
     if(this.page==='settings')this.settings();
     if(this.page==='help')this.help();
     if(this.page==='phrases')this.phrases();
@@ -362,6 +368,7 @@ export class UI {
     this.timer=setTimeout(()=>{this.tip.hidden=true},2050);
   }
   navigate(page,title) {
+    if(this.page==='selfie'&&page!=='selfie')this.selfie.close();
     // A picture can be taken with a second finger during a rinse.
     // Once the modal covers the tub, end any captured tool stroke.
     if(this.game.mode==='bath'&&this.game.driver!==null)this.game.up(0,0,true,this.game.driver);
@@ -372,6 +379,7 @@ export class UI {
     if(document.documentElement.matches(':focus-within'))this.dialog.querySelector('.dismiss').focus({preventScroll:true});
   }
   close(refocus=true) {
+    if(this.page==='selfie')this.selfie.close();
     const trigger=this.trigger;
     if(this.tray==='outfit')this.outfit.refreshIcon();
     this.page=this.tray='';this.trigger=null;
@@ -513,8 +521,10 @@ export class UI {
     this.audio.puff(.167,4764,.071);this.audio.puff(.182,2964,.085,.081);
     this.game.buzz(2);
     if(!this.m.calm)$('#flash').animate([{opacity:.67},{opacity:0}],{duration:307});
-    this.navigate('photo','Snapshot');
-    this.content.innerHTML='<img class="photo" id="shot" alt="'+tr('Snapshot of your pet')+'"><div class="photo-actions"><button class="pill" data-do="retake">'+tr('Retake')+'</button>'+
+    this.navigate('photo','Camera');
+    this.content.innerHTML='<div class="photoModes"><button aria-pressed="true" data-do="retake">'+icon('camera')+tr('Snapshot')+'</button>'+
+      '<button data-do="selfie">'+icon('selfie')+tr('Selfie')+'</button></div>'+
+      '<img class="photo" id="shot" alt="'+tr('Snapshot of your pet')+'"><div class="photo-actions"><button class="pill" data-do="retake">'+tr('Retake')+'</button>'+
       (window.CrestDevice?'<button class="primary" data-do="savePhoto">'+icon('download')+tr('Save')+'</button>':'<a class="primary" id="download" download="Crest-'+Date.now()+'.png">'+icon('download')+tr('Save')+'</a>')+
       '</div><p class="fine" id="saveStatus" role="status"></p>';
     $('#shot').src=this.photo;
@@ -524,6 +534,8 @@ export class UI {
     const el=e.target.closest('button,a');
     if(!el||el.disabled)return;
     const key=el.dataset.do;
+    if(key==='selfie'){this.selfie.open();return}
+    if(this.page==='selfie'&&key!=='close'){this.selfie.click(el);return}
     if(el.dataset.bath){
       // A pointer starts a drag on press. The native click is only needed
       // for a keyboard or an accessibility activation.
@@ -596,8 +608,9 @@ export class UI {
   }
   key(e){
     if(e.key==='Escape'){if(this.back())e.preventDefault();return}
+    if(this.page==='selfie'&&this.selfie.key(e))return;
     if(e.key==='Tab'&&this.page){
-      const elems=[...this.dialog.querySelectorAll('button:not([disabled]),a,input,select')].filter(o=>o.getClientRects().length);
+      const elems=[...this.dialog.querySelectorAll('button:not([disabled]),a[href],input,select,[tabindex="0"]')].filter(o=>o.getClientRects().length);
       const first=elems[0],last=elems.at(-1);
       if(e.shiftKey&&document.activeElement===first){last.focus();e.preventDefault()}
       else if(!e.shiftKey&&document.activeElement===last){first.focus();e.preventDefault()}

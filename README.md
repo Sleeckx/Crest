@@ -12,6 +12,16 @@ With **Tilt & shake** on, tip the phone sideways to send Crest sliding across th
 
 Tap the garden to toss a treat, or pick a favourite from **Paw → Feed**. Crest has ten ways to react after a snack, from happy little hums to giggles and a bouncing “Ki-ma!” Listen for different bites when you switch treats. Feed Crest three treats in quick succession and watch the second hiccup catch your pet by surprise. In **Cravings**, tap a plate or drag a snack to Crest. The treat moves to the lips and follows each bite. Tap Crest for a reminder of the order.
 
+## Take a selfie with Crest
+
+Tap **Paw → Camera → Selfie**. In a game, use the camera at the top. Choose **Snapshot** for a picture of the garden or the current activity. Only **Selfie** asks Chrome for camera access.
+
+Crest looks for room beside you or between you and a friend. Choose **Wave**, **Plush hug**, **Hooray** or **Big smile**. Tap the shutter or turn on the three-second **Timer** first. Tap the shutter again to cancel the countdown.
+
+The camera frame freezes when you take the picture. Crest keeps moving. Drag to move Crest, pinch to resize or tap **Auto** to find a spot again. You can change the pose before or after taking the picture. **Save** downloads a still PNG of the chosen gesture, even if Crest blinks. **Retake** opens the camera again.
+
+Use the installed app or the HTTPS game in Chrome on Android. If permission was blocked, open Chrome’s site settings for the game, allow camera access and tap **Retry**. The app asks for video only. Face detection works offline on the device. It uses temporary face positions to choose a spot and discards them when you close the camera or retake the picture. The game never uploads photos or saves them in your progress. It releases the camera on capture, close or switching apps.
+
 ## Install on your phone
 
 1. Open the link in the latest Chrome on Android and play with Crest.
@@ -57,6 +67,7 @@ Use Node.js 24 and run `npm ci`, then `npm test`. The unbundled game lives in `s
 - `npm run build` writes the standalone game to `dist/Crest.html`.
 - `npm run pages` also builds the installable version under `build/pages/`.
 - After building, set `CHROME` to a recent Chrome for Testing executable. Run `npm run check:pwa` to test the phone layout, cache, offline play and HTML download. Run `npm run check:install` for a full install and offline restart with an isolated Chrome profile. Both use a temporary local server by default.
+- `npm run check:selfie` tests the camera with simulated input, animated poses, two-finger gestures, the timer, saving, denied access and camera shutdown. See [the detector notes](tools/vision/README.md) to add the optional two-face fixture or rebuild the model. `npm run check:pwa` also saves a selfie offline using Chrome’s simulated camera.
 - `npm run check:graphics` compares 16 facial expressions and checks instruments, hats and full-detail photos while switching graphics levels.
 - `npm run check:gestures` verifies Peekaboo, cheek squeezes, horn rubs, lifts and simulated sensors in phone-size Chrome.
 - `npm run check:bath` washes, styles and rinses with touch input in all three languages, including tool toggles, local foam, simultaneous tickles and stopping the water sound on release, cancellation or opening the camera.

@@ -1,5 +1,7 @@
 # Crest’s to-do list
 
+- [x] Join a solo or family selfie, find open space around faces and strike a pose for the shutter.
+- [x] Keep Crest animated from camera startup through the countdown and photo review.
 - [x] Give Crest a little fit of hiccups after eating several treats too quickly.
 - [x] Keep the original sneezes and remove the falling star.
 - [x] Show the paw lesson only once, after 30 seconds in the garden without opening the menu.

@@ -23,6 +23,7 @@
     "check:treats": "node tools/build.mjs --test && node tests/treats.mjs",
     "check:feet": "node tools/build.mjs --test && node tests/feet.mjs",
     "check:bath": "node tools/build.mjs --test && node tests/bath.mjs",
+    "check:selfie": "node tools/build.mjs --test && node tests/selfie.mjs",
     "check:nap": "node tools/build.mjs --test && node tests/nap.mjs",
     "check:pwa": "node tests/pwa.mjs",
     "check:install": "node tests/installed.mjs",

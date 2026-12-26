@@ -84,7 +84,7 @@ async function init(){
   // Chrome activates mouse on press and touchscreen on release.
   for(const e of ['pointerdown','pointerup','keydown','click'])window.addEventListener(e,()=>audio.unlock(),{capture:true,passive:true});
   function down(e) {
-    if(e.button!==0||e.target!==e.currentTarget)return;
+    if(e.button!==0||e.target!==e.currentTarget||ui.page==='selfie')return;
     const {x,y}=stage.point(e.clientX,e.clientY);
     e.preventDefault();
     // The part of the stage still visible around a tray or dialog stays
@@ -120,6 +120,7 @@ async function init(){
     for(const id of active)game.up(0,0,true,id);
     active.clear();game.peek.reset();delete touch.dataset.drag;
   }
+  ui.cancelGestures=cancelGestures;
   for(const surface of [touch,ui.curtain,...document.querySelectorAll('[data-bath]')]){
     surface.addEventListener('pointerdown',down);
     surface.addEventListener('pointermove',move);
@@ -138,6 +139,13 @@ async function init(){
     const gap=t-last;
     const dt=last===undefined?1/60:min(.22,max(.0001,gap*.001));
     last=t;
+    // The camera borrows the pet renderer. Freeze play, timers and the
+    // hidden garden so there is only one 3D draw per preview frame.
+    if(ui.page==='selfie'){
+      ui.selfie.frame(t,dt);
+      raf=requestAnimationFrame(frame);
+      return;
+    }
     senses.cover.frame(t);
     game.orient(...senses.motion.frame(dt,t));
     // Dance choreography samples the audio clock. Compute one pose per frame
@@ -184,6 +192,7 @@ async function init(){
     cancelAnimationFrame(raf);last=undefined;
     if(hidden){
       hiddenAt=Date.now();
+      ui.selfie.pause();
       cancelGestures();
       senses.stop();awake.release();saveMemory(m);
     }else{
@@ -195,7 +204,7 @@ async function init(){
     audio.suspend(hidden);
   }
   document.addEventListener('visibilitychange',lifecycle);
-  window.addEventListener('pagehide',()=>{awake.release();saveMemory(m)});
+  window.addEventListener('pagehide',()=>{ui.selfie.pause();awake.release();saveMemory(m)});
   window.addEventListener('pageshow',()=>awake.request());
   lifecycle();
   $('#boot').hidden=true;

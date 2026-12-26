@@ -24,7 +24,9 @@ const server = createServer(async(req,res)=>{
 if(!remote)await new Promise(r=>server.listen(0,'127.0.0.1',r));
 const url=remote||'http://127.0.0.1:'+server.address().port+'/Crest/';
 console.log('Checking',url);
-const browser=await chromium.launch({executablePath:chrome,args:['--enable-unsafe-swiftshader']});
+const browser=await chromium.launch({executablePath:chrome,args:[
+  '--enable-unsafe-swiftshader','--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream'
+]});
 const errors=[];
 try {
   const ctx=await browser.newContext({viewport:{width:360,height:740},hasTouch:true,isMobile:true,deviceScaleFactor:1.15,locale:'en-US',acceptDownloads:true});
@@ -142,6 +144,23 @@ try {
   await download.saveAs('build/downloaded-crest.html');
   assert.equal(hash(await fs.readFile('build/downloaded-crest.html')),hash(await fs.readFile('dist/Crest.html')));
   console.log('Offline HTML download is identical to standalone build');
+  await second.tap('#dialog .dismiss');
+  // Use Chromium's virtual camera through the real media API. No network
+  // or test hooks are available on this offline restart of the release.
+  await tap(second,'photo');await tap(second,'selfie');
+  await second.waitForSelector('#shutter:enabled');
+  assert.ok(await second.evaluate(()=>{
+    const v=document.querySelector('#photoStage video');
+    window.testTrack=v.srcObject.getVideoTracks()[0];
+    return v.videoWidth>0&&v.videoHeight>0&&v.srcObject.getAudioTracks().length===0;
+  }));
+  await second.tap('#shutter');
+  await second.waitForSelector('button[data-camera=save]:visible');
+  assert.ok(await second.evaluate(()=>window.testTrack.readyState==='ended'&&!document.querySelector('#photoStage video').srcObject));
+  const [selfie]=await Promise.all([second.waitForEvent('download'),second.tap('button[data-camera=save]')]);
+  assert.match(selfie.suggestedFilename(),/^Crest-selfie-\d+\.png$/);
+  await selfie.saveAs('check-results/pwa-offline-selfie.png');
+  console.log('Offline selfie captured and saved with Chrome’s simulated camera');
   await second.tap('#dialog .dismiss');
   await tap(second,'play');
   assert.deepEqual(await second.locator('#choices button').evaluateAll(nodes=>nodes.map(el=>el.dataset.choice)),games);

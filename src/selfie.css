@@ -1,0 +1,162 @@
+/* Keep the existing quick snapshot one tap away. Only Selfie uses the camera. */
+#dialog[data-page=photo]{
+  width:min(440px,100%);padding:17px 18px 20px;overflow-x:hidden;
+}
+#dialog[data-page=photo] .dialogHead{margin:0 0 11px 6px}
+.photoModes{
+  margin:0 auto 13px;display:grid;grid-template-columns:1fr 1fr;
+  max-width:342px;padding:4px;gap:3px;background:#ffe4e8;border-radius:26px;
+}
+.photoModes button{
+  display:flex;align-items:center;justify-content:center;gap:7px;min-height:40px;
+  font-size:clamp(14px,4.35vw,18px);font-weight:600;line-height:1;
+  border-radius:22px;color:#923a5a;
+}
+.photoModes button[aria-pressed=true]{color:var(--ink);background:#fffaf4;box-shadow:0 2px 4px #aa516838}
+.photoModes svg{width:20px;height:20px}
+.photoModes [data-do=selfie] svg{color:#ef5382}
+#dialog[data-page=photo] .photo{
+  display:block;margin:0 auto 15px;max-height:min(56dvh,calc(100dvh - var(--top) - var(--bottom) - 258px));
+  border:3px solid white;box-shadow:0 3px 8px #8f4c7124;
+}
+#saveStatus:empty{display:none}
+#dialog[data-page=photo] .photo-actions{gap:12px}
+#dialog[data-page=photo] .pill,#dialog[data-page=photo] .primary{min-height:44px;font-size:17px;padding:10px 19px}
+#world:has(#curtain:not([hidden]) [data-page=selfie]){overflow:clip}
+#curtain:has([data-page=selfie]){
+  grid-template:100% / 100%;
+  padding:0;background:#fff2ee;backdrop-filter:none;
+}
+#dialog[data-page=selfie]{
+  --trim:clamp(8px,2.4vw,16px);
+  --control:clamp(64px,9.3dvh,84px);
+  --head:clamp(50px,7.8dvh,68px);
+  width:100%;height:100%;max-height:100%;overflow:hidden;
+  padding:var(--top) max(var(--right),var(--trim)) max(var(--bottom),12px) max(var(--left),var(--trim));
+  background:linear-gradient(164deg,#ffdfeb,#fff6e9 59%,#ffe4ec);
+  border:none;border-radius:0;box-shadow:none;
+  display:grid;grid-template:var(--head) minmax(0,1fr) / minmax(0,1fr);
+  touch-action:none;animation:none;
+}
+#dialog[data-page=selfie] .dialogHead{
+  position:relative;display:grid;place-content:center;
+  text-align:center;margin:0;padding:0 46px;white-space:nowrap;
+}
+#dialog[data-page=selfie] h2{margin:0;color:#134954;font-size:clamp(20px,5.86vw,27px);line-height:1.04}
+#dialog[data-page=selfie] .dismiss{
+  position:absolute;right:3px;align-self:center;--button:40px;
+  height:40px;width:40px;box-shadow:0 3px 0 #e7aabc79;background:#fffdf6;
+}
+#dialog[data-page=selfie] #content{
+  display:grid;grid-template:minmax(0,1fr) max-content / minmax(0,1fr);min-height:0;
+  align-self:stretch;width:100%;max-width:680px;margin-inline:auto;gap:0;
+}
+#viewPort{
+  width:100%;height:100%;min-height:0;position:relative;
+  display:grid;place-items:center;grid-template:100% / 100%;
+}
+#photoStage{
+  position:relative;isolation:isolate;overflow:hidden;
+  border-radius:clamp(12px,4.7vw,23px);
+  box-shadow:0 0 0 3px #fff,0 5px 0 1px #e789a847,0 9px 22px #9530481a;
+  background:#47343e;touch-action:none;cursor:grab;
+}
+#photoStage:active{cursor:grabbing}
+#photoStage:focus-visible{outline:3px solid #046e79;outline-offset:3px}
+#photoStage :is(video,#frozen,#frozen canvas){position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#photoPet{position:absolute;top:0;left:0;display:block;will-change:transform;pointer-events:none}
+#cameraNotice{
+  display:flex;flex-direction:column;justify-content:center;align-items:center;
+  width:100%;height:100%;padding:12px clamp(13px,5vw,39px);gap:14px;
+  font-size:clamp(16px,4.9vw,21px);text-align:center;line-height:1.26;
+}
+#cameraNotice #photoPet{
+  position:relative;flex:none;width:min(51vw,215px);height:auto;max-height:49%;
+  object-fit:contain;margin:-12px auto;
+}
+#cameraNotice button{flex:none;min-height:44px}
+#cameraNotice svg{width:19px}
+#cameraControls{width:100%;display:flex;flex-direction:column;align-items:center;padding-top:5px}
+#cameraHint{
+  height:clamp(28px,4.52dvh,41px);display:grid;place-items:center;
+  color:#804459;font-size:clamp(13px,3.8vw,17px);text-align:center;line-height:1.06;
+}
+#photoPoses{display:grid;grid-template-columns:repeat(4,1fr);gap:clamp(7px,2.31vw,12px);width:min(94%,406px);margin:2px auto}
+#photoPoses button{
+  position:relative;display:grid;grid-template-rows:minmax(0,1fr) auto;grid-template-columns:100%;place-items:center;
+  min-width:0;height:clamp(62px,10.05dvh,91px);padding:2px 0 6px;
+  border-radius:clamp(15px,4.93vw,23px);line-height:1.03;
+  color:var(--ink);background:#fffaf3;box-shadow:0 3px #edb1bb7a,0 5px 9px #88506810;
+  font-size:clamp(12px,3.38vw,16px);font-weight:600;
+}
+#photoPoses canvas{min-height:0;width:auto;height:100%;max-width:93%;object-fit:contain}
+#photoPoses button[aria-pressed=true]{
+  box-shadow:0 0 0 2px white,0 0 0 5px #1c9899,0 8px 11px #457f814f;background:#d4fcf1;
+}
+#photoPoses [aria-pressed=true]::after{
+  position:absolute;content:'';top:8%;right:9%;width:5px;height:9px;
+  border:solid #127780;border-width:0 2px 2px 0;transform:rotate(42deg);
+}
+#shutterRow{
+  display:flex;align-items:center;justify-content:space-between;
+  margin-top:clamp(11px,2.1dvh,24px);width:min(92%,350px);
+  min-height:calc(var(--control) + 10px);
+}
+#shutterRow button:not(#shutter,.primary){
+  display:flex;align-items:center;flex-direction:column;justify-content:center;gap:2px;
+  width:clamp(71px,21vw,90px);height:clamp(54px,7.6dvh,73px);
+  border-radius:24px;color:#824361;font-weight:600;font-size:clamp(13px,3.75vw,16px);
+}
+#shutterRow button:not(#shutter,.primary)[aria-pressed=true]{color:#11696a;background:#edfdf6;box-shadow:inset 0 0 0 2px #c1e6df}
+#shutterRow button:not(#shutter,.primary) svg{width:25px;height:25px}
+#shutterRow button[data-camera=save]{min-width:99px;gap:6px;min-height:50px;padding:10px 15px}
+#shutterRow button[data-camera=save] svg{width:21px}
+#shutter{
+  height:var(--control);width:var(--control);border-radius:50%;
+  background:linear-gradient(160deg,#ff86a1,#f54c78 70%,#db3568);
+  display:grid;place-items:center;color:white;
+  box-shadow:0 0 0 4px #fffdf6,0 0 0 7px #c43862,0 11px 13px 2px #b8406840,inset 0 -3px 0 #c433605e;
+}
+#shutter svg{width:48%;filter:drop-shadow(0 1px 1px #b2467148)}
+#shutter.cancel svg{display:none}
+#shutter.cancel:before{content:'';width:30%;height:30%;background:white;border-radius:6px}
+#cameraControls button:active{scale:.95}
+#cameraControls button:disabled{opacity:.55}
+#countdown{
+  position:absolute;inset:7% auto auto 50%;translate:-50% 0;
+  font-size:clamp(42px,8.5dvh,92px);color:#fff9dd;line-height:1;
+  -webkit-text-stroke:.112em #d0426d;paint-order:stroke fill;pointer-events:none;
+  font-weight:700;filter:drop-shadow(0 4px 1px #622d4773)
+}
+#dialog[data-camera=error] #content{grid-template-rows:100%}
+@media (max-width:355px) and (orientation:portrait){
+  #photoPoses{width:97%}
+  #photoPoses button{font-size:11.5px}
+  #shutterRow{width:94%}
+  #shutterRow button:not(#shutter,.primary){font-size:12px}
+  #shutterRow button[data-camera=save]{padding:10px 12px}
+  #cameraHint{font-size:12px}
+  #dialog[data-page=selfie] .dismiss{height:36px;width:36px}
+}
+@media (orientation:landscape) and (max-height:600px){
+  #dialog[data-page=photo] .photo{max-height:calc(100dvh - var(--top) - var(--bottom) - 152px);grid-row:1/3}
+  #dialog[data-page=photo] #content{display:grid;gap:6px;grid-template-columns:minmax(0,1fr) minmax(0,1.08fr);align-items:center}
+  #dialog[data-page=photo] .photoModes{grid-column:2;grid-row:1;margin:0}
+  #dialog[data-page=photo] .photoModes button{font-size:13px;gap:3px}
+  .photoModes svg{width:16px}
+  #dialog[data-page=photo] .photo-actions{flex-wrap:wrap;gap:5px}
+  #dialog[data-page=photo] .photo-actions>*{font-size:14px!important;padding:8px 11px!important}
+  #dialog[data-page=selfie]{--head:48px;--control:min(11.6vw,16dvh);--trim:10px}
+  #dialog[data-page=selfie] #content{grid-template-columns:minmax(0,1fr) min(39%,269px);grid-template-rows:100%;gap:12px}
+  #dialog[data-camera=error] #content{grid-template-columns:100%}
+  #cameraControls{justify-content:center;padding:0}
+  #cameraNotice{gap:8px}
+  #cameraNotice #photoPet{height:38%;margin:-8px auto}
+  #cameraHint{height:31px;font-size:12px;padding:0 8px}
+  #photoPoses{grid-template-columns:repeat(2,1fr);gap:10px;width:87%;max-width:215px}
+  #photoPoses button{height:min(20dvh,78px);font-size:13px}
+  #shutterRow{width:100%;margin-top:11px}
+  #shutterRow button:not(#shutter,.primary){width:31%;height:53px;font-size:12px;border-radius:17px}
+  #shutterRow button[data-camera=save]{font-size:14px;padding:8px;min-width:34%;min-height:40px}
+  #shutterRow button[data-camera=save] svg{display:none}
+}
