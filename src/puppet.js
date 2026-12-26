@@ -432,20 +432,13 @@ export class Puppet {
     if(p.hat==='santa'||p.hat==='elf'){
       this.hats[p.hat].rotation.z=(p.hat==='elf'?.114:-.074)+p.plumes[1]*.135;
     }
-    if(p.hat==='phones'){
-      // Compress the lower cushion towards the cheek on a side nap.
-      // Keep the high ear cup in place as the headband flexes.
-      const band=this.hats.phones;
-      const push=.031*p.resting*ramp(.56,1.139,Math.abs(p.tilt));
-      band.scale.x=1-push;band.position.x=Math.sign(p.tilt)*push;
-    }
     if(this.friend)this.friend.visible=false;
     if(p.plush>.005&&p.toy){
       if(!this.friends.has(p.toy))this.friends.set(p.toy,plushToy(this.root,this.materials.toy,p.toy));
       const plush=this.friend=this.friends.get(p.toy);
       plush.visible=true;
       const {x,y,z,tilt}=p.friend;
-      const s=1.28*p.plush;
+      const s=1.106*p.plush;
       plush.scale.set(s*(1-.088*p.snug),s*(1+.064*p.snug),s);
       plush.position.set(x,y,z);
       plush.rotation.set(.061,-.106*p.toySide,tilt,'YXZ');

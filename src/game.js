@@ -781,7 +781,7 @@ export class Game {
     if(n==='nap'){
       if(at(.18))s.say('sleep',.19,.883);
       if(at(2.287))s.clip('ruffle',.092,.87);
-      if(at(4.543))s.clip('flump',.082,.854);
+      if(at(3.448))s.clip('ruffle',.048,.753);
       if(at(a.dreamAt+1.81))s.say('coo',.079,.841);
       if(at(a.dreamAt+2.32))this.fx.spawn('heart',x-a.side*.616,1.713,1,.43);
       if(t>1.279&&Math.floor((t-.147)*.856)!==Math.floor((old-.147)*.856))

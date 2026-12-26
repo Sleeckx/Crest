@@ -5,8 +5,9 @@
 - [x] Show the paw lesson only once, after 30 seconds in the garden without opening the menu.
 - [x] Let Crest discover its reflection in a bubble.
 - [x] Show Crest trying to keep its eyes open before drifting off.
-- [x] Let Crest roll over in its sleep and hug a favourite toy.
+- [x] Keep Crest sitting with both feet down while hugging the favourite plush during a nap.
 - [x] Let two fingers gently squeeze Crest’s cheeks.
 - [x] Make a rub along the horns send a happy shiver through Crest.
 - [x] Add Bubble Bath with washing, foam hairstyles and rinsing.
+- [ ] Toggle bath tools and let players apply and rinse foam by hand.
 - [x] Let Crest giggle and burst out laughing when jiggled in the air or held during a phone shake.

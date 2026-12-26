@@ -9,7 +9,7 @@ export const radiusAt=y=>max(0,1-abs(y)**roundness)**curve*(1-taper*y);
 const [rx,ry,rz]=footRadii;
 const spreadX=.28,spreadZ=.16;
 
-// Support height of the actual pear while it rolls. At each ring the
+// Support height of the seated pear as it leans. At each ring the
 // lowest point is opposite the vertical projected into that ring.
 const rings=Array.from({length:41},(_,i)=>{
   const y=cos(i*Math.PI/40);return [y,radiusAt(y)];

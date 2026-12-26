@@ -93,11 +93,10 @@ function guitarArm(p,arm,i){
 export function plushPoint(p){
   const u=p.collect,s=p.toySide,arc=ramp(.306,.992,u);
   const reach=ramp(0,.387,u),lift=ramp(.04,.565,u);
-  const place=bellyPoint(p,.071*s,-.474+.012*p.snug,1.122-.033*p.snug);
-  // Carry the toy over the toes. Ease it down into the crook of the
-  // second paw only as the heels start to tuck under the belly.
+  const place=bellyPoint(p,.068*s,-.544+.016*p.snug,1.096-.02*p.snug);
+  // Lift it over the toes and ease it into the crook of the other paw.
   const x=mix(.485,1.311,reach)*s,y=.404+.392*lift;
-  const carry=ramp(.26,.65,u)*(1-ramp(.27,.991,abs(p.tilt)));
+  const carry=ramp(.26,.65,u);
   return {x:mix(x,place[0],arc),y:mix(y,place[1],arc)+.083*sin(arc*Math.PI)+.106*carry,
     z:mix(mix(-.51,1.013,ramp(.144,.558,u)),place[2],arc),
     tilt:mix(-s*(.19+.327*lift),p.tilt*.68-s*.083,arc)};
@@ -119,7 +118,7 @@ export function solveRig(p) {
     for(let i=0;i<2;i++){
       const side=i?1:-1,near=side===p.toySide;
       const weight=ramp(near?.541:.668,1,p.collect);
-      const x=side*(.328-.04*p.snug),y=near?-.092:-.158;
+      const x=side*(.282-.042*p.snug),y=near?-.068:-.128;
       const paw=bellyLocal(p,toy.x+x*cos(toy.tilt)-y*sin(toy.tilt),
         toy.y+x*sin(toy.tilt)+y*cos(toy.tilt),toy.z+(near?.111:.252));
       p.hands[i]=p.hands[i].map((v,j)=>mix(v,paw[j],weight));
@@ -138,6 +137,15 @@ export function solveRig(p) {
     // constraints here would move the grip off the neck or stick.
     if(p.targets)arm.b=p.hands[i].slice();
     if(p.guitar)guitarArm(p,arm,i);
+    if(p.plush){
+      // Curve the elbows in front of the belly and cup the toy from below.
+      const wrap=ramp(.6,.941,p.collect),side=i?1:-1;
+      arm.a[0]-=side*.09*wrap;
+      arm.a[2]+=.085*wrap;
+      arm.c[0]=mix(arm.c[0],-.032*side,wrap);
+      arm.c[1]=mix(arm.c[1],-.113,wrap);
+      arm.c[2]+=.153*wrap;
+    }
     if(p.hits){
       const w=p.instrumentScale,side=i?1:-1;
       const [x,y,z]=p.hits[i].front;

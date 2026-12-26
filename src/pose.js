@@ -498,50 +498,41 @@ function beckon(p,state) {
   if(t>1.46)smile(p,rise(t,1.48,1.708,1.926,2.142),.769);
 }
 
-// Feel around behind one hip, gather the toy, then lean into it.
+// Reach around one hip and gather the toy under the chin.
 function tuckIn(p,a,dream,cuddle,twitch){
   const t=a.time,side=a.side,near=side===1?1:0;
   const find=rise(t,1.48,2.117,2.346,3.257);
   const reach=rise(t,1.575,2.141,2.527,3.426);
   const pull=ramp(2.396,3.142,t),hug=ramp(2.761,3.396,t);
-  const tilt=ramp(3.265,4.728,t);
-  const flop=bell(t,4.595,.229),settle=bell(t,4.949,.247);
-  const nuzzle=bell(t,3.462,.225)+.65*bell(t,5.148,.237);
-  const squeezeIn=clamp(.65*nuzzle+.46*flop+.93*cuddle);
+  const settle=ramp(3.21,4.35,t);
+  const nod=bell(t,3.519,.28)+.51*bell(t,4.559,.334);
+  const squeezeIn=clamp(.77*nod+.93*cuddle);
   const exhale=.5+.5*dream;
   p.resting=ramp(1.48,1.94,t);
   p.toy=a.toy;p.toySide=side;p.plush=ramp(1.573,1.964,t);
   p.collect=ramp(1.875,3.482,t);p.snug=squeezeIn;
-  // Look back over one shoulder. Let the tummy take the weight before
-  // the head nestles down and the horns bounce to a stop.
-  p.tilt=mix(p.tilt,-side*.306,find)+side*(.109*nuzzle-.081*settle);
-  p.tilt=mix(p.tilt,side*(1.145+.094*flop-.054*settle+.027*dream+.064*cuddle),tilt);
-  p.turn=side*(.41*find+.084*pull+.083*nuzzle-.144*tilt+.057*cuddle);
-  p.pitch=.067*find+.087*nuzzle-.163*tilt+.041*cuddle+.044*flop;
-  // Roll around the planted hip. Let the heels take a little more
-  // weight as the head tips, keeping even the antlers inside the frame.
-  p.bend=side*(.157*find-.087*tilt+.033*flop);
-  squeeze(p,.049*find-.043*reach+.04*nuzzle);
-  p.width=mix(p.width,.876-.068*flop+.018*settle+.016*exhale-.013*cuddle,tilt);
-  p.height=mix(p.height,1.047+.03*flop-.011*settle-.014*exhale,tilt);
-  p.blush+=.317*squeezeIn+.138*tilt;
+  // A soft chin dip follows the paws. Keep the weight between the heels
+  // as the cheek comes to rest above the toy, even during a dream hug.
+  p.tilt=mix(p.tilt,-side*.231,find);
+  p.tilt=mix(p.tilt,-side*(.097+.014*dream+.048*cuddle),pull)-side*.054*nod;
+  p.turn=side*(.378*find+.045*pull+.026*nod+.024*cuddle);
+  p.pitch=mix(p.pitch,.016+.015*exhale,pull)+.062*find+.048*nod+.02*cuddle;
+  p.bend=side*(.115*find+.021*pull);
+  squeeze(p,.049*find-.043*reach-.118*pull+.019*nod+.008*cuddle);
+  p.blush+=.317*squeezeIn+.138*settle;
   p.cheek+=.023*squeezeIn;
-  p.arch=mix(p.arch,1,clamp(.94*nuzzle+.35*flop));
-  p.mouth+=.106*nuzzle;
+  p.arch=mix(p.arch,1,ramp(.31,.79,nod));
+  p.mouth+=.106*nod;
   // The first paw scoops from the side. The other one joins late.
   const draw=ramp(2.273,2.966,t);
   hand(p,near,1.101+.124*draw,-.318+.282*draw,.128+.737*draw,reach,0,.048);
   hand(p,1-near,.511,-.243,.904,find);
   hand(p,near,.362-.061*squeezeIn,-.459-.003*exhale,1.179+.034*squeezeIn,pull,0,.078);
   hand(p,1-near,.346-.037*squeezeIn,-.519+.034*exhale,1.204,hug,0,.049);
-  // Slide the heels in succession, never lift either sole off the floor.
+  // Relax the toes in place. A little dream twitch turns just one pad.
   for(let i=0;i<2;i++){
-    const f=p.feet[i],outer=i===near,slide=outer?ramp(3.185,4.383,t):ramp(3.51,4.643,t);
-    f[0]=mix(f[0],side*(outer?1.179:.686),slide);
-    f[1]=.258;
-    f[2]=mix(f[2],outer?.204:.533,slide);
-    f[3]=mix(f[3],side*(outer?-.506:-.997),slide)+side*.115*twitch;
-    f[4]=(.153*twitch-(outer?.288:.246))*slide;
+    const f=p.feet[i];
+    f[3]=mix(f[3],-sides[i]*.32+(i===near?side*.088*twitch:0),pull);
   }
 }
 const scalarKeys=['pinch','plush','collect','snug','resting','near','stance','height','width','bodyY','turn','tilt','pitch','open','arch','wink','gazeX','gazeY','glint','blush','cheek','mouth','smile','pout','sad','tear','wide','tongue','air','spin','bend','beat'];

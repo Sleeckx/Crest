@@ -340,7 +340,7 @@ test('Crest hugs a favourite based on game choices, remembers it and lets go on 
     assert.ok(Math.abs(picking.friend.x)>.93);
     step(2.85);assert.equal(g.pose.toy,toy);assert.equal(g.pose.plush,1);
     const p=solveRig(g.pose);
-    assert.ok(Math.abs(p.tilt)>1&&Math.abs(p.friend.x)<.45);
+    assert.ok(Math.abs(p.tilt)<.2&&Math.abs(p.friend.x)<.25);
     for(const {b} of p.arms){
       const q=projectPoint(p,...b);
       const gap=Math.hypot(q.x-p.friend.x,q.y-p.friend.y,q.z-p.friend.z);
@@ -349,6 +349,30 @@ test('Crest hugs a favourite based on game choices, remembers it and lets go on 
     g.act('nap');step(.23);assert.ok(g.pose.plush===1&&g.pose.collect<1);
     assert.equal(g.pose.toy,toy);step(.4);assert.equal(g.pose.plush,0);
     step(1.7);
+  }
+});
+test('both heels stay planted on their own side through the reach, cuddle and dream',()=>{
+  for(const calm of [false,true])for(const side of [-1,1])for(const auto of [false,true]){
+    const {g,frame}=create();
+    g.memory.calm=calm;
+    const a=g.begin('nap',{side,auto});
+    a.dreamAt=5;
+    let hugged=false;
+    for(let i=0;i<60*11;i++){
+      frame();
+      if(a.time<1.48)continue;
+      const p=solveRig(g.pose);
+      assert.ok(Math.abs(p.tilt)<.27,'too much lean at '+a.time);
+      for(const [j,[x,y]] of p.feet.entries()){
+        assert.ok(Math.abs(x-(j?1:-1)*.84)<.14,'foot slid at '+a.time);
+        assert.ok(Math.abs(y-p.footShape[j].height)<.009,'foot lifted at '+a.time);
+      }
+      if(a.time<3.5)continue;
+      assert.ok(Math.abs(p.tilt)<.2&&p.plush===1&&p.collect===1);
+      assert.ok(p.friend.y>.308&&p.friend.y<.59,'plush should sit in the lap');
+      if(a.time>5&&p.snug>.65)hugged=true;
+    }
+    assert.ok(hugged,'dream hug');
   }
 });
 test('menu, snack, lift, song, game and leaving the app defer dozing off',()=>{
