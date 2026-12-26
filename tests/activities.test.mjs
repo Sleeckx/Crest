@@ -176,7 +176,7 @@ test('all games handle touch cancellation, arm and foot clearance, and mid-fligh
 });
 
 test('a five-minute visit has self-play, peaceful naps and no cries, penalties or rewards',()=>{
-  const {g,frame,events,step}=create();
+  const {g,frame,events,step,until}=create();
   const history=[];
   for(let i=0;i<60*300;i++){
     frame();
@@ -197,6 +197,8 @@ test('a five-minute visit has self-play, peaceful naps and no cries, penalties o
   assert.ok(!events.some(([k,v])=>k==='say'&&['missing','call','whimper'].includes(v)));
   assert.ok(events.some(e=>e[0]==='say'&&['ask','wonder'].includes(e[1])));
   assert.equal(g.memory.stars,0);assert.equal(g.memory.candies,0);
+  // A random toy run can put Crest off screen at exactly five minutes.
+  until(()=>g.name==='idle',20);
   g.down(g.x,1.121);step(.58);
   assert.equal(g.feelings.alone,0);
   assert.equal(g.name,'cuddle');g.up(g.x,1.124);assert.equal(g.memory.cuddles,1);
@@ -347,6 +349,43 @@ test('voluntary sleep resets both clocks and keeps the selected wake-up gesture'
   assert.ok(g.feelings.fatigue<.02);assert.ok(g.nextAsk>g.clock+19);
   const energy=g.feelings.fatigue;g.resume(36000);
   assert.equal(g.feelings.fatigue,energy);
+});
+test('a tap during sunset reverses the sky and Crest’s lighting from the same frame',()=>{
+  for(const hz of [30,60,120]){
+    const {g,frame,step}=create(undefined,360,740,hz);
+    g.act('nap');
+    const light=[g.night];
+    for(let i=0;i<hz;i++){
+      frame();
+      assert.equal(g.night,g.pose.night);
+      assert.ok(g.night>light.at(-1));
+      light.push(g.night);
+    }
+    assert.ok(g.night>.4&&g.night<.6);
+    g.down(0,1.23);g.up(0,1.23);
+    assert.equal(g.name,'wake');
+    for(let i=hz-1;i>=0;i--){
+      frame();
+      assert.ok(Math.abs(g.night-light[i])<1e-8);
+      assert.equal(g.pose.night,g.night);
+    }
+    step(.25);
+    assert.equal(g.night,0);
+  }
+});
+test('Fireflies and naps reach full night and return to the room light',()=>{
+  for(const calm of [false,true]){
+    const {g,step}=create();
+    g.memory.calm=calm;
+    const duration=calm?.8:2.2;
+    g.dim=.69;
+    step(duration);assert.equal(g.night,.69);
+    g.startGame('flies');step(duration);assert.equal(g.night,1);
+    g.endGame();step(duration);assert.equal(g.night,.69);
+    g.act('nap');step(duration);assert.equal(g.night,1);
+    g.dim=0;step(duration);assert.equal(g.night,1);
+    g.act('nap');step(duration);assert.equal(g.night,0);
+  }
 });
 test('a long quiet visit ends with a peaceful rest, then a fresh idle cycle',()=>{
   const {g,step,until}=create(undefined,390,746,30);

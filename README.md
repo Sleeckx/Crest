@@ -28,6 +28,8 @@ Sometimes Crest glances around, says something in a little alien voice and waits
 
 After about a minute and a half of quiet garden time, Crest settles down for a nap. Time in another app or behind a menu doesn’t count. Running, jumping and catching toys make Crest sleepy faster. Watch for a yawn, a tiny dream about the last game and a happy stretch after 17 to 24 seconds. Tap to wake Crest early. Choosing **Nap** yourself lets Crest sleep until you wake your pet. A nap resets tiredness, boredom and the timing of play requests. You keep your friendship, stickers and scores.
 
+The big sun behind Crest sets as a nap begins or you start **Fireflies**. A crescent moon rises over the candy hills. Wake Crest or finish the game to watch the sunrise. You can even tap halfway through sunset to turn it around. With **Reduced motion** on, the sun and moon fade in place.
+
 Use **Paw → Dress up** for ten body colours, horn shapes (including no horns), coloured paw prints and accessories. The feet always match the coat. Pick the dice to try a surprise look or the curved arrow to return to the original. The tree opens five Christmas accessories from 6 December through 6 January, using local time. At midnight on 7 January, Crest returns to the regular horns and accessories you picked.
 
 Tap Crest’s name and then the portrait to save a square PNG. The installed version also offers that portrait to Chrome as its launcher icon. Android decides when to refresh an existing icon and may ask you to confirm a change. The portrait is rendered on the device and stays separate from the shared release files.
@@ -54,7 +56,7 @@ Use Node.js 24 and run `npm ci`, then `npm test`. The unbundled game lives in `s
 - `npm run check:contact` tests petting and playing at the same time, spontaneous chatter and snack placement against the rendered lips in Chrome.
 - `npm run check:treats` checks queued treats, distinct calls and lip movements with the music off in offline Chrome.
 - `npm run check:feet` checks that the feet stay connected and match the touch targets across 64 phone poses. Use `LEVEL=6 npm run check:feet` for the lightest graphics setting.
-- `npm run check:outfit` verifies live colours, matching feet, horn shapes, saved looks, custom portraits and both Christmas date boundaries. `npm run check:nap` checks the yawn, music, dreaming, early wake and timer resets.
+- `npm run check:outfit` verifies live colours, matching feet, horn shapes, saved looks, custom portraits and both Christmas date boundaries. `npm run check:nap` checks the sunset, moonrise, reduced motion, yawn, music, dreaming, early wake and timer resets.
 - `npm run check:updates` tests release changes and interrupted updates. `npm run check:sing` tests both playlists, playback controls and interactive vocals offline. `npm run check:tickles` checks repeated foot tickles, laughs and lift sounds in Chrome. `npm run check:portugal` checks translated menus at three phone sizes. `npm run check:performance` measures frame times in a 360 × 760 Chrome test with a 3× CPU slowdown.
 - `npm run publish:files` rebuilds and copies the deployable files to the repository root. Commit the generated files together with the source changes. GitHub Pages serves the root of `main`.
 

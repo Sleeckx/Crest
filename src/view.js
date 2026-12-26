@@ -4,7 +4,7 @@ import {mouthPoint} from './mouth.js';
 import {solveRig} from './rig.js';
 import {PI,TAU,sin,cos,min,max,ramp,mix,clamp} from './math.js';
 import {sticker,sparkle,shadow,oval} from './effects.js';
-import {landscape,ornaments} from './sky.js';
+import {landscape,daylight,ornaments} from './sky.js';
 import {playView,trampoline} from './play-view.js';
 import {companionToy} from './companion.js';
 
@@ -22,10 +22,13 @@ function scaledSky(sky,{width,height}){
   ctx.drawImage(sky,0,0,width,height);
   return c;
 }
+// A short palette lets the shadow cool with the sky while keeping the
+// soft shadow sprite cache bounded, even across interrupted fades.
+const shadowTints=['#833155','#783055','#6c2d56','#612b56','#562a56','#4a2856','#3f2657','#332457','#282257'];
 function drawShadow(c,s,game,simple=false){
   const u=s.u*game.petScale,p=game.pose,X=s.px(game.shownX),Y=s.py(game.pathY);
   const air=max(0,p.air);
-  const ink=p.night>.548?'#282257':'#833155';
+  const ink=shadowTints[Math.round(p.night*(shadowTints.length-1))];
   // Three penumbrae, each following its own contact point.
   const up=max(0,p.bodyY+.017-p.height+air);
   if(simple){
@@ -259,12 +262,14 @@ export class Scene {
     this.fitLayers();
     const day=landscape(this.stage,this.art,this.dpr,false);
     day.className='skyday';this.day=day;
-    this.dark=null;this.night=0;this.sky.replaceChildren(day);
+    this.daylight=daylight(this.stage,this.art,this.dpr);
+    this.dark=null;this.night=0;this.sky.replaceChildren(day,this.daylight.canvas);
     this.quality.reset();
     this.draw();
   }
   stageEffects(c){
     const g=this.game;
+    this.daylight.draw(c);
     danceLights(c,g,this.stage,this.quality.settings.lights);
     drawShadow(c,this.stage,g,true);
     g.fx.paint(c,'all');
@@ -292,13 +297,14 @@ export class Scene {
   draw(){
     const g=this.game,s=this.stage,{w,h,u}=s,p=g.pose;
     if(!p.arms)solveRig(p);
-    if(!this.dark&&p.night>.006){
+    if(!this.dark&&p.night>0){
       this.dark=landscape(s,this.art,this.dpr,true);
-      this.dark.className='skynight';this.sky.append(this.dark);
+      this.dark.className='skynight';this.day.after(this.dark);
     }
     if(this.dark&&this.night!==p.night) {
       this.night=p.night;this.dark.style.opacity=p.night.toFixed(3);
     }
+    this.daylight.paint(p.night,g.calm);
     const {lights,singleLayer,shadow:style}=this.quality.settings;
     const compactStage=g.performing&&!g.treats.length&&!!singleLayer;
     if(this.sky.hidden!==compactStage)this.sky.hidden=this.fxCanvas.hidden=compactStage;
@@ -354,7 +360,10 @@ export class Scene {
       ctx.globalAlpha=this.night;ctx.drawImage(this.dark,0,0,w,h);ctx.globalAlpha=1;
     }
     if(this.stageJam&&this.stageJam===g.jam)this.stageEffects(ctx);
-    else ctx.drawImage(this.bgCanvas,0,0,w,h);
+    else {
+      this.daylight.draw(ctx);
+      ctx.drawImage(this.bgCanvas,0,0,w,h);
+    }
     this.pet.resize(u,max(2.27,extra));
     this.pet.draw(g.pose);
     const {left,top,right,bottom}=this.pet.camera;

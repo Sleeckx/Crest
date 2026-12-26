@@ -1,4 +1,4 @@
-import {PI,TAU,sin,cos,min,max,clamp,seeded} from './math.js';
+import {PI,sin,cos,min,max,clamp,seeded,ramp,mix} from './math.js';
 import {sticker,sparkle,shadow,oval} from './effects.js';
 
 function gradient(c,end,stops,start=0){
@@ -62,11 +62,6 @@ export function landscape(stage,art,dpr,night=false){
   const glow=c.createRadialGradient(.5*w,center+.01*h,.039*span,.5*w,center+.06*h,.59*span);
   glow.addColorStop(0,night?'#ffd3fb36':'#fff3da89');glow.addColorStop(.68,night?'#ffdeee16':'#fff6df37');glow.addColorStop(1,'#fff3d800');
   c.fillStyle=glow;c.fillRect(0,0,w,h);
-  const playing=stage.mode!=='home';
-  const radius=playing?min(span*.469,u*2.35):min(span*.431,u*1.67);
-  const sy=floor-u*(playing?1.32:.83);
-  const halo=gradient(c,line,night?[[0,'#ffe0f026'],[1,'#e7e2ff06']]:[[0,'#fffce46f'],[1,'#fffbe642']],sy-radius);
-  oval(c,stage.cx,sy,radius,radius,halo);
   const col=night?'#fffcf1':'#fffdfa';
   for(let i=0;i<Math.floor(37*w/span)+(night?61:0);i++){
     const x=r()*w,y=r()*line,k=1.1+r()**3*span*.0056;
@@ -75,12 +70,15 @@ export function landscape(stage,art,dpr,night=false){
     oval(c,x,y,k,k,col);
   }
   c.globalAlpha=1;
-  if(night){
-    const glowX=.73*w,glowY=max(.188*h,stage.top+.052*h),size=min(.147*span,.489*u);
-    const g=c.createRadialGradient(glowX,glowY,0,glowX,glowY,size*1.73);
-    g.addColorStop(0,'#ffd6883d');g.addColorStop(1,'#fff6a000');oval(c,glowX,glowY,2*size,2*size,g);
-    sticker(c,art.nap,glowX,glowY,size,-.12);
-  }
+  skyline(c,stage,art,night,r);
+  drawGround(c,stage,art,night,r);
+  return canvas;
+}
+
+// Reuse the exact same silhouettes to hide the sun and moon behind
+// the clouds, hills and candy. The cutout needs no confetti or shading.
+function skyline(c,stage,art,night,r){
+  const {w,h,u,floor}=stage,span=min(h,w*.94),line=floor-.409*u;
   const compact=w<.86*h;
   const cw=compact?min(.211*w,.149*h):.142*span;
   cloud(c,w*(compact?.038:.151),line*.421,cw,night,.66);
@@ -97,7 +95,7 @@ export function landscape(stage,art,dpr,night=false){
     hill(c,edge-s*base*.666,line+.122*base,base*.714,base*.324*k,night?'#af93d1':'#ffc6d1',night?'#897ec6':'#ffbccc');
     hill(c,edge-s*base*.31,line+.21*base,base*.778,base*(s<0?.561:.67),night?'#9791d9':'#ffb5c6',night?'#7271b6':'#fca6c2');
     hill(c,edge+s*base*.081,line+.1*base,base*.626,base*.636*k,night?'#9284cf':'#f79dba',night?'#625da7':'#fca4bc');
-    for(let i=0;i<13;i++){
+    if(r)for(let i=0;i<13;i++){
       const x=r()*.54,off=min(.152,.364-x*.48)*r()*k;
       const sz=base*(.003+r()*.009);
       oval(c,edge-s*base*x,line-base*off,sz,sz,night?'#e7c7ff50':'#fff2e478');
@@ -109,12 +107,20 @@ export function landscape(stage,art,dpr,night=false){
     sticker(c,art.gum,edge-s*l*1.44,line-scale*.049,scale*.451,-.11*s);
     c.restore();
   }
+}
 
-  const ground=gradient(c,h,night?[[0,'#c894d2'],[.324,'#a987cb'],[1,'#655ba0']]:
-    [[0,'#ffbdc8'],[.261,'#ffb4c3'],[1,'#f596b6']],line);
-  c.fillStyle=ground;c.beginPath();c.moveTo(0,line);
+function floorCurve(c,w,h,span,line){
+  c.beginPath();c.moveTo(0,line);
   c.quadraticCurveTo(w*.44,line-.071*span,w,line+.008*span);
   c.lineTo(w,h);c.lineTo(0,h);c.closePath();c.fill();
+}
+
+function drawGround(c,stage,art,night,r){
+  const {w,h,u,floor}=stage,span=min(h,w*.94),line=floor-.409*u;
+  const compact=w<.86*h;
+  const ground=gradient(c,h,night?[[0,'#c894d2'],[.324,'#a987cb'],[1,'#655ba0']]:
+    [[0,'#ffbdc8'],[.261,'#ffb4c3'],[1,'#f596b6']],line);
+  c.fillStyle=ground;floorCurve(c,w,h,span,line);
   const floorGlow=c.createRadialGradient(w*.5,floor,0,w*.5,floor,span*.58);
   floorGlow.addColorStop(0,night?'#e4b7ed73':'#ffe0ce92');floorGlow.addColorStop(1,'#fff9e400');
   c.fillStyle=floorGlow;c.fillRect(0,line,w,h-line);
@@ -135,7 +141,87 @@ export function landscape(stage,art,dpr,night=false){
     shadow(c,w-edge*.79,floor+.24*u,u*.236,u*.061,.179);
     sticker(c,art.star,w-edge*.79,floor+.169*u,u*.245,-.253,night?.81:.901);
   }
-  return canvas;
+}
+
+// The big half-circle behind Crest is the sun. Keep its original position
+// and size at noon and slide the last sliver out from behind Crest at dusk.
+function sunset(c,stage,night,calm){
+  const {w,h,u,floor,cx}=stage,span=min(h,w*.94),playing=stage.mode!=='home';
+  const radius=playing?min(span*.469,u*2.35):min(span*.431,u*1.67);
+  const line=floor-.409*u,noon=floor-u*(playing?1.32:.83);
+  const travel=calm?0:ramp(.015,.72,night);
+  const sy=mix(noon,line+radius,travel);
+  const sx=cx-.58*radius*sin(travel*PI*.5);
+  if(sy-radius>=line)return;
+  const warmth=ramp(0,.39,night);
+  const fill=gradient(c,line,[[0,'#fffce46f'],[1,'#fffbe642']],sy-radius);
+  c.save();
+  c.globalAlpha=calm?1-ramp(.02,.65,night):1;
+  oval(c,sx,sy,radius,radius,fill);
+  if(warmth>0){
+    c.globalAlpha*=warmth;
+    const edge=c.createRadialGradient(sx,sy,.55*radius,sx,sy,1.17*radius);
+    edge.addColorStop(0,'#ffb16000');edge.addColorStop(.64,'#ffd56f77');edge.addColorStop(1,'#ffce6800');
+    oval(c,sx,sy,radius*1.17,radius*1.17,edge);
+    const gold=gradient(c,sy,[[0,'#fffee6ee'],[.32,'#fff198e0'],[1,'#ff9766cb']],sy-radius);
+    oval(c,sx,sy,radius,radius,gold);
+  }
+  c.restore();
+}
+
+function moonrise(c,stage,art,night,calm){
+  const {w,h,u,floor,top}=stage,span=min(h,w*.94);
+  const size=min(span*.174,.69*u),line=floor-.409*u;
+  const high=min(line*.47,max(.188*h,top+.59*size+4));
+  // Rise through the cloud layer early enough to clear it when a dim
+  // room holds the garden at dusk. Ease the final climb into moonlight.
+  const below=calm?0:(1-ramp(.24,1,night))**2;
+  const opacity=calm?ramp(.28,.92,night):1-ramp(.84,1,below);
+  if(!opacity)return;
+  const x=.5*w+min(.367*w,.406*span)*(.604+.396*sin(below*PI*.5));
+  const y=mix(high,line,below);
+  c.save();c.globalAlpha=opacity;
+  c.translate(x,y);c.rotate(-.11+.45*below);
+  const light=c.createRadialGradient(0,0,.17*size,0,0,1.73*size);
+  light.addColorStop(0,'#fff5b485');light.addColorStop(.33,'#ffcd8745');light.addColorStop(1,'#ffdea000');
+  oval(c,0,0,1.73*size,1.73*size,light);
+  sticker(c,art.nap,0,0,size);
+  sparkle(c,.37*size,.22*size,.053*size,'#fffeee',.95);
+  sparkle(c,-.44*size,-.375*size,.036*size,'#fff5ed',.94);
+  c.restore();
+}
+
+// Keep the sky painting separate from the pet's per-frame effects. The
+// overlay only changes during a fade and is reused for photos and music.
+export function daylight(stage,art,dpr){
+  const {w,u,floor}=stage,line=floor-.409*u,scale=min(dpr,1.5);
+  const canvas=document.createElement('canvas'),mask=document.createElement('canvas');
+  canvas.width=mask.width=Math.ceil(w*scale);
+  canvas.height=mask.height=Math.ceil(line*scale);
+  canvas.style.height=line+'px';
+  const c=canvas.getContext('2d'),m=mask.getContext('2d');
+  for(const ctx of [c,m])ctx.scale(canvas.width/w,canvas.height/line);
+  skyline(m,stage,art,false);
+  m.fillStyle='#000';floorCurve(m,w,stage.h,min(stage.h,w*.94),line);
+  const dusk=gradient(c,line,[[0,'#8047ae24'],[.36,'#ff85ae55'],[.69,'#ffb587a0'],[.88,'#ffe6929e'],[1,'#fff4cd80']]);
+  let lastNight,lastCalm;
+  function paint(night,calm){
+    if(night===lastNight&&calm===lastCalm)return;
+    lastNight=night;lastCalm=calm;
+    c.clearRect(0,0,w,line);
+    const twilight=ramp(0,.43,night)*(1-ramp(.43,.88,night));
+    if(twilight){
+      c.globalAlpha=twilight;c.fillStyle=dusk;
+      c.fillRect(0,0,w,line);
+      c.globalAlpha=1;
+    }
+    sunset(c,stage,night,calm);
+    moonrise(c,stage,art,night,calm);
+    c.globalCompositeOperation='destination-out';
+    c.drawImage(mask,0,0,w,line);
+    c.globalCompositeOperation='source-over';
+  }
+  return {canvas,paint,draw:c=>c.drawImage(canvas,0,0,w,line)};
 }
 
 export function ornaments(c,stage,art,game){
@@ -150,9 +236,9 @@ export function ornaments(c,stage,art,game){
     const sz=u*(.048+.025*cos(t*2.4+i))*clamp(1.3-Math.abs(stage.px(game.x)-x)/w,.48,1);
     sparkle(c,x,y,sz,game.night>.7?'#fffbd9':'#fffcf1',.88);
   }
-  if(game.performing||game.asleep||game.gameActive)return;
+  if(game.performing||game.gameActive||game.night>=.51)return;
   const ax=min(.349*w,1.322*u);
-  const alpha=.89*(1-game.night*.77);
+  const alpha=.89*(1-ramp(.18,.51,game.night));
   const x=cx-ax+(.124*tilt+.041*cos(t*1.275))*u;
   const y=floor-u*(1.883+.067*sin(1.68*t));
   sticker(c,art.star,x,y,.323*u,-.194+sin(1.626*t)*.188,alpha);

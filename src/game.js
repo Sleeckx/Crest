@@ -812,7 +812,11 @@ export class Game {
     for(const food of this.treats)food.time+=dt;
     this.fx.calm=this.calm;
     this.flourish=max(0,this.flourish-dt*2.7);
-    this.night=damp(this.night,this.asleep||this.mode==='flies'?1:this.dim,2.4,dt);
+    // One reversible timeline for the sky, the pet's lighting and photos.
+    // Stop exactly at the target, including the sensor's softer dusk.
+    const lightTarget=this.asleep||this.mode==='flies'?1:this.dim;
+    const change=dt/(this.calm?.72:2.08);
+    this.night+=clamp(lightTarget-this.night,-change,change);
     this.tint=this.performing&&!this.calm?[.5+.5*cos(this.clock*4),.214,.75+.25*sin(this.clock*5)]:[0,0,0];
     const idleFor=this.clock-this.idleSince;
     this.cues(a,old);

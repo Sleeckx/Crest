@@ -13,6 +13,36 @@ try{
   p.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(-270))});
   await p.goto(pathToFileURL(resolve('build/test.html')).href);
   await p.waitForFunction(()=>window.__crest);
+  // Inspect the sky alone so that the pet, dream and sparkles can’t
+  // hide a duplicate sun, light leaking over the hill or a stationary moon.
+  await p.evaluate(()=>{
+    const {scene:s,game:g}=__crest,sky=s.daylight;
+    const c=sky.canvas.getContext('2d'),{width:w,height:h}=sky.canvas;
+    const sample=(night,calm=false)=>{
+      sky.paint(night,calm);
+      const data=c.getImageData(0,0,w,h).data;
+      const alpha=(x,y)=>data[4*(Math.floor(h*y)*w+Math.floor(w*x))+3];
+      let sun=h,moon=h;
+      for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+        const i=(y*w+x)*4;
+        if(data[i+3]>(night===0?45:200)){
+          if(x<.5*w)sun=Math.min(sun,y);
+          else moon=Math.min(moon,y);
+        }
+      }
+      if(alpha(.14,.94)>0||alpha(.88,.96)>0)throw Error('light over a hill');
+      return {sun:sun/h,moon:moon/h,alpha};
+    };
+    const day=sample(0),dusk=sample(.31),rise=sample(.44),dim=sample(.69),dark=sample(1);
+    if(day.sun<.5||day.alpha(.24,.81)<40||day.alpha(.76,.81)<40)
+      throw Error('expected one large sun behind Crest');
+    if(!(day.sun<dusk.sun&&dusk.sun<rise.sun&&dark.sun===1))throw Error('sun did not set');
+    if(!(rise.moon<1&&rise.moon>dim.moon&&dim.moon>dark.moon&&dark.moon<.33))
+      throw Error('moon did not rise above the clouds');
+    if(sample(.31).sun!==dusk.sun||sample(0).sun!==day.sun)throw Error('sunrise changed path');
+    if(Math.abs(sample(.82,true).moon-dark.moon)>2/h)throw Error('moon moved with reduced motion');
+    sky.paint(g.night,g.calm);
+  });
   await p.tap('#fab');await p.tap('[data-do=play]');await p.tap('[data-choice=bounce]');
   await p.waitForFunction(()=>__crest.audio.ctx?.state==='running'&&__crest.game.mode==='bounce');
   const played=await p.evaluate(()=>{
