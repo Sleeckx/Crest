@@ -12,7 +12,12 @@ if (window.isSecureContext && /^https?:$/.test(location.protocol) && window.top 
   const invitations=new Invitations();
   let installed = appMode.matches || read() === 'installed';
   let offline = 'saving';
-  if (appMode.matches) save('installed');
+  if (appMode.matches) {
+    save('installed');
+    // Older Android installs may keep the previous portrait-only WebAPK
+    // until Chrome refreshes its manifest. Allow this window to turn now.
+    screen.orientation.lock?.('any').catch(()=>{});
+  }
   document.querySelector('link[rel=icon]').href = './icon-192.png';
 
   function setStatus(value) {

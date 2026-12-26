@@ -1,5 +1,6 @@
 import {FaceCamera} from './face-camera.js';
-import {compose,frameSize,initialSpot,trackFaces,withinFrame} from './framing.js';
+import {CameraTurn,cameraFrame,cameraPointer} from './camera-turn.js';
+import {compose,frameSize,initialSpot,reframeSpot,trackFaces,withinFrame} from './framing.js';
 import {SelfieView,previewFrame} from './selfie-view.js';
 import {poses} from './selfie-pose.js';
 import {tr} from './lang.js';
@@ -22,6 +23,11 @@ export class Selfie{
   constructor(ui,icon){
     this.ui=ui;this.icon=icon;this.audio=ui.audio;
     this.session=0;this.pointers=new Map();
+    this.rotation=new CameraTurn();
+    this.rotate=()=>{
+      if(!this.view)return;
+      this.orientation(performance.now(),true);
+    };
     this.pose=0;this.timer=false;
   }
   open(){
@@ -74,9 +80,12 @@ export class Selfie{
       this.stage.addEventListener(ev,e=>this.up(e));
     }
     this.stage.addEventListener('contextmenu',e=>e.preventDefault());
-    this.video.addEventListener('resize',()=>this.resize());
+    this.video.addEventListener('resize',this.rotate);
+    screen.orientation.addEventListener('change',this.rotate);
+    window.addEventListener('resize',this.rotate);
     this.observer=new ResizeObserver(()=>this.layout());
     this.observer.observe(this.$('#viewPort'));
+    this.rotate();
     this.start();
   }
   translate(){
@@ -147,14 +156,13 @@ export class Selfie{
       },{once:true});
       const video=this.video;
       this.mirror=track.getSettings().facingMode!=='environment';
-      video.style.transform=this.mirror?'scaleX(-1)':'none';
       video.srcObject=stream;video.hidden=false;
       this.startTimeout=setTimeout(()=>{if(this.session===session)this.fail(cameraError)},10500);
       await video.play();
       if(session!==this.session)return;
       clearTimeout(this.startTimeout);
       if(!video.videoWidth||!video.videoHeight)throw new Error('No frame');
-      this.resize();
+      this.orientation(performance.now(),true);
       this.appeared=performance.now();
       this.setState('live');
       this.frame(this.appeared,0);
@@ -164,14 +172,41 @@ export class Selfie{
       if(this.session===session)this.fail(message(error));
     }
   }
-  resize(){
+  orientation(now,refresh=false){
+    const wide=innerWidth>innerHeight;
+    const turn=this.rotation.read(now,wide,this.ui.m.motion?this.ui.senses.motion:null);
+    // Rotate only the camera panel if the OS is holding the page in
+    // portrait. The rest of the game continues to follow the viewport.
+    const landscape=wide||!!turn;
+    if(!refresh&&turn===this.turn&&landscape===this.landscape)return;
+    this.turn=turn;this.landscape=landscape;
+    this.pointers.clear();this.drag=null;
+    const dialog=this.ui.dialog;
+    dialog.toggleAttribute('data-wide',landscape);
+    if(turn)dialog.dataset.turn=turn;
+    else delete dialog.dataset.turn;
     const v=this.video;
-    if(!this.stream||!v.videoWidth||!v.videoHeight)return;
-    const dims=frameSize(v.videoWidth,v.videoHeight);
-    if(this.dims?.w===dims.w&&this.dims?.h===dims.h)return;
-    this.dims=dims;this.faces=[];
-    this.manual=this.placed=false;this.spot=this.target=initialSpot(dims);
-    this.lastScan=-Infinity;this.pointers.clear();this.controls();this.layout();
+    if(this.stream&&v.videoWidth&&v.videoHeight){
+      // A late video resize can arrive on either side of the display
+      // change. Use Chrome's upright pixels once they are already wide.
+      const angle=screen.orientation.angle;
+      const native=wide&&angle%180?(angle===90?1:-1):0;
+      const frame=cameraFrame(v.videoWidth,v.videoHeight,this.mirror,turn||native);
+      const old=this.source;
+      if(!old||old.width!==frame.width||old.height!==frame.height||old.quarter!==frame.quarter||this.angle!==angle){
+        this.source=frame;this.angle=angle;
+        const dims=frameSize(frame.width,frame.height);
+        // Keep the pose and its position, including while the camera
+        // catches up. Auto can glide to a new opening after the next scan.
+        this.spot=this.target=old?reframeSpot(this.dims,dims,this.spot):initialSpot(dims);
+        this.dims=dims;this.faces=[];this.placed=false;
+        this.lastScan=-Infinity;
+        const k=frame.quarter?frame.width/frame.height:1;
+        v.style.width=100/k+'%';v.style.height=100*k+'%';
+        v.style.transform='translate(-50%,-50%) rotate('+(-90*frame.quarter)+'deg) scaleX('+(this.mirror?-1:1)+')';
+      }
+    }
+    this.layout();
   }
   layout(){
     if(!this.dims||this.stage.hidden)return;
@@ -188,7 +223,7 @@ export class Selfie{
     const session=this.session,d=this.dims;
     this.scanning=true;this.lastScan=t;
     let boxes;
-    try{boxes=await this.detector.scan(this.video,this.mirror)}catch{}
+    try{boxes=await this.detector.scan(this.video,this.source)}catch{}
     if(session!==this.session)return;
     this.scanning=false;
     if(this.state!=='live'||d!==this.dims)return;
@@ -207,6 +242,7 @@ export class Selfie{
   frame(t,dt){
     if(!this.view||document.body.classList.contains('lost'))return;
     if(dt>0)this.view.quality.sample(dt*1000);
+    this.orientation(t);
     const age=(t-this.entered)/1000;
     if(this.state==='opening'||this.state==='error'){
       if(!this.dirty&&t-this.lastDraw<32)return;
@@ -279,8 +315,8 @@ export class Selfie{
       // Freeze the exact frame on the shutter beat, before doing any
       // extra detection or rendering. Release the camera immediately.
       const now=this.captured=performance.now();
-      this.resize();
-      const photo=this.photo=previewFrame(this.video,this.mirror);
+      this.orientation(now,true);
+      const photo=this.photo=previewFrame(this.video,this.source);
       this.$('#frozen').append(photo);
       this.stopCamera();
       this.setState('capturing');this.dirty=true;
@@ -289,7 +325,7 @@ export class Selfie{
       if(!this.ui.m.calm)this.stage.animate([{filter:'brightness(1.55)'},{filter:'brightness(1)'}],{duration:184});
       let boxes;
       if(this.detector){
-        try{boxes=await this.detector.scan(photo,false,true)}catch{}
+        try{boxes=await this.detector.scan(photo)}catch{}
       }
       if(session!==this.session)return;
       this.detector?.close();this.detector=null;
@@ -351,7 +387,7 @@ export class Selfie{
     if(this.deadline||!['live','review'].includes(this.state)||e.button!==0||this.pointers.size>=2)return;
     e.preventDefault();
     this.stage.setPointerCapture(e.pointerId);
-    this.pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    this.pointers.set(e.pointerId,cameraPointer(e,this.turn));
     this.anchor();
   }
   anchor(){
@@ -362,7 +398,7 @@ export class Selfie{
   }
   move(e){
     if(!this.pointers.has(e.pointerId))return;
-    this.pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    this.pointers.set(e.pointerId,cameraPointer(e,this.turn));
     const [a,b]=this.pointers.values(),d=this.drag;
     const x=(b?(a.x+b.x)/2:a.x)-d.x,y=(b?(a.y+b.y)/2:a.y)-d.y;
     const scale=b?hypot(a.x-b.x,a.y-b.y)/d.distance:1;
@@ -403,7 +439,7 @@ export class Selfie{
     this.session++;this.cancelTimer();this.stopCamera();
     this.detector?.close();this.detector=null;
     this.scanning=this.manual=this.placed=this.saving=false;
-    this.faces=[];this.dims=this.spot=this.target=this.drag=null;
+    this.faces=[];this.source=this.dims=this.spot=this.target=this.drag=null;
     this.side=1;this.appeared=this.lastDraw=0;this.unit=0;
     this.entered=performance.now();this.view.last=this.view.from=null;
     this.pointers.clear();
@@ -416,7 +452,14 @@ export class Selfie{
     if(this.ui.page==='selfie'&&(this.state==='opening'||this.state==='live'))this.fail(paused);
   }
   close(){
-    this.observer.disconnect();this.reset();
+    this.observer.disconnect();
+    screen.orientation.removeEventListener('change',this.rotate);
+    window.removeEventListener('resize',this.rotate);
+    this.video.removeEventListener('resize',this.rotate);
+    this.reset();
+    this.ui.dialog.removeAttribute('data-wide');
+    delete this.ui.dialog.dataset.turn;
+    this.rotation=new CameraTurn();
     delete this.ui.dialog.dataset.camera;
     this.view.restore();
     this.root=this.video=this.stage=this.view=this.notice=this.count=this.observer=null;

@@ -9,10 +9,22 @@ export function frameSize(width,height){
 // Raised paws reach a little farther out when Crest wears headphones.
 // Use one safe frame for every pose so changing poses never shifts the photo.
 const side=.668,top=.578;
+const margins=size=>({x:side*size+.008,y:top*size+.01});
 export function withinFrame(frame,point){
   const size=clamp(point.size,.16,.728);
-  const x=side*size+.008,y=top*size+.01;
+  const {x,y}=margins(size);
   return {size,x:clamp(point.x,x,frame.w-x),y:clamp(point.y,y,frame.h-y)};
+}
+// Preserve where the player put Crest in the usable area. A paw against
+// the right edge stays there, even if the new photo is twice as wide.
+export function reframeSpot(from,to,point){
+  if(from.w===to.w&&from.h===to.h)return point;
+  const inset=margins(point.size);
+  const map=(axis,extent)=>{
+    const pad=inset[axis];
+    return pad+(point[axis]-pad)*(to[extent]-2*pad)/(from[extent]-2*pad);
+  };
+  return withinFrame(to,{x:map('x','w'),y:map('y','h'),size:point.size});
 }
 export function initialSpot({w,h}){
   return {x:w*.5,y:h-.286,size:.421};

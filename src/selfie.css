@@ -64,6 +64,7 @@
 #photoStage:active{cursor:grabbing}
 #photoStage:focus-visible{outline:3px solid #046e79;outline-offset:3px}
 #photoStage :is(video,#frozen,#frozen canvas){position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#dialog #photoStage video{inset:50% auto auto 50%;object-fit:contain}
 #photoPet{position:absolute;top:0;left:0;display:block;will-change:transform;pointer-events:none}
 #cameraNotice{
   display:flex;flex-direction:column;justify-content:center;align-items:center;
@@ -146,17 +147,59 @@
   .photoModes svg{width:16px}
   #dialog[data-page=photo] .photo-actions{flex-wrap:wrap;gap:5px}
   #dialog[data-page=photo] .photo-actions>*{font-size:14px!important;padding:8px 11px!important}
-  #dialog[data-page=selfie]{--head:48px;--control:min(11.6vw,16dvh);--trim:10px}
-  #dialog[data-page=selfie] #content{grid-template-columns:minmax(0,1fr) min(39%,269px);grid-template-rows:100%;gap:12px}
-  #dialog[data-camera=error] #content{grid-template-columns:100%}
-  #cameraControls{justify-content:center;padding:0}
-  #cameraNotice{gap:8px}
-  #cameraNotice #photoPet{height:38%;margin:-8px auto}
-  #cameraHint{height:31px;font-size:12px;padding:0 8px}
-  #photoPoses{grid-template-columns:repeat(2,1fr);gap:10px;width:87%;max-width:215px}
-  #photoPoses button{height:min(20dvh,78px);font-size:13px}
-  #shutterRow{width:100%;margin-top:11px}
-  #shutterRow button:not(#shutter,.primary){width:31%;height:53px;font-size:12px;border-radius:17px}
-  #shutterRow button[data-camera=save]{font-size:14px;padding:8px;min-width:34%;min-height:40px}
-  #shutterRow button[data-camera=save] svg{display:none}
+}
+
+/* Chrome can rotate the window or keep portrait dimensions while a
+   player holds the phone sideways. Both get the same landscape layout. */
+#dialog[data-page=selfie][data-turn]{
+  position:absolute;inset:50% auto auto 50%;
+  width:100dvh;height:100dvw;max-height:none;
+  transform:translate(-50%,-50%) rotate(90deg);
+  padding:max(5px,var(--right)) max(12px,var(--bottom)) max(10px,var(--left)) max(12px,var(--top));
+}
+#dialog[data-page=selfie][data-turn="-1"]{
+  transform:translate(-50%,-50%) rotate(-90deg);
+  padding:max(5px,var(--left)) max(12px,var(--top)) max(10px,var(--right)) max(12px,var(--bottom));
+}
+#dialog[data-page=selfie][data-wide]:not([data-turn]){padding-top:max(10px,var(--top))}
+#dialog[data-page=selfie][data-wide]{
+  --head:clamp(39px,12dvmin,52px);--control:clamp(42px,16dvmin,74px);--trim:12px;
+  grid-template-rows:minmax(0,1fr);
+  grid-template-columns:minmax(0,1fr) clamp(196px,32dvmax,292px);
+  column-gap:clamp(10px,2.4dvmax,25px);
+  align-items:stretch;
+}
+#dialog[data-wide] .dialogHead{
+  grid-column:2;grid-row:1;align-self:start;min-height:var(--head);
+  justify-content:start;padding:0 40px 0 2px;white-space:normal;text-align:left;
+}
+#dialog[data-wide] .dialogHead h2{font-size:clamp(16px,2.65dvmax,23px)}
+#dialog[data-wide] .dialogHead .dismiss{width:36px;height:36px}
+#dialog[data-wide] #content{display:contents}
+#dialog[data-wide] #viewPort{grid-column:1;grid-row:1}
+#dialog[data-wide] #cameraControls{
+  grid-column:2;grid-row:1;min-height:0;
+  display:grid;grid-template-columns:100%;grid-template-rows:auto minmax(0,1fr) auto;
+  padding-top:var(--head);justify-items:center;
+}
+#dialog[data-wide] #cameraNotice{gap:9px;font-size:clamp(15px,4.6dvmin,20px)}
+#dialog[data-wide] #cameraNotice #photoPet{height:39%;margin:-8px auto}
+#dialog[data-wide] #cameraHint{height:auto;min-height:25px;padding:2px 6px 6px;font-size:clamp(12px,3.54dvmin,15px)}
+#dialog[data-wide] #photoPoses{
+  grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));
+  gap:clamp(8px,2.94dvmin,14px);width:94%;height:100%;max-height:206px;
+  max-width:265px;margin:0;padding:4px;
+}
+#dialog[data-wide] #photoPoses button{height:100%;width:100%;font-size:clamp(12px,3.6dvmin,15px);border-radius:16px}
+#dialog[data-wide] #shutterRow{width:100%;margin-top:clamp(7px,3dvmin,16px)}
+#dialog[data-wide] #shutterRow button:not(#shutter,.primary){width:31%;height:clamp(44px,14dvmin,64px);font-size:12px;border-radius:17px}
+#dialog[data-wide] #shutterRow button[data-camera=save]{font-size:14px;padding:8px;min-width:34%;min-height:42px}
+#dialog[data-wide] #shutterRow button[data-camera=save] svg{display:none}
+#dialog[data-wide][data-camera=error] #viewPort{grid-column:1/3;padding:0 40px}
+#dialog[data-wide][data-camera=error] .dialogHead{z-index:1}
+#dialog[data-wide][data-camera=error] #cameraNotice{gap:9px;font-size:16px}
+#dialog[data-wide][data-camera=error] #cameraNotice #photoPet{height:34%}
+@media (max-height:309px) and (orientation:landscape){
+  #dialog[data-wide] #photoPoses button{font-size:11px;padding-bottom:3px}
+  #dialog[data-wide] #cameraHint{font-size:11px;padding-block:0 4px}
 }

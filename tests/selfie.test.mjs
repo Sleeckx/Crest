@@ -1,11 +1,52 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {compose,clearance,frameSize,initialSpot,trackFaces,withinFrame} from '../src/framing.js';
+import {CameraTurn,cameraFrame,cameraPointer} from '../src/camera-turn.js';
+import {compose,clearance,reframeSpot,frameSize,initialSpot,trackFaces,withinFrame} from '../src/framing.js';
 import {poses,selfiePose} from '../src/selfie-pose.js';
 import {faceBoxes} from '../src/face-boxes.js';
 import {normalize,wardrobe} from '../src/memory.js';
 import {solveRig,bellyPoint} from '../src/rig.js';
+
+test('sideways camera ignores brief tips and flat holds, yields to screen rotation and respects motion off',()=>{
+  const hold=new CameraTurn(),motion={last:[1,0,0],lastSample:0};
+  const read=(ms,x=1,y=0)=>{
+    motion.last=[x,y,0];motion.lastSample=ms;
+    return hold.read(ms,false,motion);
+  };
+  assert.equal(read(0),0);
+  assert.equal(read(180,0,1),0);
+  assert.equal(read(260),0);
+  assert.equal(read(505),1);
+  assert.equal(read(975,.01,-.03),1);
+  assert.equal(read(1200,-1),1);
+  assert.equal(read(1460,-1),-1);
+  assert.equal(read(1490,0,.98),-1);
+  assert.equal(read(1740,0,.98),0);
+  read(1790);assert.equal(read(2075),1);
+  assert.equal(hold.read(2100,true,motion),0);
+  assert.equal(hold.read(5000,false,motion),0);
+  read(5010);assert.equal(read(5270),1);
+  assert.equal(hold.read(5290,false,null),0);
+});
+test('both landscape grips give a wide image once and transform touch in the same direction',()=>{
+  for(const turn of [-1,1]){
+    assert.deepEqual(cameraFrame(900,1200,true,turn),{width:1200,height:900,mirror:true,quarter:turn});
+    assert.deepEqual(cameraFrame(1200,900,true,turn),{width:1200,height:900,mirror:true,quarter:0});
+    assert.deepEqual(cameraPointer({clientX:-turn*27,clientY:turn*13},turn),{x:13,y:27});
+  }
+  assert.deepEqual(cameraFrame(900,1200,false,0),{width:900,height:1200,mirror:false,quarter:0});
+});
+test('manual framing stays at the same relative spot for a full turn and back',()=>{
+  const p=frameSize(900,1200),q=frameSize(1920,1080);
+  for(const x of [-1,.5,.75,2])for(const size of [.17,.47,.728]){
+    const a=withinFrame(p,{x,y:1.04,size}),b=reframeSpot(p,q,a),c=reframeSpot(q,p,b);
+    assert.deepEqual(withinFrame(q,b),b);
+    assert.equal(b.size,size);
+    assert.ok(Math.hypot(a.x-c.x,a.y-c.y)<1e-8);
+    assert.deepEqual(reframeSpot(q,q,b),b);
+  }
+});
 
 function fit(width,height,...people){
   const d=frameSize(width,height);

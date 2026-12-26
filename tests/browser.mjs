@@ -172,7 +172,32 @@ try {
     await page.evaluate(()=>__crest.ui.controls(false));
     await tap('tricks');await shot('tricks-'+w);await checkUI('tricks '+w);await el('#tray .dismiss').tap();
   }
-  console.log('7 viewport sizes checked');
+  // On a short landscape phone, labels must fit their controls and the
+  // open activity rail must leave Crest's face and both paws exposed.
+  for(const [width,height,lang] of [[568,248,'nl'],[690,308,'pt-PT'],[854,393,'en']]){
+    await page.setViewportSize({width,height});
+    await page.waitForFunction(w=>__crest.stage.w===w,width);
+    await page.evaluate(lang=>{
+      const {ui,game}=__crest;
+      game.begin('idle');game.x=0;ui.setLanguage(lang,false);ui.controls(true);
+    },lang);
+    await checkUI('landscape '+width);
+    assert.ok(await page.evaluate(()=>{
+      const {stage}=__crest;
+      return document.querySelector('#dock').getBoundingClientRect().left>stage.px(1.34);
+    }));
+    for(const mode of ['dance','sing','play']){
+      if(await el('#fab').getAttribute('aria-expanded')==='false')await el('#fab').tap();
+      await tap(mode);
+      await shot('landscape-'+mode+'-'+width);
+      assert.deepEqual(await page.evaluate(()=>[...document.querySelectorAll('#choices .tile')].filter(el=>{
+        const tile=el.getBoundingClientRect(),label=el.querySelector('span').getBoundingClientRect();
+        return el.scrollWidth>el.clientWidth+1||label.bottom>tile.bottom+1||label.left<tile.left-1;
+      }).map(el=>el.textContent)),[]);
+      await el('#tray .dismiss').tap();
+    }
+  }
+  console.log('Seven portrait and three landscape phone sizes checked');
   assert.deepEqual(requests,[]);assert.deepEqual(errors,[]);
   console.log('No console errors, layout overflows or remote requests.');
 }finally{await browser.close()}

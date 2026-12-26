@@ -72,6 +72,7 @@ try {
     const client=await context.newCDPSession(page);
     const response=await client.send('Page.getAppManifest');
     const manifest=JSON.parse(response.data);
+    assert.equal(manifest.orientation,'any');
     console.log('Chrome read icons',manifest.icons.map(icon=>[icon.type,icon.src.length]),response.errors.length);
     assert.deepEqual(response.errors,[]);
     assert.equal((await client.send('Page.getAppId')).appId,manifestId);
@@ -132,6 +133,14 @@ try {
   await app.tap('[data-option=music]');
   await app.tap('#dialog .dismiss');
   assert.equal(await app.evaluate(()=>JSON.parse(localStorage.getItem('crest.memories.v1')).coat),'wisteria');
+  const before=app.viewportSize();
+  await app.setViewportSize({width:740,height:360});
+  await hasMenu(app);
+  await app.tap('[data-do=photo]');
+  await app.waitForSelector('#dialog [data-do=selfie]:visible');
+  await app.tap('#dialog .dismiss');
+  await app.setViewportSize(before);
+  assert.equal(await app.textContent('#name'),'Bibi');
   await dress(app,'apricot');
   await dress(app,null);
   await hasMenu(app);await app.tap('#profile');

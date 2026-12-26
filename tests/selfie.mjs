@@ -22,6 +22,7 @@ try{
   p.on('request',req=>{if(req.url().startsWith('http'))errors.push(req.url())});
   await p.addInitScript(sample=>{
     window.streams=[];window.ask=[];window.scenario='two';
+    window.orientationMode='portrait';
     const image=new Image();
     if(sample)image.src='data:image/png;base64,'+sample;
     const modes={
@@ -39,12 +40,27 @@ try{
       const canvas=document.createElement('canvas'),c=canvas.getContext('2d',{alpha:false});
       canvas.width=900;canvas.height=1200;
       const paint=()=>{
-        c.fillStyle='#ffdac9';c.fillRect(0,0,900,1200);
-        if(sample)for(const [x,y,k] of modes[scenario]||[])
+        // A camera may lag the display or keep delivering the raw tall
+        // feed while the phone is held sideways with portrait lock.
+        const wide=orientationMode!=='portrait',native=orientationMode==='native';
+        const w=wide?1200:900,h=wide?900:1200;
+        if(canvas.width!==(native?1200:900)){
+          canvas.width=native?1200:900;canvas.height=native?900:1200;
+        }
+        c.save();
+        if(wide&&!native){
+          c.translate(canvas.width/2,canvas.height/2);
+          c.rotate(-orientationMode*Math.PI/2);
+          c.translate(-w/2,-h/2);
+        }
+        c.fillStyle='#ffdac9';c.fillRect(0,0,w,h);
+        const people=wide?[[311,327,2.95],[900,390,2.4]]:modes[scenario]||[];
+        if(sample)for(const [x,y,k] of people)
           c.drawImage(image,151,3,155,289,x-73*k,y-110*k,155*k,289*k);
         // Asymmetry at the top detects an accidental second mirror.
         c.fillStyle='#ff1743';c.fillRect(0,0,64,64);
-        c.fillStyle='#047ff9';c.fillRect(836,0,64,64);
+        c.fillStyle='#047ff9';c.fillRect(w-64,0,64,64);
+        c.restore();
       };
       paint();
       const stream=canvas.captureStream(12),track=stream.getVideoTracks()[0];
@@ -241,6 +257,83 @@ try{
   await p.evaluate(()=>{const t=streams.at(-1);t.stop();t.dispatchEvent(new Event('ended'))});
   await state('error');await safe();
   await tap('retry');await state('live');await close();
+  // Use real orientation events and a moving, asymmetric two-person
+  // stream. An extra mirror or quarter turn breaks the corner checks.
+  const orient=async(width,height,angle,mode)=>{
+    await p.evaluate(mode=>window.orientationMode=mode,mode);
+    await p.setViewportSize({width,height});
+    const type={0:'portraitPrimary',90:'landscapePrimary',270:'landscapeSecondary'}[angle];
+    await cdp.send('Emulation.setDeviceMetricsOverride',{width,height,mobile:true,deviceScaleFactor:1,
+      screenWidth:width,screenHeight:height,screenOrientation:{type,angle}});
+    await p.waitForFunction(([w,a])=>__crest.stage.w===w&&screen.orientation.angle===a,[width,angle]);
+  };
+  const hold=async side=>{
+    await p.evaluate(side=>{
+      window.orientationMode=side||'portrait';
+      window.dispatchEvent(new DeviceOrientationEvent('deviceorientation',{beta:side?0:79,gamma:-side*78}));
+    },side);
+    await p.waitForFunction(side=>__crest.ui.selfie.turn===side,side);
+  };
+  const landscape=async(quarter,n)=>{
+    await p.waitForFunction(k=>{
+      const s=__crest.ui.selfie;
+      return s.landscape&&s.source?.quarter===k&&s.source.width===1200&&!s.dirty;
+    },quarter);
+    await waitFaces(2);await inside();
+    if(!(await info()).manual)await clear(2);
+    await moving();
+    await shot(n);
+  };
+  const checkWide=async name=>{
+    await tap('snap');await state('review');await inside();await safe();await clear(2);
+    const [download]=await Promise.all([p.waitForEvent('download'),tap('save')]);
+    const file='check-results/selfie-saved-'+name+'.png';
+    await download.saveAs(file);
+    const {data,info:m}=await sharp(file).removeAlpha().raw().toBuffer({resolveWithObject:true});
+    assert.equal(m.width,1200);assert.equal(m.height,900);
+    const rgb=x=>[...data.subarray((25*1200+x)*3,(25*1200+x)*3+3)];
+    assert.ok(rgb(25)[2]>209&&rgb(25)[0]<62&&rgb(1175)[0]>209&&rgb(1175)[2]<114,name);
+  };
+  await photo();await choose('two');await open();await waitFaces(2);
+  const started=await p.evaluate(()=>ask.length);
+  await p.tap('[data-pose="1"]');
+  await p.locator('#photoStage').focus();await p.keyboard.press('ArrowUp');await p.keyboard.press('+');
+  const held=await info();
+  await orient(854,393,90,1);
+  await landscape(1,'first-turn');
+  assert.equal((await info()).spot.size,held.spot.size);
+  assert.equal((await info()).pose,held.pose);
+  await p.evaluate(()=>window.orientationMode='native');
+  await landscape(0,'native-landscape');
+  await tap('auto');
+  await orient(740,360,270,'native');
+  await landscape(0,'opposite');
+  assert.equal(await p.evaluate(()=>ask.length),started);
+  await checkWide('native');
+  await orient(393,854,0,'portrait');await inside();
+  assert.ok(await p.evaluate(()=>__crest.ui.selfie.photo.width===1200));
+  for(const side of [1,-1]){
+    await tap('retake');await waitFaces(2);
+    await hold(side);await landscape(side,'locked-'+side);
+    const box=await p.locator('#photoStage').boundingBox();
+    const point=f=>({x:box.x+box.width*.5,y:box.y+box.height*(.5+side*f),id:1});
+    const a=await info();
+    await touch('touchStart',point(0));await touch('touchMove',point(.13));await touch('touchEnd');
+    await p.waitForFunction(()=>!__crest.ui.selfie.pointers.size&&!__crest.ui.selfie.dirty);
+    const b=await info();
+    assert.ok(b.manual&&b.spot.x>a.spot.x+.075);
+    await tap('auto');
+    await p.waitForFunction(()=>{
+      const s=__crest.ui.selfie;
+      return !s.manual&&Math.abs(s.spot.x-s.target.x)<.004;
+    });
+    await checkWide('locked-'+side);
+    await hold(0);await inside();
+  }
+  await close();
+  assert.equal(await p.getAttribute('#dialog','data-turn'),null);
+  assert.equal(await p.getAttribute('#dialog','data-wide'),null);
+  console.log('Both landscape directions, camera lag, portrait lock, touch, face placement and exported pixels passed');
   assert.deepEqual(errors,[]);
   console.log('Denied, busy, late permission, page exit, track ending, retry, close and privacy passed');
 }finally{await browser.close()}

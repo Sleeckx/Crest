@@ -132,6 +132,7 @@ async function init(){
   touch.addEventListener('contextmenu',e=>e.preventDefault());
   touch.addEventListener('dragstart',e=>e.preventDefault());
   window.addEventListener('resize',reflow);
+  screen.orientation.addEventListener('change',reflow);
   await document.fonts.ready;fit();
   let lastDraw=0;
   function frame(t){

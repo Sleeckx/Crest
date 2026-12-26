@@ -1,3 +1,4 @@
+import {paintFrame} from './camera-turn.js';
 import {RenderQuality} from './quality.js';
 import {clamp,max,min,ramp} from './math.js';
 import {blend} from './pose.js';
@@ -99,13 +100,12 @@ export class SelfieView {
   }
 }
 
-export function previewFrame(video,mirror){
+export function previewFrame(video,frame){
   const c=document.createElement('canvas');
-  const w=video.videoWidth,h=video.videoHeight;
+  const {width:w,height:h}=frame;
   const k=min(1,2560/max(w,h),Math.sqrt(4_000_000/(w*h)));
   c.width=Math.round(w*k);c.height=Math.round(h*k);
   const ctx=c.getContext('2d',{alpha:false});
-  if(mirror){ctx.translate(c.width,0);ctx.scale(-1,1)}
-  ctx.drawImage(video,0,0,c.width,c.height);
+  paintFrame(ctx,video,c.width,c.height,frame);
   return c;
 }

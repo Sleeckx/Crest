@@ -72,6 +72,7 @@ try {
   assert.equal(new URL(m.start_url,manifest.url).href,url);
   assert.equal(new URL(m.scope,manifest.url).href,url);
   assert.equal(m.display,'standalone');
+  assert.equal(m.orientation,'any');
   assert.deepEqual(m.icons.map(o=>o.sizes),['192x192','512x512','512x512']);
   const tap=async(p,key)=>await p.locator('[data-do="'+key+'"]:visible').first().tap();
   const gear=async p=>{await tap(p,'toggle');await tap(p,'settings')};
@@ -154,13 +155,22 @@ try {
     window.testTrack=v.srcObject.getVideoTracks()[0];
     return v.videoWidth>0&&v.videoHeight>0&&v.srcObject.getAudioTracks().length===0;
   }));
+  await second.setViewportSize({width:740,height:360});
+  await second.waitForSelector('#dialog[data-wide] #shutter:enabled');
+  assert.ok(await second.evaluate(()=>{
+    const stage=document.querySelector('#photoStage').getBoundingClientRect();
+    const snap=document.querySelector('#shutter').getBoundingClientRect();
+    return stage.width>stage.height&&stage.right<snap.left&&testTrack.readyState==='live';
+  }));
   await second.tap('#shutter');
   await second.waitForSelector('button[data-camera=save]:visible');
   assert.ok(await second.evaluate(()=>window.testTrack.readyState==='ended'&&!document.querySelector('#photoStage video').srcObject));
   const [selfie]=await Promise.all([second.waitForEvent('download'),second.tap('button[data-camera=save]')]);
   assert.match(selfie.suggestedFilename(),/^Crest-selfie-\d+\.png$/);
   await selfie.saveAs('check-results/pwa-offline-selfie.png');
-  console.log('Offline selfie captured and saved with Chrome’s simulated camera');
+  await second.setViewportSize({width:360,height:740});
+  await second.waitForSelector('#dialog:not([data-wide]) button[data-camera=save]');
+  console.log('Offline landscape selfie captured and saved with Chrome’s simulated camera');
   await second.tap('#dialog .dismiss');
   await tap(second,'play');
   assert.deepEqual(await second.locator('#choices button').evaluateAll(nodes=>nodes.map(el=>el.dataset.choice)),games);

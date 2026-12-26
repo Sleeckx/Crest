@@ -6,7 +6,7 @@
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "orientation": "portrait",
+  "orientation": "any",
   "background_color": "#ffb5c9",
   "theme_color": "#ffb5c9",
   "categories": ["games", "entertainment"],

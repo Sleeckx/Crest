@@ -321,6 +321,7 @@ body.playing #toast{top:calc(var(--top) + clamp(65px,10.22vh,116px))}
 }
 #dock .tile span {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(100%);white-space:nowrap}
 #dock .tile img{width:63%;height:63%;position:absolute;object-fit:contain;filter:drop-shadow(0 1.65px 1.2px #8e3b6029)}
+#dock .tile[data-do=sing] svg{width:62%;position:absolute;filter:drop-shadow(0 1.65px 1.2px #8e3b6029)}
 #dock .tile[data-do="play"] img{width:58%;height:58%}
 #dock .tile[data-do="feed"] img{width:61%;height:61%}
 #dock .tile[aria-pressed=true]::before{background:#ffe5a9;box-shadow:inset 0 -2px 0 #ffd08c,0 2px 0 #e88b54}
@@ -367,7 +368,12 @@ body.selecting #tray{z-index:2}
 }
 @media (max-height:540px) and (orientation:landscape){
   :root{--rail:42px;--rail-gap:6px;--fab:44px}
-  #dock{top:52%;display:grid;grid-template-columns:repeat(2,var(--rail));width:auto}
+  /* Leave the face clear and reserve the last cell for the paw button. */
+  #dock{
+    display:grid;width:auto;top:calc(var(--top) + 65px);bottom:calc(var(--bottom) + 8px);
+    transform:none;align-content:center;gap:clamp(2px,1.3dvh,6px);
+    grid-template:repeat(4,minmax(0,65px)) / repeat(2,clamp(71px,10.1vw,86px));
+  }
   #fab{bottom:calc(var(--bottom) + 10px)}
   #guide{bottom:calc(var(--bottom) + 13px);font-size:14px}
   #tray .dismiss{--button:30px}
@@ -404,10 +410,6 @@ body.calm #invitation{animation:none}
 }
 @media (max-width:350px) and (orientation:portrait){
   #tray[data-tray="play"] .tile{font-size:11.5px}
-}
-@media (max-height:540px) and (orientation:landscape){
-  #tray[data-tray="play"] #choices{grid-template-columns:repeat(9,1fr);gap:5px}
-  #tray[data-tray="play"] .tile{width:min(17vh,9.78vw);height:min(18vh,12.58vw);font-size:11px}
 }
 
 /* Keep the play field clear until the paw is tapped. */
@@ -510,7 +512,16 @@ body[data-mode=bath]:has(#toast:not([hidden])) #gameTip{visibility:hidden}
 @keyframes invitePaw{0%,100%{transform:none}32%{transform:translateY(-4px) scale(1.13) rotate(6deg)}60%{transform:translateY(1px) scale(.98)}}
 @keyframes pawRing{0%{opacity:0;scale:1}28%{opacity:1;scale:1.15}100%{opacity:0;scale:1.62}}
 @media(max-height:540px) and (orientation:landscape){
- #dock{column-gap:70px}#dock .tile span{font-size:12px;padding:4px 6px}
+ #dock .tile{display:flex;width:100%;height:100%;gap:1px}
+ #dock .tile::before{inset:1px;border-radius:19px}
+ #dock .tile[data-do] img,#dock .tile[data-do=sing] svg{
+   position:relative;height:min(56%,34px);width:59%;
+ }
+ #dock .tile span{
+   position:relative;right:auto;line-height:1.04;font-size:clamp(11px,3.54dvh,13px);
+   padding:0;background:none;box-shadow:none;border:0;
+ }
+ #dock .tile[aria-pressed=true] span{background:none}
  #welcome{translate:-50% -48%}.cue{padding:5px 8px}.cue span,.cue img{width:23px}
 }
 @media(max-width:350px){.setting,.line{gap:7px;font-size:16px}.setting small,.line small{font-size:13px}.language select{font-size:14px}.tile[data-choice="flies"] span{letter-spacing:-.045em}}
@@ -561,7 +572,7 @@ body.singing #player{color:#84345e}
 #singHint{font-size:clamp(12.5px,3.55vw,16px);font-weight:500;line-height:1.15;padding:2.55dvh .7em 0}
 body:not(.immersed) #duet,body.selecting #duet{display:none}
 @media(orientation:landscape),(max-height:490px){#duet{display:none}}
-#dock .tile[data-do=sing] svg{width:62%;position:absolute;filter:drop-shadow(0 1.65px 1.2px #8e3b6029)}
+
 #tray[data-tray=sing] .tile{--tile:min(27.5vw,13.3dvh,118px);--tileH:calc(1.09*var(--tile));font-size:clamp(12px,3.55vw,16px);gap:3px}
 #tray[data-tray=sing] svg{height:60%;width:74%;filter:drop-shadow(0 3px 1.8px #8e3b6029)}
 @media(max-width:350px) and (orientation:portrait){
@@ -569,8 +580,20 @@ body:not(.immersed) #duet,body.selecting #duet{display:none}
 }
 @media(max-height:540px) and (orientation:landscape){
   #player{bottom:calc(var(--bottom) + 10px)}
-  #dock{top:50%;grid-template-columns:repeat(3,var(--rail))}
-  #tray[data-tray=sing] .tile{--tile:min(20vw,21dvh)}
+  #tray[data-tray] .tile.song,#tray[data-tray=feed] .tile{
+    width:clamp(87px,14vw,109px);height:clamp(50px,19dvh,88px);
+    font-size:clamp(12px,3.75dvh,15px);gap:1px;
+  }
+  #tray[data-tray] .tile.song svg{height:56%}
+  #tray[data-tray=play] #choices{
+    grid-template-columns:repeat(9,minmax(0,1fr));
+    width:min(calc(100vw - var(--left) - var(--right) - 22px),208dvh,820px);
+    gap:clamp(3px,.62vw,6px);
+  }
+  #tray[data-tray=play] .tile{width:100%;height:clamp(50px,18dvh,80px);gap:1px;font-size:clamp(10px,1.72vw,12px)}
+  #tray[data-tray=play] .tile img{height:54%}
+  :lang(nl) #tray[data-tray=play] .tile[data-choice=flies] span{font-size:clamp(8px,1.48vw,12px)}
+  :lang(pt) #tray[data-tray=play] .tile[data-choice=bath] img{height:45%}
 }
 @media(max-height:516px) and (orientation:portrait){
   #dock{top:51%;--rail:40px}

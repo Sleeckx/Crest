@@ -1,5 +1,6 @@
 # Crest’s to-do list
 
+- [x] Turn the phone either way for landscape play and selfies, including sideways selfies with portrait lock.
 - [x] Join a solo or family selfie, find open space around faces and strike a pose for the shutter.
 - [x] Keep Crest animated from camera startup through the countdown and photo review.
 - [x] Give Crest a little fit of hiccups after eating several treats too quickly.

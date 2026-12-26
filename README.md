@@ -16,6 +16,8 @@ Tap the garden to toss a treat, or pick a favourite from **Paw → Feed**. Crest
 
 Tap **Paw → Camera → Selfie**. In a game, use the camera at the top. Choose **Snapshot** for a picture of the garden or the current activity. Only **Selfie** asks Chrome for camera access.
 
+Turn your phone either way for a landscape selfie. The shutter moves beside the picture. If Android keeps the screen in portrait, enable **Tilt & shake** and hold the phone sideways for a moment. Turning the phone after the shutter leaves your photo the way you took it.
+
 Crest looks for room beside you or between you and a friend. Choose **Wave**, **Plush hug**, **Hooray** or **Big smile**. Tap the shutter or turn on the three-second **Timer** first. Tap the shutter again to cancel the countdown.
 
 The camera frame freezes when you take the picture. Crest keeps moving. Drag to move Crest, pinch to resize or tap **Auto** to find a spot again. You can change the pose before or after taking the picture. **Save** downloads a still PNG of the chosen gesture, even if Crest blinks. **Retake** opens the camera again.

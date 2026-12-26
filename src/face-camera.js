@@ -1,3 +1,5 @@
+import {paintFrame} from './camera-turn.js';
+
 // Run just one inference at a time. A slow phone skips preview samples
 // instead of building up old frames. The shutter gets a separate sample.
 export class FaceCamera{
@@ -19,9 +21,10 @@ export class FaceCamera{
     this.pending.delete(id);
     job.resolve(boxes);
   }
-  scan(source,mirror,still=false){
+  scan(source,frame){
     if(!this.worker)return Promise.resolve();
-    const w=source.videoWidth||source.width,h=source.videoHeight||source.height;
+    const still=!frame;
+    const {width:w,height:h}=frame||source;
     const scale=(still?320:224)/Math.max(w,h);
     const usedW=Math.round(w*scale),usedH=Math.round(h*scale);
     const width=Math.ceil(usedW/32)*32,height=Math.ceil(usedH/32)*32;
@@ -30,9 +33,8 @@ export class FaceCamera{
       canvas.width=width;canvas.height=height;
       c.imageSmoothingQuality='medium';
     }
-    c.setTransform(mirror?-1:1,0,0,1,mirror?usedW:0,0);
-    c.drawImage(source,0,0,usedW,usedH);
-    c.resetTransform();
+    if(still)c.drawImage(source,0,0,usedW,usedH);
+    else paintFrame(c,source,usedW,usedH,frame);
     const {data:rgba}=c.getImageData(0,0,width,height);
     c.clearRect(0,0,width,height);
     const id=++this.seq;
