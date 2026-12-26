@@ -26,6 +26,8 @@ The interface follows the phone's language and supports English, Nederlands and 
 
 Try **Paw → Tricks → Sneeze** and watch Crest follow a falling star into one paw. A tiny spontaneous sneeze does it too.
 
+In **Bubbles**, a big bubble drifts over and Crest spots a familiar face. Try popping it before Crest does. When Crest blows a bubble while playing alone, tap it to join in.
+
 Sometimes Crest glances around, says something in a little alien voice and waits for you. Watch the eyes, listen to the tone, and try tapping back.
 
 After about a minute and a half of quiet garden time, Crest settles down for a nap. Time in another app or behind a menu doesn’t count. Running, jumping and catching toys make Crest sleepy faster. Watch for a yawn, a tiny dream about the last game and a happy stretch after 17 to 24 seconds. Tap to wake Crest early. Choosing **Nap** yourself lets Crest sleep until you wake your pet. A nap resets tiredness, boredom and the timing of play requests. You keep your friendship, stickers and scores.

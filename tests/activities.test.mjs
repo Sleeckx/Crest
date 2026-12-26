@@ -398,3 +398,27 @@ test('a long quiet visit ends with a peaceful rest, then a fresh idle cycle',()=
   assert.ok(!g.feelings.bored&&!g.feelings.tired);
   assert.equal(g.memory.stars,0);assert.equal(g.memory.candies,0);
 });
+
+test('Crest notices its reflection and either player can pop the bubble once',()=>{
+  for(const [w,h] of phones)for(const byPet of [true,false]){
+    const {g,s,p,until,step,frame,tap}=create('bubbles',w,h,30);
+    until(()=>p.mirror?.reflection>.87,10);
+    const bubble=p.mirror,score=g.score,own=p.owned,shared=p.shared;
+    assert.ok(bubble.r>.58&&Math.abs(bubble.x)+bubble.r<=s.half);
+    assert.ok(g.pose.gazeX*bubble.dir>.66);
+    until(()=>p.mirror.age>1.47,1);
+    assert.equal(p.bubbleAt(bubble.x,bubble.y),bubble);
+    if(!byPet)tap(bubble.x,bubble.y);
+    else until(()=>!p.mirror,2);
+    assert.ok(!p.mirror&&!g.bubbles.includes(bubble));
+    assert.equal(g.score,score+1);assert.equal(p.owned,own+Number(byPet));
+    assert.equal(p.shared,shared+Number(!byPet));
+    p.popBubble(bubble,false);frame();assert.equal(g.score,score+1);
+    g.endGame();step(.4);assert.equal(g.bubbles.length,0);
+  }
+  const {g,s,step,tap}=create();
+  g.begin('solo',{prop:'bubbles',side:-1});
+  step(1.63);const toy=companionToy(g);
+  assert.ok(toy.reflection>.97&&Math.abs(toy.x)+toy.size*.5<s.half);
+  tap(toy.x,toy.y);assert.equal(g.mode,'bubbles');
+});

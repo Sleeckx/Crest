@@ -634,6 +634,7 @@ export class Game {
         }
       }else {
         if(at(.514)||at(2.919))s.puff(.073,964,.316);
+        if(at(1.231))s.say('pu',.19,1.153);
         if(at(2.286)||at(4.691)){
           s.bubble(rand(.215,.32));
           this.fx.spawn('ring',x+toy.x,toy.y,1,.787);

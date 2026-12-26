@@ -30,6 +30,13 @@ export function soloPlay(a){
   if(a.prop==='bubbles'){
     const k=clamp((t-.468)/2.405,0,2),f=k%1,h=ramp(.06,.738,f);
     const side=dir*(k<1?1:-1);
+    if(k<1){
+      const lift=ramp(.102,.399,f),poke=ramp(.637,.742,f);
+      return {art:'bubble',game:'bubbles',side,angle:0,
+        x:side*mix(.04,1.224,ramp(.045,.357,f)),y:.936+.986*lift-.112*poke,
+        size:1.115*rise(f,.021,.365,.743,.77),reflection:rise(f,.254,.381,.743,.77),
+        blow:rise(f,0,.076,.246,.38),reach:poke};
+    }
     return {art:'bubble',game:'bubbles',side,
       x:side*mix(.006,1.263,h),y:.956+h*.939+.176*sin(f*PI),
       size:k<2?.646*rise(f,.026,.354,.731,.771):0,

@@ -133,6 +133,24 @@ function catchSneeze(p,a,calm){
   p.blush+=.346*reach;
   smile(p,hug,.63);
 }
+// Looking at a mirror, Crest tries a head tilt, a tiny wave and a poke.
+function admire(p,t,side,weight){
+  const wish=rise(t,.08,.23,.33,.458)*weight;
+  const wave=rise(t,.27,.39,.62,.789)*weight;
+  const poke=ramp(.722,.965,t)*weight;
+  p.turn=mix(p.turn,.298*side,weight);
+  p.tilt+=side*(.183*sin(t*9.34-.924)-.093*poke)*weight;
+  p.glint+=.217*weight;p.blush+=.316*wave;
+  p.gazeX=mix(p.gazeX,side*.95,weight);p.gazeY=mix(p.gazeY,.59,weight);
+  p.pitch=mix(p.pitch,-.079,weight);
+  surprise(p,wish);
+  smile(p,.976*bell(t,.568,.068)*weight,.747);
+  hand(p,side>0?1:0,1.063,.138+.137*sin(t*27.3),.562,wave,1);
+  hand(p,side>0?1:0,1.083,.414,.522,poke,.89);
+  p.bodyY+=.111*poke;
+  p.bend+=side*.094*poke;
+}
+
 function relish(p,style,t,side) {
   if(!style||t<0||t>.568)return;
   const w=rise(t,0,.123,.336,.562),wiggle=sin(26*t);
@@ -627,7 +645,8 @@ export class Animator {
           p.mouth=mix(p.mouth,.459,o.blow);p.wide-=.594*o.blow;p.smile-=.931*o.blow;
           squeeze(p,.042*o.blow-.052*k);
           p.bodyY+=.118*k;
-          hand(p,paw,1.151,.477,.494,k,1);
+          if(o.reflection)admire(p,clamp((t-.993)/1.266),o.side,o.reflection);
+          else hand(p,paw,1.151,.477,.494,k,1);
           smile(p,bell(t,2.458,.165)+bell(t,4.832,.197),.76);
         }else{
           const k=o.catch;
@@ -719,6 +738,10 @@ export class Animator {
           p.mouth+=.129*joy;
         }
         if(wiggle>0){p.tilt+=sin(t*9.251)*wiggle*.161;surprise(p,wiggle*.81)}
+        if(play.mirror){
+          const {age,dir,reflection}=play.mirror;
+          admire(p,clamp((age-.491)/2.02),dir,reflection);
+        }
         if(play.mode==='echo'&&bonk>0){
           const dir=play.strike-1,reach=sin(PI*(1-bonk)**.561);
           p.striking=reach;

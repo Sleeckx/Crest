@@ -63,13 +63,38 @@ function drawShadow(c,s,game,simple=false){
   }
 }
 
-function bubbles(c,g,s) {
+// Mirror the just-rendered WebGL canvas, including this frame's costume,
+// eyes and hand. One small copy, no second 3D draw or camera access.
+function reflection(c,scene,b){
+  const src=scene.glass;
+  const low=scene.quality.level>=3;
+  const now=scene.game.clock;
+  const mirror=scene.mirror??=document.createElement('canvas');
+  if(!scene.mirrorAt||now-scene.mirrorAt>=(low?.086:.023)){
+    const size=low?86:208;
+    if(mirror.width!==size)mirror.width=mirror.height=size;
+    const ctx=mirror.getContext('2d');
+    ctx.clearRect(0,0,size,size);
+    const k=src.width/(scene.pet.camera.right-scene.pet.camera.left);
+    ctx.drawImage(src,(-1.43-scene.pet.camera.left)*k,(scene.pet.camera.top-2.734)*k,
+      2.86*k,2.86*k,0,0,size,size);
+    scene.mirrorAt=now;
+  }
+  c.save();
+  c.beginPath();c.arc(0,0,.897,0,TAU);c.clip();
+  c.globalAlpha=.78*b.reflection;
+  c.scale(-1,1);
+  c.drawImage(mirror,-1.035,-.921,2.07,2.07);
+  c.restore();
+}
+function bubbles(c,g,s,scene) {
   for(const b of g.bubbles){
     const x=s.px(b.x),y=s.py(b.y),r=b.r*s.u*ramp(0,.27,b.age);
     if(r<.1)continue;
     c.save();c.translate(x,y);c.scale(r,r);
     const gr=c.createRadialGradient(.088,.037,.14,0,0,1.005);
     for(const [pos,col] of [[0,'#b3f5ff14'],[.56,'#9b95ff30'],[.72,'#78cbff51'],[.88,'#fff5efa2'],[.961,'#7ae8f0da'],[1,'#da9cffca']])gr.addColorStop(pos,col);
+    if(b.reflection)reflection(c,scene,b);
     oval(c,0,0,1,1,gr);
     c.lineWidth=.043;c.strokeStyle='#fffbec';c.stroke();
     c.lineWidth=.098;c.strokeStyle='#ffd2f7';c.lineCap='round';
@@ -350,7 +375,7 @@ export class Scene {
     if(toy&&toy.size>.005){
       const x=s.px(toy.x),y=s.py(toy.y),size=toy.size*u;
       if(toy.art==='bubble'){
-        bubbles(c,{bubbles:[{x:toy.x,y:toy.y,r:toy.size*.5,age:1}]},s);
+        bubbles(c,{bubbles:[{x:toy.x,y:toy.y,r:toy.size*.5,age:1,reflection:toy.reflection}]},s,this);
       }else{
         if(toy.held)shadow(c,x+.026*u,y+.082*u,size*.563,size*.438,.421,'#241739');
         sticker(c,this.art[toy.art],x,y,size,toy.angle);
@@ -361,7 +386,7 @@ export class Scene {
       const b=g.ball;
       sticker(c,this.art.ball,s.px(b.x),s.py(b.y),b.r*2.335*u,b.spin);
     }
-    if(g.bubbles.length)bubbles(c,g,s);
+    if(g.bubbles.length)bubbles(c,g,s,this);
     if(!g.performing||!singleLayer)g.fx.paint(c,g.performing?'front':'all');
   }
   photo(){

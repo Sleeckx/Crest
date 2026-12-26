@@ -29,7 +29,7 @@ export class Play {
     const s=this.stage;
     if(mode==='bubbles'){
       for(let i=0;i<7;i++)this.newBubble(true);
-      this.addTime=.72;this.next=.41;
+      this.addTime=.72;this.next=.41;this.nextMirror=2.45;
     }else if(mode==='ball'){
       const dir=game.x>0?-1:1;
       game.ball={x:dir*min(2.07,s.half-.46),y:min(2.93,s.ceiling-.76),
@@ -237,6 +237,11 @@ export class Play {
     const g=this.g,index=g.bubbles.indexOf(b);
     if(index<0)return;
     g.bubbles.splice(index,1);
+    if(b===this.mirror){
+      this.mirror=null;
+      this.nextMirror=this.time+rand(14,22);
+      this.wiggle=.71;
+    }
     g.fx.spawn('ring',b.x,b.y,1,.704);
     g.sound.bubble(b.r);
     if(pet){
@@ -250,11 +255,43 @@ export class Play {
     if(this.target===b)this.target=null;
     if(g.bubbles.length<4)this.newBubble();
   }
+  // A big, catchable bubble drifts up to eye level. It is an ordinary
+  // target for a finger and takes one of Crest's normal turns to pop.
+  discover(dt){
+    const g=this.g,s=this.stage;
+    if(!this.mirror){
+      const dir=g.x>0?-1:1;
+      this.mirror={dir,x:g.x+dir*1.52,y:.41,r:.68,age:0};
+      g.bubbles.push(this.mirror);
+      g.sound.clip('froth',.154,.908);
+    }
+    const b=this.mirror,last=b.age,t=b.age+=dt;
+    const rise=ramp(0,1.08,t),poke=ramp(2.121,2.52,t);
+    this.run(g.x,dt);
+    b.r=.68+.061*sin(t*4.29)*rise-.107*poke;
+    b.x=clamp(g.x+b.dir*(1.51-.22*poke+.079*sin(t*3)),b.r-s.half,s.half-b.r);
+    b.y=.41+1.546*rise+.075*sin(t*4.6)-.214*poke;
+    b.reflection=ramp(.348,.813,t);
+    // Keep stray bubbles out of the way of the face in the mirror.
+    for(const other of g.bubbles){
+      if(other===b)continue;
+      const dx=other.x-b.x,dy=other.y-b.y,d=hypot(dx,dy);
+      const push=max(0,b.r+other.r+.047-d)*rise*min(1,dt*11);
+      if(!push)continue;
+      other.y+=sign(dy)*push*.83;
+      other.x=clamp(other.x+sign(dx)*push*.49,other.r-s.half,s.half-other.r);
+    }
+    this.watch(b.x,b.y);
+    if(last<.84&&t>=.84&&!g.responding)g.sound.say('wonder',.2,1.109);
+    if(t>=2.52)this.popBubble(b,true);
+  }
   bubbleStep(dt) {
     const g=this.g,s=this.stage;
     let near=Infinity,candidate=null;
     for(let i=g.bubbles.length-1;i>=0;i--){
-      const b=g.bubbles[i];b.age+=dt;
+      const b=g.bubbles[i];
+      if(b===this.mirror)continue;
+      b.age+=dt;
       b.x+=dt*(.189*sin(b.phase+this.time*1.69)+g.tiltX*.746);
       b.y+=dt*(b.speed+g.tiltY*.11);
       b.x=clamp(b.x,b.r-s.half,s.half-b.r);
@@ -268,7 +305,12 @@ export class Play {
       if(g.bubbles.length<9)this.newBubble();
       this.addTime=this.time+.738;
     }
-    if(this.time>this.next&&!this.target&&candidate&&this.autoPops<4+this.userPlays*2){
+    const takeTurn=this.autoPops<4+this.userPlays*2;
+    if(this.mirror||takeTurn&&this.time>=this.nextMirror&&!this.target&&!g.air&&g.bubbles.length<12){
+      this.discover(dt);
+      return;
+    }
+    if(this.time>this.next&&!this.target&&candidate&&takeTurn){
       this.target=candidate;this.intent=this.time;this.targetSide=sign(candidate.x-g.x);
     }
     if(this.target&&this.target.y>s.ceiling-1.226)this.target=null;
@@ -478,6 +520,7 @@ export class Play {
     for(const b of this.g.bubbles){
       const d=hypot(b.x-x,b.y-y);
       const radius=padded?max(b.r+.126,25/this.stage.u):b.r*ramp(0,.27,b.age)+.031;
+      if(b===this.mirror&&d<=b.r*ramp(0,.27,b.age))return b;
       if(d<=radius&&d<best){best=d;chosen=b}
     }
     return chosen;
@@ -509,7 +552,7 @@ export class Play {
       if(chosen)this.popBubble(chosen,false);
       else{
         if(g.bubbles.length>=12){
-          const removed=g.bubbles.shift();
+          const removed=g.bubbles.splice(g.bubbles[0]===this.mirror?1:0,1)[0];
           if(this.target===removed)this.target=null;
         }
         this.newBubble(false,x,y);
