@@ -94,8 +94,11 @@ export function plushPoint(p){
   const u=p.collect,s=p.toySide,arc=ramp(.306,.992,u);
   const reach=ramp(0,.387,u),lift=ramp(.04,.565,u);
   const place=bellyPoint(p,.071*s,-.474+.012*p.snug,1.122-.033*p.snug);
-  const x=mix(.485,1.311,reach)*s,y=.404+.362*lift;
-  return {x:mix(x,place[0],arc),y:mix(y,place[1],arc)+.05*sin(arc*Math.PI),
+  // Carry the toy over the toes. Ease it down into the crook of the
+  // second paw only as the heels start to tuck under the belly.
+  const x=mix(.485,1.311,reach)*s,y=.404+.392*lift;
+  const carry=ramp(.26,.65,u)*(1-ramp(.27,.991,abs(p.tilt)));
+  return {x:mix(x,place[0],arc),y:mix(y,place[1],arc)+.083*sin(arc*Math.PI)+.106*carry,
     z:mix(mix(-.51,1.013,ramp(.144,.558,u)),place[2],arc),
     tilt:mix(-s*(.19+.327*lift),p.tilt*.68-s*.083,arc)};
 }
@@ -154,7 +157,15 @@ export function solveRig(p) {
       arm.a[2]+=.12*p.striking;
       arm.c[2]+=.254*p.striking;
     }
-    const needed=footClearance(p,arm,i);
+    let needed=footClearance(p,arm,i);
+    if(p.plush&&needed>.003){
+      // The near foot can sit directly below the elbow. Flex around it
+      // before lifting the wrist, so the paw keeps cupping the toy.
+      const bend=needed*ramp(.421,.79,p.collect);
+      raise(p,arm.a,bend*.793);
+      raise(p,arm.c,bend*.645);
+      needed=footClearance(p,arm,i);
+    }
     const padding=clamp(needed*.47,0,.009);
     const shift=needed+padding;
     if(shift>0){

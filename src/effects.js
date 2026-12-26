@@ -82,7 +82,7 @@ export class Effects {
         p.vx=cos(a)*rand(1.16,2.025);p.vy=sin(a)*.56-.19;p.g=-.11;
         p.life=rand(.337,.587);p.size=rand(.143,.352);
       }else if(type==='z'){
-        p.life=2.173;p.size=rand(.18,.249);p.g=0;p.vx=.32;p.vy=.563;p.spin=-.07;
+        p.life=2.173;p.size=rand(.18,.249);p.g=0;p.vx=x<0?-.32:.32;p.vy=.563;p.spin=-.07;
       }else if(type==='ring'){
         p.life=.53;p.size=.558*force;p.vx=0;p.vy=0;p.g=0;
       }

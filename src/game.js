@@ -783,9 +783,9 @@ export class Game {
       if(at(2.287))s.clip('ruffle',.092,.87);
       if(at(4.543))s.clip('flump',.082,.854);
       if(at(a.dreamAt+1.81))s.say('coo',.079,.841);
-      if(at(a.dreamAt+2.32))this.fx.spawn('heart',x-.616,1.713,1,.43);
+      if(at(a.dreamAt+2.32))this.fx.spawn('heart',x-a.side*.616,1.713,1,.43);
       if(t>1.279&&Math.floor((t-.147)*.856)!==Math.floor((old-.147)*.856))
-        this.fx.spawn('z',x+.788,1.333);
+        this.fx.spawn('z',x+a.side*.758,1.275+.26*ramp(2.568,4.145,t));
     }
     if(n==='wake'&&at(.366)){
       s.say('hello',.302,a.auto?1.094:.957);burst('twinkle',1.57,6,1);

@@ -11,6 +11,7 @@ try{
   const p=await browser.newPage({viewport:{width:360,height:748},deviceScaleFactor:1,locale:'en',offline:true,isMobile:true,hasTouch:true});
   p.on('pageerror',e=>{errors.push(e.message);console.log(String(e.stack).slice(0,320))});
   p.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(-270))});
+  await p.clock.setFixedTime(new Date('2026-12-20T12:00:00Z'));
   await p.goto(pathToFileURL(resolve('build/test.html')).href);
   await p.waitForFunction(()=>window.__crest);
   // Inspect the sky alone so that the pet, dream and sparkles can’t
@@ -104,6 +105,60 @@ try{
     return shots;
   });
   for(const [i,pic] of pictures.entries())await sharp(Buffer.from(pic,'base64')).resize(320,568).png().toFile('check-results/nap-small-'+i+'.png');
+  // Check real mesh boundaries on a tall phone at maximum relative pet
+  // size. The bobble and antlers are asymmetric, so try both directions.
+  await p.setViewportSize({width:360,height:876});
+  await p.waitForFunction(()=>__crest.stage.h===876);
+  const frames=await p.evaluate(()=>{
+    const {game:g,scene:{pet},stage}=__crest;
+    const point=pet.body.position.clone(),paw=point.clone();
+    let count=0;
+    for(const [hat,horns] of [['santa','smooth'],['elf','smooth'],['reindeer','smooth'],
+      ['phones','classic'],['plain','bunny'],['plain','buds']]){
+      for(const side of [-1,1]){
+        const festive=['santa','reindeer','elf'].includes(hat);
+        Object.assign(g.memory,{hat:festive?'plain':hat,horns,calm:false,
+          festive:festive?hat:'everyday',season:festive?2026:0});
+        const a=g.begin('nap',{side,auto:true});
+        a.dreamAt=4.94;a.toy='bear';a.duration=8.1;
+        for(let i=0;i<540;i++){
+          g.step(1/60);
+          if(i<108||i%6)continue;
+          const pose=g.pose,where=[hat,horns,side,g.name,i].join(' ');
+          pet.pose(pose);pet.root.updateMatrixWorld(true);
+          if(pose.hat!==hat)throw Error('wrong hat '+where);
+          for(const node of [...pet.crest,pet.hats[hat]]){
+            if(!node?.visible)continue;
+            node.traverseVisible(mesh=>{
+              if(!mesh.geometry)return;
+              const vertices=mesh.geometry.attributes.position;
+              for(let j=0;j<vertices.count;j++){
+                point.fromBufferAttribute(vertices,j).applyMatrix4(mesh.matrixWorld);
+                if(Math.abs(point.x+g.shownX)>stage.half-.02||
+                  Math.abs(point.x)>pet.camera.right-.02||point.y<-.01)
+                  throw Error('outfit clipped '+where+' '+point.toArray());
+              }
+            });
+          }
+          if(g.asleep&&i>=200){
+            if(!pet.friend?.visible||pose.collect<.94)throw Error('lost plush '+where);
+            for(const sign of [-1,1]){
+              // The plush's button eyes must stay clear of both wrists.
+              point.set(sign*.096,.119,.162).applyMatrix4(pet.friend.matrixWorld);
+              for(const arm of pet.arms){
+                paw.copy(arm.b).applyMatrix4(pet.body.matrixWorld);
+                if(paw.z>point.z-.15&&Math.hypot(paw.x-point.x,paw.y-point.y)<.184)
+                  throw Error('covered plush eye '+where);
+              }
+            }
+          }
+          count++;
+        }
+      }
+    }
+    return count;
+  });
+  assert.equal(frames,864);
   assert.deepEqual(errors,[]);
   console.log('Auto nap, game-specific dream, moon track, early wake and timer reset passed.');
 }finally{await browser.close()}

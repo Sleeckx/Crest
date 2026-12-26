@@ -8,7 +8,7 @@ import {materials} from './materials.js';
 import {christmasHat} from './christmas.js';
 import {emblem,original,hornRoot,hornAngle,hornsOf,festive} from './looks.js';
 import {meshDetail,attach,ball,smallBall,paintedPiece,batchRigid,pear,plume,footEmblem,down,Limb,depthAt,facePatch,softenedStar} from './geometry.js';
-import {PI,TAU,sin,cos,min,max,clamp,mix} from './math.js';
+import {PI,TAU,sin,cos,min,max,clamp,mix,ramp} from './math.js';
 
 const sides=[-1,1];
 const group=(parent,...coords)=>attach(parent,new T.Group(),...coords);
@@ -428,6 +428,13 @@ export class Puppet {
     // A soft hat follows Crest's head a fraction of a beat late.
     if(p.hat==='santa'||p.hat==='elf'){
       this.hats[p.hat].rotation.z=(p.hat==='elf'?.114:-.074)+p.plumes[1]*.135;
+    }
+    if(p.hat==='phones'){
+      // Compress the lower cushion towards the cheek on a side nap.
+      // Keep the high ear cup in place as the headband flexes.
+      const band=this.hats.phones;
+      const push=.031*p.resting*ramp(.56,1.139,Math.abs(p.tilt));
+      band.scale.x=1-push;band.position.x=Math.sign(p.tilt)*push;
     }
     if(this.friend)this.friend.visible=false;
     if(p.plush>.005&&p.toy){

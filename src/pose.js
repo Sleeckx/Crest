@@ -517,10 +517,12 @@ function tuckIn(p,a,dream,cuddle,twitch){
   p.tilt=mix(p.tilt,side*(1.145+.094*flop-.054*settle+.027*dream+.064*cuddle),tilt);
   p.turn=side*(.41*find+.084*pull+.083*nuzzle-.144*tilt+.057*cuddle);
   p.pitch=.067*find+.087*nuzzle-.163*tilt+.041*cuddle+.044*flop;
-  p.bend=side*(.157*find-.207*tilt-.032*flop);
+  // Roll around the planted hip. Let the heels take a little more
+  // weight as the head tips, keeping even the antlers inside the frame.
+  p.bend=side*(.157*find-.087*tilt+.033*flop);
   squeeze(p,.049*find-.043*reach+.04*nuzzle);
   p.width=mix(p.width,.876-.068*flop+.018*settle+.016*exhale-.013*cuddle,tilt);
-  p.height=mix(p.height,1.086+.043*flop-.011*settle-.014*exhale,tilt);
+  p.height=mix(p.height,1.047+.03*flop-.011*settle-.014*exhale,tilt);
   p.blush+=.317*squeezeIn+.138*tilt;
   p.cheek+=.023*squeezeIn;
   p.arch=mix(p.arch,1,clamp(.94*nuzzle+.35*flop));

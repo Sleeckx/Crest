@@ -169,13 +169,13 @@ function dreamBubble(c,g,s,art){
   const w=ramp(0,.62,t)*(1-ramp(3.683,4.7,t));
   const sway=g.calm?0:sin(t*3);
   const x=s.px(g.shownX),y=s.py(2.24),u=s.u;
-  const cx=clamp(x-.682*u,.57*u,s.w-.57*u),cy=max(.65*u,y-(.417+.024*sway)*u);
+  const cx=clamp(x-a.side*.682*u,.57*u,s.w-.57*u),cy=max(.65*u,y-(.417+.024*sway)*u);
   c.save();
   c.translate(cx,cy);c.scale(u,u);
   const tint='#fff9ffed';
   for(let i=0;i<2;i++){
     const r=(.051+i*.035)*ramp(0,.231,t+.051-i*.151)*w;
-    oval(c,.351-i*.111,.586-i*.141,r,r,tint);
+    oval(c,a.side*(.351-i*.111),.586-i*.141,r,r,tint);
   }
   c.scale(.69+.31*w,.69+.31*w);c.globalAlpha=w;
   oval(c,0,.042,.469,.358,'#5d377b4d');
@@ -186,7 +186,7 @@ function dreamBubble(c,g,s,art){
   const pos=g.calm?0:sin(t*3.1)*.142;
   sticker(c,art[a.dream],pos,.073-.131*jump,.489,.129*sway+pos);
   c.restore();
-  sparkle(c,.37,-.188,.083,'#fff2a1');
+  sparkle(c,.37,-.188,.103,'#fff2a1');
   c.restore();
 }
 function danceLights(c,g,s,lights){
