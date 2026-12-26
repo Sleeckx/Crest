@@ -24,8 +24,6 @@ Use **Settings → Download HTML** for a single-file copy with its own separate 
 
 The interface follows the phone's language and supports English, Nederlands and Português (Portugal). Other languages default to English. You can change this in Settings.
 
-Try **Paw → Tricks → Sneeze** and watch Crest follow a falling star into one paw. A tiny spontaneous sneeze does it too.
-
 In **Bubbles**, a big bubble drifts over and Crest spots a familiar face. Try popping it before Crest does. When Crest blows a bubble while playing alone, tap it to join in.
 
 Sometimes Crest glances around, says something in a little alien voice and waits for you. Watch the eyes, listen to the tone, and try tapping back.
