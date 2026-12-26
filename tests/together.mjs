@@ -16,6 +16,13 @@ const browser=await chromium.launch({executablePath:process.env.CHROME||'/usr/bi
 ]});
 const server=cloud?null:await new Promise(r=>PeerServer({port:0,host:'127.0.0.1',path:'/crest'},r));
 const config=server?{host:'127.0.0.1',port:server.address().port,path:'/crest',secure:false,config:{iceServers:[]},debug:1}:null;
+const blockMedia=!!(server&&process.env.CREST_TEST_TURN&&process.env.CREST_TEST_MEDIA);
+// In the forced route test the initial PC has no usable path. Only a
+// successful TURN allocation on the second attempt can connect the phones.
+if(server&&process.env.CREST_TEST_TURN){
+  config.relayURL=process.env.CREST_TEST_TURN;
+  if(!blockMedia)config.config.iceTransportPolicy='relay';
+}
 const errors=[],pages=[];
 const shot=async(p,n)=>p.screenshot({path:'check-results/together-'+n+'.png',scale:'css'});
 const open=async(p)=>{
@@ -27,7 +34,7 @@ const state=async p=>p.evaluate(()=>[window.__crest?.ui.together.link?.state,
   document.querySelector('#content').innerText.slice(0,200),document.visibilityState,
   window.__crest?.ui.together.link?.media?.peerConnection?.iceConnectionState,
   window.__crest?.ui.together.match?.round.turn]);
-const wait=async(p,s)=>p.waitForFunction(value=>window.__crest.ui.together.link?.state===value,s,{timeout:23000});
+const wait=async(p,s)=>p.waitForFunction(value=>window.__crest.ui.together.link?.state===value,s,{timeout:36000});
 const codeFrom=async p=>readCode(await p.innerText('#pairNumber'));
 async function playThrough(pages){
   for(let turn=1;turn<12;turn++){
@@ -110,11 +117,20 @@ try{
   await open(b);
   await b.fill('#pairCode',code.slice(0,4).toLowerCase()+'-'+code.slice(4));
   await b.tap('#pairJoin button');
+  if(config?.relayURL&&!blockMedia){
+    await b.waitForFunction(()=>__crest.ui.together.link?.relay);
+    await shot(b,'relay-retry');
+  }
   await wait(a,'knock');await b.waitForSelector('#pairCheck');
   assert.equal(await a.innerText('#pairCheck'),await b.innerText('#pairCheck'));
   await shot(a,'accept');
   for(const p of pages){
     assert.equal(await p.evaluate(()=>!!__crest.ui.together.media),false);
+    // Let data through directly and prevent the first media PC from
+    // gathering candidates. A second call must keep the original approval.
+    if(blockMedia)await p.evaluate(()=>{
+      __crest.ui.together.link.peer.options.config={iceTransportPolicy:'relay',iceServers:[]};
+    });
   }
   await a.tap('[data-pair=accept]');
   await Promise.all(pages.map(async p=>{
@@ -127,6 +143,19 @@ try{
         source:v.srcObject.getTracks().every(t=>t.readyState==='live'),local:window.localTracks.map(t=>t.kind).sort()};
     });
     assert.deepEqual(media,{requests:0,remote:['audio','video'],source:true,local:['audio','video']});
+    if(config?.relayURL){
+      const routes=await p.evaluate(async()=>{
+        const {data,media}=__crest.ui.together.link;
+        return Promise.all([data,media].map(async c=>{
+          const stats=await c.peerConnection.getStats();
+          const pair=[...stats.values()].find(s=>s.type==='candidate-pair'&&s.nominated&&s.state==='succeeded');
+          return [pair.localCandidateId,pair.remoteCandidateId].map(id=>stats.get(id).candidateType);
+        }));
+      });
+      assert.deepEqual(routes,[blockMedia?['host','host']:['relay','relay'],['relay','relay']]);
+      assert.equal(await p.evaluate(()=>__crest.ui.together.link.retryMedia),blockMedia);
+      console.log('Verified data and media routes',routes);
+    }
   }));
   console.log('Both calls live over',cloud?'PeerJS Cloud':'local PeerServer');
   await b.evaluate(()=>{

@@ -13,7 +13,11 @@ const pairArt=()=>'<div class="pairArt">'+art('pose-wave')+art('heart')+art('pos
 const privacy=()=>'<p class="fine">'+tr('Only your Crests and game sounds are shared. Your microphone stays off.')+'</p>';
 const status={
   missing:'That code isn’t active. Ask for a new one.',
-  failed:'Couldn’t connect. Check both phones are online and try again.',
+  failed:'The connection was lost. Try joining again.',
+  offline:'This phone is offline. Reconnect and try again.',
+  signal:'Couldn’t reach the pairing service. Try again in a moment.',
+  route:'No route between the phones. Try the same Wi-Fi or a hotspot, then tap Join.',
+  media:'The gardens couldn’t start. Open Together on both phones and try a fresh code.',
   ended:'Call ended.',
   declined:'Your friend declined.',
   expired:'The code expired. Try a new one.',
@@ -77,7 +81,7 @@ export class Together{
   start(code=''){
     if(this.link)return;
     this.stopScan();
-    if(!navigator.onLine){this.menu('failed',code);return}
+    if(!navigator.onLine){this.menu('offline',code);return}
     const link=this.link=new GardenLink(
       (state,detail)=>{if(this.link===link)this.state(state,detail)},
       msg=>{if(this.link===link)this.message(msg)},
@@ -110,10 +114,10 @@ export class Together{
     }
     let html='';
     if(state==='code'){
-      html='<p>'+tr('Scan this with the other phone or enter the code in Together.')+'</p>'+
+      html='<p role="status">'+tr(detail==='retry'?'Still here! Tap Join again on the other phone.':'Scan this with the other phone or enter the code in Together.')+'</p>'+
         '<canvas id="pairQR" aria-hidden="true"></canvas>'+
         '<strong id="pairNumber" dir="ltr">'+link.code.slice(0,4)+' '+link.code.slice(4)+'</strong>'+
-        '<p class="fine">'+tr('Valid for 3 minutes. Only share it with a friend.')+'</p>';
+        '<p class="fine">'+tr('Only share this code with a friend.')+' <b id="pairTime"></b></p>';
     }else if(state==='waiting'||state==='knock'){
       const host=state==='knock';
       html=pairArt()+'<h3>'+tr(host?'A friend is here!':'Waiting for your friend…')+'</h3>';
@@ -124,10 +128,19 @@ export class Together{
         ui.audio.dial(false);ui.game.buzz();
       }
       html+=privacy();
-    }else html=pairArt()+'<p class="pairWait" role="status">'+tr('Connecting…')+'</p>';
+    }else{
+      const step=state==='opening'?'Opening a connection…':detail==='relay'?'Trying an encrypted relay…':
+        state==='sharing'?'Connecting the gardens…':'Connecting the phones…';
+      html=pairArt()+'<p class="pairWait" role="status">'+tr(step)+'</p>'+
+        '<p class="fine">'+tr('Keep both games open.')+
+        (detail==='relay'?'<br>'+tr('Metered can see network addresses, but can’t read the encrypted call.'):'')+'</p>';
+    }
     ui.content.innerHTML='<div class="pairPanel">'+html+'</div>';
     ui.dialog.scrollTop=0;
-    if(state==='code')showQR($('#pairQR'),link.code).catch(()=>link.end('failed'));
+    if(state==='code'){
+      this.countdown=null;
+      showQR($('#pairQR'),link.code).catch(()=>link.end('failed'));
+    }
   }
   scan(){
     const scanner=this.scanner=new CodeScanner();
@@ -161,6 +174,14 @@ export class Together{
     this.ui.hint(tr('Call ended.'),'heart');
   }
   frame(t){
+    if(this.link?.state==='code'){
+      const left=Math.max(0,Math.ceil((this.link.expires-Date.now())/1000));
+      if(left!==this.countdown){
+        this.countdown=left;
+        const label=$('#pairTime');
+        if(label)label.textContent=Math.floor(left/60)+':'+String(left%60).padStart(2,'0');
+      }
+    }
     if(!this.media)return;
     this.media.frame(t);
     this.match?.frame(t);

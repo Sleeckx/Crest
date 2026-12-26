@@ -10,7 +10,9 @@
 
 Try a wave, a new coat, a tickle or a bath. Drag your friend’s little garden out of the way, or tap it to see the whole scene. The red phone ends the call. Keep both games in the foreground during a call. Switching away ends sharing.
 
-Together uses the public PeerJS service to introduce the two browsers, then WebRTC carries the game animation, pet sounds and play events. You need internet on both phones. Network restrictions can prevent pairing. Share codes only with someone you know. WebRTC can reveal network addresses to the other device or use a relay. Crest sends a drawing of the garden and its sound effects. Microphones stay off. Camera images, menus, save files, background tracks and imported guitar audio stay local. QR scanning uses the back camera on request and stops when the scanner closes.
+Both phones need internet. The public PeerJS service introduces them. Crest tries a direct WebRTC connection first. If that stalls for about five seconds, the phones automatically try [Metered’s Open Relay](https://www.metered.ca/tools/openrelay/). Keep both games open. If the gardens stall after approval, Crest retries the media connection separately. If pairing fails before approval, you can tap **Join** again while the same code is active. If both routes are blocked, try connecting both phones to the same Wi-Fi or a personal hotspot.
+
+Share codes only with someone you know. WebRTC encrypts the call between the phones. The other phone and connection services can see network addresses. When used, the relay sees traffic timing and volume, but cannot read the encrypted stream. Crest shares only a drawing of the garden, game sounds and play events. Microphones stay off. Camera images, menus, save files, background tracks and imported guitar audio stay local. QR scanning uses the back camera on request and stops when the scanner closes.
 
 ### Star Relay
 
@@ -109,6 +111,7 @@ Use Node.js 24 and run `npm ci`, then `npm test`. The unbundled game lives in `s
 - `npm run check:bath` washes, styles and rinses with touch input in all three languages, including tool toggles, local foam, simultaneous tickles and stopping the water sound on release, cancellation or opening the camera.
 - `npm run check:phone` checks the Call tile in three languages, shuffled friends across a reload, both sides of the conversation, rotation, hang-ups and touch reactions in offline Chrome.
 - `npm run check:together` pairs two mobile Chrome contexts using a local PeerServer and real WebRTC. It checks QR and code entry, audio, rotation, a full match and cleanup. Set `CLOUD=yes` to use the public PeerJS service instead.
+- To test TURN in isolation, set `CREST_TEST_TURN` to a local test relay URL, e.g. `turn:127.0.0.1:34794?transport=tcp`, with the documented public Open Relay static-auth test value configured on that loopback server. This blocks the initial path and checks the selected candidate pairs on both phones. Add `CREST_TEST_MEDIA=1` to block only the first media attempt. These overrides are confined to test builds.
 - `npm run check:contact` tests petting and playing at the same time, spontaneous chatter and snack placement against the rendered lips in Chrome.
 - `npm run check:treats` checks queued treats, distinct calls and lip movements with the music off in offline Chrome.
 - `npm run check:feet` checks that the feet stay connected and match the touch targets across 64 phone poses. Use `LEVEL=6 npm run check:feet` for the lightest graphics setting.

@@ -28,17 +28,27 @@ Or enter their code|Of vul de code van je vriendje in|Ou introduz o código do t
 Join|Meedoen|Entrar
 Only your Crests and game sounds are shared. Your microphone stays off.|Je deelt alleen jullie Crests en spelgeluiden. Je microfoon blijft uit.|Só partilham os vossos Crests e os sons do jogo. O microfone fica desligado.
 Scan this with the other phone or enter the code in Together.|Scan dit met de andere telefoon of voer de code in bij Samen.|Lê o QR com o outro telemóvel ou introduz o código em Juntos.
-Valid for 3 minutes. Only share it with a friend.|3 minuten geldig. Deel de code alleen met een vriendje.|Válido durante 3 minutos. Partilha-o apenas com um amigo.
+Only share this code with a friend.|Deel de code alleen met een vriendje.|Partilha o código apenas com um amigo.
+Still here! Tap Join again on the other phone.|Ik ben er nog! Tik op de andere telefoon weer op Meedoen.|Ainda cá estou! Toca outra vez em Entrar no outro telemóvel.
 A friend is here!|Er is een vriendje!|Chegou um amigo!
 Waiting for your friend…|Wachten op je vriendje…|À espera do teu amigo…
 Check that these four characters match on both phones.|Controleer of deze vier tekens op beide telefoons gelijk zijn.|Confirma se estes quatro caracteres são iguais nos dois telemóveis.
 Decline|Weigeren|Recusar
 Let them in|Toelaten|Aceitar
-Connecting…|Verbinden…|A estabelecer ligação…
+Opening a connection…|Verbinding maken…|A iniciar a ligação…
+Connecting the phones…|Telefoons verbinden…|A ligar os telemóveis…
+Connecting the gardens…|Tuinen verbinden…|A ligar os jardins…
+Trying an encrypted relay…|Versleutelde omweg proberen…|A tentar uma ligação indireta encriptada…
+Metered can see network addresses, but can’t read the encrypted call.|Metered ziet netwerkadressen, maar kan het versleutelde gesprek niet volgen.|A Metered vê os endereços de rede, mas não consegue aceder ao conteúdo da chamada encriptada.
+Keep both games open.|Laat het spel op beide telefoons open.|Mantém o jogo aberto nos dois telemóveis.
 Centre the QR code in the square.|Houd de QR-code midden in het vak.|Centra o código QR no quadrado.
 Enter code|Code invoeren|Introduzir código
 That code isn’t active. Ask for a new one.|Die code is niet actief. Vraag een nieuwe.|Esse código já não está ativo. Pede outro.
-Couldn’t connect. Check both phones are online and try again.|Verbinden lukt niet. Controleer of beide telefoons online zijn en probeer opnieuw.|Não foi possível estabelecer ligação. Confirma se os dois telemóveis têm Internet e tenta de novo.
+The connection was lost. Try joining again.|De verbinding is verbroken. Probeer opnieuw mee te doen.|A ligação foi interrompida. Tenta entrar outra vez.
+This phone is offline. Reconnect and try again.|Deze telefoon is offline. Maak verbinding en probeer het opnieuw.|Este telemóvel está sem Internet. Volta a ligar-te e tenta de novo.
+Couldn’t reach the pairing service. Try again in a moment.|De koppelservice is niet bereikbaar. Probeer het zo nog eens.|Não foi possível contactar o serviço de emparelhamento. Tenta novamente daqui a pouco.
+No route between the phones. Try the same Wi-Fi or a hotspot, then tap Join.|De telefoons vinden elkaar niet. Probeer dezelfde wifi of een hotspot en tik op Meedoen.|Não foi possível ligar os telemóveis. Usem a mesma rede Wi-Fi ou um ponto de acesso e toca em Entrar.
+The gardens couldn’t start. Open Together on both phones and try a fresh code.|De tuinen konden niet starten. Open Samen op beide telefoons en probeer een nieuwe code.|Não foi possível abrir os jardins. Abram Juntos nos dois telemóveis e experimentem um novo código.
 Your friend declined.|Je vriendje heeft geweigerd.|O teu amigo recusou.
 The code expired. Try a new one.|De code is verlopen. Probeer een nieuwe.|O código expirou. Experimenta um novo.
 Camera unavailable. Enter the code instead.|Camera niet beschikbaar. Vul de code in.|A câmara não está disponível. Introduz o código.

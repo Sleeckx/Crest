@@ -1,5 +1,6 @@
 # Crest’s to-do list
 
+- [x] Retry Together through an encrypted relay when Wi-Fi and mobile data cannot connect directly. Keep the code usable after a failed attempt.
 - [x] Pair two phones via PeerJS with an expiring QR or typed code and host approval. Share live gardens and pet sounds.
 - [x] Play Star Relay in the call with alternating throws and catches, changing wind, shared hearts, team upgrades and rematches.
 
