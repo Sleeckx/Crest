@@ -433,21 +433,36 @@ function jamPose(p,state,t){
     p.air+=.093*flair*(1-bounce);
     p.tilt+=pop*side*.101;
   }else if(song==='rock'){
-    const a=guitarTarget(b,j.pluck),riff=a.solo;
-    const solo=rise(b%16,8.514,10.38,13.156,15.791);
+    const a=guitarTarget(b,j.pluck,j.chart),riff=a.solo;
+    // Watch the chord changes. On a long phrase Crest closes both eyes,
+    // lifts the chin, then finds the fretboard again before the next bar.
+    const nod=cos(TAU*(b-.094)),rock=sin(b*PI*.5-.38);
+    const feel=rise(b%16,6.69,7.88,10.32,11.86);
+    const lift=max(feel*.74,riff);
+    const shut=max(rise(b%16,7.27,7.81,9.43,10.04),ramp(.69,.931,riff));
+    const crowd=ramp(.036,.542,max(joy,echo)),focus=1-crowd;
+    const glance=rise(b%8,4.41,5.08,5.75,6.59);
     stand(p,1,b*PI,.266);
     p.feet[0][0]-=.111;p.feet[1][0]+=.09;
     p.air+=.112*j.rockBounce*max(0,1-bounce);
-    p.tilt=.115*dance+.147*riff+.123*solo-.087*j.rockBounce;
-    p.turn=.103*sin(PI*b*.5);p.bend=.065*dance;
-    p.pitch=.073*bounce-.119*riff+.063*solo;
-    p.gazeY=mix(-.43,.418,riff);p.gazeX=.36+.253*dance;
-    squeeze(p,.044*bounce+.019*energy);
+    p.tilt=.078*dance+.143*lift+.04*rock-.072*j.rockBounce;
+    p.turn=.123*focus*(1-lift)-.068*lift+.063*rock;
+    p.bend=.049*dance+.018*rock;
+    p.pitch=.092*nod+.085*focus-.235*lift;
+    p.gazeX=focus*mix(.72+.18*(a.fret-1.11),-.397,glance)*(1-lift);
+    p.gazeY=focus*mix(-.795+.079*nod,.36,lift);
+    p.open=(1-.064*focus)*(1-shut*focus);
+    p.arch=mix(-.89,1,crowd);
+    p.glint*=1-.076*focus;
+    squeeze(p,.035*nod+.017*energy);
     p.guitar=a;
     // Get the elbows clear first, then bring the guitar up between the paws.
     a.reach=ramp(0,.315,b);
     p.instrumentScale=ramp(.315,.665,b);
-    p.mouth=.52+.19*sin(b*PI)+.17*riff;p.blush+=.18;
+    p.smile=mix(.36+.389*lift+.058*rock,1,crowd);
+    p.wide=mix(.715+.086*lift,1,crowd);
+    p.mouth=mix(.024+.017*nod+.089*lift,.68,crowd);
+    p.blush+=.118*lift+.17*crowd;
   }else{
     stand(p,.984,b*PI,.196);
     p.bodyY+=.042;p.turn=.113*dance;p.tilt=.069*dance-.089*side*pop;
@@ -462,9 +477,10 @@ function jamPose(p,state,t){
     p.instrumentScale=beatIntro(b);
   }
   p.beat=clamp(.5+.5*bounce);
-  if(grin>.013)smile(p,ramp(.054,.714,grin),.951);
+  const reaction=song==='rock'?max(joy,echo):grin;
+  if(reaction>.013)smile(p,ramp(.054,.714,reaction),song==='rock'?.763:.951);
   p.blush+=.338*energy+.199*pop;p.glint+=.177*energy;
-  p.mouth+=.119*energy;p.tongue=.43*delighted;
+  p.mouth+=.119*energy;p.tongue=.43*(song==='rock'?reaction:delighted);
   if(song!=='drumset')p.gazeX=mix(p.gazeX,side*.723,pop*.721);
 }
 

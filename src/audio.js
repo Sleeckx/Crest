@@ -1,6 +1,7 @@
 import {clamp,rand} from './math.js';
 import {phrases,pronounce,laughs,treatVoices} from './chirp.js';
 import {tracks,songs,bpm} from './jam.js';
+import {guitarChart,readGuitar,guitarKey,maxGuitarBytes} from './guitar.js';
 import {vocalSongs,vowels,pitchAt} from './singing.js';
 const samples=__CLIPS__;
 const isLaugh=name=>Object.hasOwn(laughs,name);
@@ -12,6 +13,37 @@ export class Sound {
     this.decoding=new Map();this.buffers=new Map();this.loops=new Map();this.desired=new Map();
     this.lastVoice=-10;this.lastPop=-10;this.song='dance';this.sequence=0;
     this.voices=new Set();this.voiceOrder=0;this.lastEffects=new Map();this.singOrder=0;
+    this.bundledGuitar=readGuitar(samples.rock);
+    this.guitar=this.bundledGuitar;
+    try{
+      const data=localStorage.getItem(guitarKey);
+      if(data&&data.length<=Math.ceil(maxGuitarBytes/3)*4){
+        const local=readGuitar(data);
+        if(local.chart)this.guitar=local;
+      }
+    }catch{} // A single-file game also works when storage is disabled.
+  }
+  async setGuitar(file){
+    let guitar=this.bundledGuitar,buffer;
+    if(file){
+      if(!file.size||file.size>maxGuitarBytes)return false;
+      const bytes=new Uint8Array(await file.arrayBuffer());
+      const chart=guitarChart(bytes);
+      if(!chart)return false;
+      const sample=bytes.toBase64();
+      buffer=await this.ctx.decodeAudioData(bytes.buffer).catch(()=>null);
+      if(!buffer||Math.abs(buffer.duration-chart.beats*60/chart.bpm)>.08)return false;
+      localStorage.setItem(guitarKey,sample);
+      guitar={sample,chart};
+    }else localStorage.removeItem(guitarKey);
+    this.guitar=guitar;
+    this.buffers.delete('rock');this.decoding.delete('rock');
+    if(this.mode==='performance'&&this.song==='rock'){
+      if(buffer&&this.music)this.buffers.set('rock',Promise.resolve(buffer));
+      this.desired.delete('music');
+      this.setScene('performance',true);
+    }
+    return true;
   }
   unlock() {
     if(this.pause)return;
@@ -38,10 +70,10 @@ export class Sound {
       // Several quick skips can circle back to an unfinished decode.
       // Share it instead of decoding another copy of a whole backing track.
       if(!this.decoding.has(name)){
-        const sample=samples[name];
+        const sample=name==='rock'?this.guitar.sample:samples[name];
         const bytes=Uint8Array.fromBase64(sample.slice(sample.indexOf(',')+1));
         const ready=this.ctx.decodeAudioData(bytes.buffer).catch(()=>null)
-          .finally(()=>this.decoding.delete(name));
+          .finally(()=>{if(this.decoding.get(name)===ready)this.decoding.delete(name)});
         this.decoding.set(name,ready);
       }
       this.buffers.set(name,this.decoding.get(name));
@@ -218,9 +250,13 @@ export class Sound {
     g.gain.value=0;g.gain.setTargetAtTime(volume,c.currentTime,attack);
     const start=c.currentTime;
     if(songs.includes(name))offset+=start-requested;
-    // Chrome can round a resampled loop by a frame. Align each repeat to
-    // exactly eight bars so the vocal stays in step after many encores.
+    // Chrome can round a resampled loop by a frame. Match its musical
+    // length so the voice and pick stay in step over successive encores.
     if(vocalSongs.includes(name))src.playbackRate.value=buffer.duration*bpm[name]/(32*60);
+    if(name==='rock'){
+      const chart=this.guitar.chart;
+      src.playbackRate.value=buffer.duration*(chart?.bpm||bpm.rock)/((chart?.beats||96)*60);
+    }
     src.start(start,(offset*src.playbackRate.value)%buffer.duration);
     this.loops.set(name,{src,g,start,offset,request,stream});
   }

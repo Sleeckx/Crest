@@ -1,5 +1,7 @@
 # Crest’s to-do list
 
+- [x] Watch the fretboard, lean back into a guitar solo and grin when the player joins in.
+- [x] Let a local guitar track carry pick and fret timing through repeated loops and offline launches.
 - [x] Turn the phone either way for landscape play and selfies, including sideways selfies with portrait lock.
 - [x] Join a solo or family selfie, find open space around faces and strike a pose for the shutter.
 - [x] Keep Crest animated from camera startup through the countdown and photo review.

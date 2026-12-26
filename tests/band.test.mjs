@@ -293,6 +293,33 @@ function guitarPaw(p,prop,i){
   return local;
 }
 
+test('Crest concentrates on the frets, leans into the lead, then grins when a friend joins',()=>{
+  const {draw,g,fx}=setup('rock');
+  g.animator.nextBlink=Infinity;
+  // A new player's first dance badge has its own one-off confetti.
+  g.memory.dances=1;
+  let frames=0;
+  const to=beat=>{
+    while(frames<Math.round(beat*60/g.jam.tempo)){draw(1/60);frames++}
+    return g.pose;
+  };
+  const focus=to(2.12);
+  assert.ok(focus.open>.8&&focus.gazeX>.55&&focus.gazeY<-.55);
+  assert.ok(focus.mouth<.12&&focus.pitch>.12);
+  assert.ok(to(5.32).gazeX<-.3);
+  const lead=to(66.5);
+  assert.ok(lead.open<.1&&lead.arch<-.6&&lead.pitch<-.15);
+  assert.ok(lead.mouth<.2);
+  assert.equal(g.jam.lastCheer,-8);
+  assert.ok(!fx.some(([name])=>name==='star'||name==='paper'));
+  g.jam.input(1.11,1.25);
+  const joy=to(66.75);
+  assert.ok(joy.mouth>.55&&joy.arch>.6);
+  assert.ok(fx.some(([name])=>name==='heart'));
+  const settled=to(70.3);
+  assert.ok(settled.open>.78&&settled.mouth<.15&&settled.gazeY<-.4);
+});
+
 test('both paws track the rendered guitar through the solo, every string crossing and the 40 second seam',()=>{
   const {draw,g}=setup('rock');
   let edge=0,crossings=0,previous;

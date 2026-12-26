@@ -1,4 +1,5 @@
 import {clamp,max,min,abs,rand,PI,TAU,sin,cos,ramp,bell,mix,damp} from './math.js';
+import {guitarPhrase} from './guitar.js';
 import {Singer,vocalSongs} from './singing.js';
 import {kit,Drummer,padAt} from './drums.js';
 export const playlists={dance:['dance','techno','rock','drumset'],sing:vocalSongs};
@@ -15,17 +16,18 @@ export const beatIntro=(beat)=>ramp(.01,.32,beat);
 const frets=[7,7,9,7,5,5,8,7,7,9,9,7,8,8,5,5];
 const fretAt=n=>.435+.097*frets[(n+frets.length)%frets.length]+.049;
 export const pickDelay=.053;
-export function guitarTarget(beat,pluck){
-  const solo=bell((beat+58)%96,48,7); // Peak at beat 86, wrapping into the next loop.
+export function guitarTarget(beat,pluck,chart){
+  const phrase=chart&&guitarPhrase(beat,chart);
+  const solo=phrase?.solo??max(bell(beat%96,66,2.77),bell(beat%96,76,3.8));
   const age=pluck?(beat-pluck.beat)/pluck.tempo:Infinity;
   const lift=pluck?mix(pluck.lift,1,ramp(0,.129,age))*(1-ramp(.19,.396,age)):0;
   const angle=.294+.039*sin(PI*beat+.34)+.034*sin(beat*PI*.5)+.154*solo+.036*lift;
   const x=-.459+.025*sin(beat*PI),y=.603+.036*cos(beat*TAU)+.048*lift;
   const pos=Math.floor(beat),w=ramp(.54,.91,beat-pos);
-  const home=mix(fretAt(pos),fretAt(pos+1),w)-.186*solo;
+  const home=phrase?.fret??(mix(fretAt(pos),fretAt(pos+1),w)-.186*solo);
   const fret=pluck?mix(mix(pluck.oldFret,pluck.fret,ramp(0,.097,age)),home,ramp(.194,.412,age)):home;
   const pick=.119+.028*cos(PI*beat);
-  let stroke=-.139*sin(TAU*beat)-.012*solo;
+  let stroke=phrase?.stroke??(-.139*sin(TAU*beat)-.012*solo);
   if(age<.268){
     const sweep=age<pickDelay?pluck.start*(1-ramp(0,pickDelay,age)):
       pluck.end*ramp(pickDelay,.131,age);
@@ -47,7 +49,8 @@ function slotFor(g,x,y) {
 export class Jam {
   constructor(game,song){
     this.g=game;this.song=songs.includes(song)?song:songs[0];
-    this.tempo=bpm[this.song]/60;this.beat=0;
+    this.chart=this.song==='rock'?game.sound.guitar?.chart:null;
+    this.tempo=(this.chart?.bpm||bpm[this.song])/60;this.beat=0;
     this.notes=[];this.answers=[];this.lastInput=-4;this.lastHit=-4;this.lastFlash=-4;
     this.pulses=[0,0,0,0,0];this.side=1;this.energy=0;this.joy=0;
     this.section=0;this.lastCheer=-8;this.count=0;this.output=0;this.echo=0;
@@ -82,7 +85,7 @@ export class Jam {
     }else if(song==='rock'){
       const beat=max(this.beat,(s.songTime()??0)*this.tempo);
       if(this.pluck&&(beat-this.pluck.beat)/this.tempo<.077)return false;
-      const a=guitarTarget(beat,this.pluck);
+      const a=guitarTarget(beat,this.pluck,this.chart);
       const end=a.stroke>0?-.145:.145;
       this.pluck={beat,tempo:this.tempo,start:a.stroke,end,fret:.435+.097*(5+i)+.049,oldFret:a.fret,lift:a.lift};
       s.clip(i>1?'strum':'chunk',.218*strength,i>1?.899:1.006,'fx',pickDelay);
@@ -146,7 +149,7 @@ export class Jam {
     this.joy=max(0,this.joy-dt*.986);this.echo=max(0,this.echo-dt*2.69);
     this.flair=max(0,this.flair-dt*.932);
     if(this.song==='rock'){
-      const hop=max(g.flourish,this.echo,1.18*this.flair);
+      const hop=max(g.flourish,this.echo);
       this.rockBounce=damp(this.rockBounce,hop,17,dt);
     }
     for(let i=0;i<5;i++)this.pulses[i]=max(0,this.pulses[i]-dt*3.71);
@@ -183,10 +186,10 @@ export class Jam {
       if(beat%8===0){
         this.section++;
         if(beat===8)g.award(4,v=>{if(!this.singer)v.dances++});
-        if(beat%16===0||this.energy>.57)g.fx.spawn('paper',g.shownX,1.912,11);
+        if((beat%16===0&&this.song!=='rock')||this.energy>.57)g.fx.spawn('paper',g.shownX,1.912,11);
       }
     }
-    if(b>=this.nextFlair){
+    if(this.song!=='rock'&&b>=this.nextFlair){
       this.nextFlair+=Math.random()<.54?8:16;
       this.flair=1;
       if(b-this.lastInput>5&&b-this.lastCheer>16&&!g.events.panel?.()){

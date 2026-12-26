@@ -1,4 +1,5 @@
 import {chromium} from 'playwright';
+import {taggedGuitar} from './guitar-fixture.mjs';
 import fs from 'node:fs/promises';
 import sharp from 'sharp';
 import {resolve} from 'node:path';
@@ -130,6 +131,29 @@ try {
   assert.equal(await app.innerText('#getCrest b'),'Crest is installed');
   await app.screenshot({path:'check-results/pwa-installed.png'});
   console.log('Verified offline installed app with shared local progress.');
+  const choose=async buffer=>{
+    const [chooser]=await Promise.all([app.waitForEvent('filechooser'),app.tap('[data-do=guitarFile]')]);
+    await chooser.setFiles({name:'guitar.mp3',mimeType:'audio/mpeg',buffer});
+  };
+  const stock=await fs.readFile('public/sounds/rock.mp3');
+  await choose(stock);
+  await app.waitForFunction(()=>document.querySelector('#guitarStatus').textContent.includes('guitar cues'));
+  assert.equal(await app.evaluate(()=>localStorage.getItem('crest.guitar.v1')),null);
+  await choose(taggedGuitar(stock));
+  await app.waitForFunction(()=>document.querySelector('#guitarTitle').textContent.startsWith('Studio'));
+  await app.reload();
+  await app.locator('body[data-ready=true]').waitFor();
+  await hasMenu(app);await app.tap('[data-do=dance]');
+  assert.equal(await app.textContent('[data-choice=rock] span'),'Studio');
+  await app.tap('[data-choice=rock]');
+  assert.equal(await app.textContent('#trackTitle'),'Studio');
+  await hasMenu(app);await app.tap('[data-do=settings]');
+  await app.tap('[data-do=guitarFile]');
+  await app.waitForFunction(()=>document.querySelector('#trackTitle').textContent==='Hard Rock');
+  assert.equal(await app.evaluate(()=>localStorage.getItem('crest.guitar.v1')),null);
+  await app.tap('#dialog .dismiss');await app.tap('[data-do=endPerformance]');
+  await hasMenu(app);await app.tap('[data-do=settings]');
+  console.log('Offline guitar import, validation, relaunch and reset during playback verified.');
   await app.tap('[data-option=music]');
   await app.tap('#dialog .dismiss');
   assert.equal(await app.evaluate(()=>JSON.parse(localStorage.getItem('crest.memories.v1')).coat),'wisteria');

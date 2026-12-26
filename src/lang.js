@@ -173,6 +173,13 @@ Hold for a cuddle|Houd vast voor een knuffel|Mantém o dedo no ecrã para um abr
 Tap a paw for a high five|Tik op een pootje voor een high five|Toca na patinha para dar mais cinco!
 Rub to pet or drag up to lift|Aai of sleep omhoog om op te tillen|Faz-me festinhas ou arrasta-me para cima
 Music|Muziek|Música
+Guitar track|Gitaarmuziek|Faixa de guitarra
+Choose a Crest guitar MP3|Kies een gitaar-mp3 voor Crest|Escolhe um MP3 de guitarra do Crest
+{0} · On this device|{0} · Op dit toestel|{0} · Neste dispositivo
+Choose|Kiezen|Escolher
+Reset|Herstel|Repor
+Choose a Crest MP3 with guitar cues.|Kies een Crest-mp3 met gitaarinstructies.|Escolhe um MP3 do Crest com indicações de guitarra.
+Couldn’t save the track on this device.|Het nummer kon niet op dit toestel worden opgeslagen.|Não foi possível guardar a faixa neste dispositivo.
 Background music, dancing and singing|Achtergrondmuziek, dansen en zingen|Música de fundo, dança e canto
 Tilt & shake|Kantelen en schudden|Inclinar e abanar
 Tilt to slide or roll the ball. Turn upside down for a back roll. Shake gently for stars and giggles.|Kantel om te glijden of de bal te rollen. Houd je telefoon ondersteboven en Crest rolt op zijn rug. Schud zachtjes voor sterretjes en gegiechel.|Inclina o telemóvel para o Crest deslizar ou para fazeres rolar a bola. Vira-o de pernas para o ar e o Crest deita-se de costas. Abana-o de leve para veres estrelinhas e ouvires o Crest rir.

@@ -313,7 +313,7 @@ export class UI {
     this.singHint.textContent=tr(modes.sing[0]);
     if(g.singing)this.singAlong();
     if(g.performing){
-      const title=tr(labels[g.jam.song]);
+      const title=g.jam.chart?.title||tr(labels[g.jam.song]);
       $('#trackTitle').textContent=title;
       const picker=this.player.querySelector('[data-do=pickSong]');
       picker.title=tr('Pick a song');
@@ -410,6 +410,8 @@ export class UI {
       const art=key==='tricks'?'pose-'+id:pictures[id]||id;
       return tile(id,art,true);
     }).join('');
+    if(key==='dance'&&this.audio.guitar.chart)
+      choices.querySelector('[data-choice=rock] span').textContent=this.audio.guitar.chart.title;
     this.resize();
     if(this.trigger?.matches(':focus-visible'))choices.querySelector('button').focus({preventScroll:true});
   }
@@ -475,6 +477,10 @@ export class UI {
       settings.filter(([id])=>id!=='light'||hardware.hasLight||hardware.hasProximity).map(([id,label,desc,ico])=>{
       const off=id==='motion'&&!hardware.hasMotion||id==='haptics'&&!hardware.hasHaptics||id==='awake'&&!this.awake.api;
       return '<button class="setting" data-option="'+id+'" role="switch" '+(off?'disabled':'')+' aria-label="'+tr(label)+'"><span class="glyph">'+icon(ico)+'</span><span class="label">'+tr(label)+'<small>' +tr(off?'Unavailable on this device':desc)+'</small></span><i class="switch"></i></button>'+
+        (id==='music'?'<div class="line guitarTrack"><span class="glyph">'+songIcon('rock')+'</span>'+
+          '<span class="label">'+tr('Guitar track')+'<small id="guitarTitle"></small></span>'+
+          '<button class="tiny" data-do="guitarFile"></button><input id="guitarFile" type="file" accept=".mp3,audio/mpeg" hidden></div>'+
+          '<small role="status" id="guitarStatus"></small>':'')+
         (id==='motion'?'<div class="calibration" id="calibration" hidden><small></small><button class="tiny" data-do="recenter">Recenter</button></div>':'');
     }).join('')+
       '<button class="line" data-do="phrases"><span class="glyph">'+icon('speak')+'</span><span class="label">'+tr('Alien phrasebook')+'</span><span class="arrow">'+icon('arrow')+'</span></button>'+
@@ -482,8 +488,32 @@ export class UI {
       '<button class="line" data-do="profile"><span class="glyph">'+icon('heart')+'</span><span class="label">'+tr('Profile & stickers')+'</span><span class="arrow">'+icon('arrow')+'</span></button>'+
       '<p class="fine">'+tr(this.saved?'Progress stays on this device.':'Storage is blocked. This visit won’t be saved.')+'</p>';
     $('#language').addEventListener('change',e=>this.setLanguage(e.target.value));
+    this.guitarSetting();
+    $('#guitarFile').onchange=e=>{
+      const file=e.target.files[0];
+      if(file)this.changeGuitar(file);
+      e.target.value='';
+    };
     this.install?.settings();
     this.refreshSwitches();
+  }
+  guitarSetting(){
+    const a=this.audio,local=a.guitar!==a.bundledGuitar;
+    $('#guitarTitle').textContent=local?tr('{0} · On this device',a.guitar.chart.title):
+      a.guitar.chart?.title||tr('Choose a Crest guitar MP3');
+    $('[data-do=guitarFile]').textContent=tr(local?'Reset':'Choose');
+  }
+  async changeGuitar(file){
+    const button=$('[data-do=guitarFile]'),status=$('#guitarStatus');
+    button.disabled=true;status.textContent='';
+    try{
+      if(!await this.audio.setGuitar(file)){
+        status.textContent=tr('Choose a Crest MP3 with guitar cues.');return;
+      }
+      if(this.game.jam?.song==='rock')this.game.changeSong(0);
+      if(this.page==='settings')this.guitarSetting();
+    }catch{status.textContent=tr('Couldn’t save the track on this device.')}
+    finally{button.disabled=false}
   }
   refreshAwake(){
     const el=$('[data-option="awake"] small');if(!el)return;
@@ -565,6 +595,11 @@ export class UI {
       this.controls(!this.showing);this.game.buzz(0);return;
     }
     if(key==='close'){this.close();return}
+    if(key==='guitarFile'){
+      if(this.audio.guitar===this.audio.bundledGuitar)$('#guitarFile').click();
+      else this.changeGuitar(null);
+      return;
+    }
     if(key==='recenter'){
       if(this.senses.status==='active'){
         this.senses.motion.calibrate();this.game.buzz();el.textContent=tr('Done');

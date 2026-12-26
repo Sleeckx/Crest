@@ -133,7 +133,10 @@ body.sleeping .tile[aria-pressed=true]{background:#fff5be}
 .setting .glyph svg,.line .glyph svg{width:25px}
 .setting .label,.line .label{flex:1}
 .setting small,.line small{font-weight:400;font-size:14px;color:#7e5667;line-height:1.21;display:block;margin:2px 0}
-.setting{padding-block:10px}
+.setting,.guitarTrack{padding-block:10px}
+.guitarTrack .label{min-width:0;overflow-wrap:anywhere}
+.guitarTrack .tiny{min-height:44px}
+#guitarStatus:not(:empty){display:block;padding:8px 0;color:#a42e56;font-size:15px}
 .setting[disabled]{opacity:.64;cursor:default}
 .switch{display:flex;align-items:center;width:50px;height:30px;background:#decdd1;border-radius:32px;padding:4px;box-shadow:inset 0 2px 1px #7f48561a;transition:background .22s}
 .switch::after{content:'';width:22px;height:22px;background:#fff;border-radius:50%;box-shadow:0 1.6px 3px #7c526545;transition:transform .204s var(--spring)}

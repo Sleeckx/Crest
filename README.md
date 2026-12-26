@@ -54,7 +54,9 @@ Tap Crest’s name and then the portrait to save a square PNG. The installed ver
 
 Choose **Paw → Sing** for Milu Pop, Space Funk or Star Swing. Crest sings in a little alien language. Hold a syllable to sing a long note, then slide to another to join them. Pause after two or more notes to hear Crest sing the rhythm back. The pitches follow the backing chords, including across long holds and replies. A quiet instrumental line doubles the melody an octave lower. Singing uses touch and never needs microphone access. Choose **Paw → Dance** for Candy Pop, Techno, Hard Rock or a drum solo. You can join in by tapping or swiping during any song.
 
-In **Hard Rock**, tap or swipe to strum with Crest. Watch one paw change frets as the other sweeps across the strings.
+In **Hard Rock**, watch Crest follow the fretting paw, nod to the beat and lean back with closed eyes for the solo. Tap or swipe to strum together and get a grin.
+
+To play a private arrangement, use **Paw → Settings → Guitar track → Choose** and select a Crest MP3 with embedded guitar cues. It replaces Hard Rock in **Paw → Dance**. The song and its timing stay on this device and work offline. Choose **Reset** next to the song to remove your copy and restore the built-in track. Ordinary MP3s don’t include the timing for Crest’s paws.
 
 In **Drum solo**, tap either cymbal, the blue snare, the purple tom or the star on the bass drum. Try two thumbs at once. Crest holds each stick two-thirds of the way down from the pink tip, angles the tips inward when reaching for the cymbals and uses a foot pedal for the bass drum.
 
