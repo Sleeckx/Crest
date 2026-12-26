@@ -87,9 +87,9 @@ function cups(c,g,s,art){
     sticker(c,art.cup,x,s.py(cup.y),size,cup.angle);
   }
 }
-export function playView(c,g,s,art){
+export function playView(c,g,s,art,photo=false){
   const p=g.play;if(!p)return;
-  if(p.mode==='bath')bathView(c,g,s,art);
+  if(p.mode==='bath')bathView(c,g,s,art,photo);
   if(p.mode==='flies')fireflies(c,g,s,art);
   if(p.mode==='cups')cups(c,g,s,art);
   if(p.mode==='echo')drums(c,g,s,art);

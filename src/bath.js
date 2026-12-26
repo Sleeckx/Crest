@@ -112,7 +112,8 @@ export class Bath {
     for(let i=0;i<5;i++)this.blob(rand(-.467,.467),2.325,true);
   }
   blob(x,y,small=false){
-    if(this.bubbles.length>=(this.g.calm?6:15))return;
+    const capacity=this.g.calm?6:Math.ceil(5+10*(this.g.fx.density??1));
+    if(this.bubbles.length>=capacity)return;
     this.bubbles.push({x,y,vx:rand(-.321,.321),vy:rand(.318,.665),phase:rand(0,6.28),
       age:0,life:rand(1.47,3.74),r:small?rand(.043,.123):rand(.078,.209)});
   }
@@ -191,7 +192,10 @@ export class Bath {
     if(this.ready&&this.tool!=='rinse')this.styleHair(1);
   }
   spray(x,y,count){
-    for(let i=0;i<count&&this.drops.length<(this.g.calm?10:43);i++){
+    const density=this.g.fx.density??1;
+    const limit=this.g.calm?10:Math.ceil(43*density);
+    const amount=Math.ceil(count*density);
+    for(let i=0;i<amount&&this.drops.length<limit;i++){
       this.drops.push({x,y,vx:rand(-1.72,1.72),vy:rand(.664,2.816),r:rand(.019,.051),age:0});
     }
   }

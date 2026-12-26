@@ -8,7 +8,7 @@ const executablePath=process.env.CHROME||'/usr/bin/chromium';
 const file=process.env.BENCH_FILE||'build/test.html';
 const label=process.env.BENCH_LABEL||'phone';
 const rate=Number(process.env.CPU_RATE||3);
-const modes=(process.env.BENCH_MODES||'idle ball bubbles dance drumset rock techno sing menu').split(' ');
+const modes=(process.env.BENCH_MODES||'idle ball bubbles bath dance drumset rock techno sing menu').split(' ');
 const browser=await chromium.launch({executablePath,args:['--enable-unsafe-swiftshader']});
 const errors=[];
 try {
@@ -54,7 +54,7 @@ try {
   console.log('Benchmark',label,browser.version(),rate+'x CPU slowdown',JSON.stringify(initial));
   const results={initial,modes:{}};
   for(const name of modes){
-    const data=await page.evaluate(async ({name,interactive})=>{
+    const data=await page.evaluate(async ({name,interactive,play})=>{
       const {game:g,scene:s,stage,ui}=__crest;
       if(g.gameActive)g.endGame();
       ui.close(false);ui.controls(false);
@@ -63,6 +63,12 @@ try {
       else if(['dance','rock','drumset','techno'].includes(name))g.act('dance',{song:name});
       else if(['sing','groove','skip'].includes(name))g.act('sing',{song:name});
       else if(name!=='idle')g.startGame(name);
+      if(play&&name==='bath'){
+        const b=g.play.extra;
+        b.down(-.94,-1,'wash');
+        for(const x of [-.61,.62,-.51,.49])b.drag(x,1.617);
+        b.up();b.choose('style');
+      }
       const frame=()=>new Promise(r=>requestAnimationFrame(r));
       const init=await frame();
       let t=init,count=0;
@@ -75,6 +81,13 @@ try {
         if(interactive&&g.performing&&t>=next){
           g.jam.input([-.9,.41,.88,-.33,0][beat++%5],.835);
           next=t+355;
+        }
+        if(play&&name==='bath'&&t>=next){
+          const bath=g.play.extra;
+          if(beat===0)bath.duck();
+          else if(beat<3)bath.choose('style');
+          else if(beat===3)bath.choose('rinse');
+          beat++;next=t+369;
         }
         const prev=t;t=await frame();
         stats.delta.push(t-prev);
@@ -94,7 +107,7 @@ try {
         pixelCount:px(s.glass)+px(s.bgCanvas)+px(s.fxCanvas),
         pet:s.glass.width,bg:s.bgCanvas.width,quality:s.quality?.level,score:g.score
       }
-    },{name,interactive:process.env.BENCH_MUSIC==='1'});
+    },{name,interactive:process.env.BENCH_MUSIC==='1',play:process.env.BENCH_PLAY==='1'});
     results.modes[name]=data;
     console.log(name,JSON.stringify(data));
     if(process.env.BENCH_SHOT==='1')await page.screenshot({path:'check-results/'+label+'-'+name+'.png',scale:'css'});

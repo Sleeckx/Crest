@@ -89,23 +89,36 @@ function reflection(c,scene,b){
   c.drawImage(mirror,-1.035,-.921,2.07,2.07);
   c.restore();
 }
+// The glass and glints do not move relative to one another. Keep the
+// reflected pet live underneath, and share one sprite between bubbles.
+let soapFilm;
+function bubbleArt(){
+  const tile=document.createElement('canvas');
+  tile.width=tile.height=320;
+  const c=tile.getContext('2d');c.translate(160,160);c.scale(155,155);
+  const gr=c.createRadialGradient(.088,.037,.14,0,0,1.005);
+  for(const [pos,col] of [[0,'#b3f5ff14'],[.56,'#9b95ff30'],[.72,'#78cbff51'],[.88,'#fff5efa2'],[.961,'#7ae8f0da'],[1,'#da9cffca']])gr.addColorStop(pos,col);
+  oval(c,0,0,1,1,gr);
+  c.lineWidth=.043;c.strokeStyle='#fffbec';c.stroke();
+  c.lineWidth=.098;c.strokeStyle='#ffd2f7';c.lineCap='round';
+  c.beginPath();c.arc(0,0,.891,3.682,5.627);c.stroke();
+  c.strokeStyle='#aefff1';c.beginPath();c.arc(0,0,.892,.327,2.1);c.stroke();
+  oval(c,-.369,-.555,.266,.12,'#fffef9',-.54);
+  oval(c,.357,-.652,.093,.092,'#fffef9');
+  sparkle(c,.558,.567,.104,'#fff');
+  return tile;
+}
 function bubbles(c,g,s,scene) {
   for(const b of g.bubbles){
     const x=s.px(b.x),y=s.py(b.y),r=b.r*s.u*ramp(0,.27,b.age);
     if(r<.1)continue;
-    c.save();c.translate(x,y);c.scale(r,r);
-    const gr=c.createRadialGradient(.088,.037,.14,0,0,1.005);
-    for(const [pos,col] of [[0,'#b3f5ff14'],[.56,'#9b95ff30'],[.72,'#78cbff51'],[.88,'#fff5efa2'],[.961,'#7ae8f0da'],[1,'#da9cffca']])gr.addColorStop(pos,col);
-    if(b.reflection)reflection(c,scene,b);
-    oval(c,0,0,1,1,gr);
-    c.lineWidth=.043;c.strokeStyle='#fffbec';c.stroke();
-    c.lineWidth=.098;c.strokeStyle='#ffd2f7';c.lineCap='round';
-    c.beginPath();c.arc(0,0,.891,3.682,5.627);c.stroke();
-    c.strokeStyle='#aefff1';c.beginPath();c.arc(0,0,.892,.327,2.1);c.stroke();
-    oval(c,-.369,-.555,.266,.12,'#fffef9',-.54);
-    oval(c,.357,-.652,.093,.092,'#fffef9');
-    sparkle(c,.558,.567,.104,'#fff');
-    c.restore();
+    if(b.reflection){
+      c.save();c.translate(x,y);c.scale(r,r);
+      reflection(c,scene,b);
+      c.restore();
+    }
+    const half=r*160/155;
+    c.drawImage(soapFilm??=bubbleArt(),x-half,y-half,half*2,half*2);
   }
 }
 
@@ -276,9 +289,10 @@ export class Scene {
     // Keep scene coordinates and the static landscape independent of quality.
     const {w,h}=this.stage,{background,foreground}=this.quality.settings;
     this.bg=film(this.bgCanvas,w,h,min(this.dpr,background));
-    this.fg=film(this.fxCanvas,w,h,min(this.dpr,foreground));
+    const bath=this.stage.mode==='bath'&&this.quality.settings.singleLayer;
+    this.fg=film(this.fxCanvas,w,h,min(this.dpr,foreground*(bath?.84:1)));
     this.fgDirty=false;
-    this.stageJam=this.stageDay=this.stageDark=null;
+    this.stageJam=this.stageDay=this.stageDark=this.lastScene=null;
     this.game.fx.density=this.quality.settings.particles;
     document.body.classList.toggle('lean',this.quality.level>=2);
     this.fitPet();
@@ -311,6 +325,10 @@ export class Scene {
     this.stageJam=g.jam;
     this.stageFlash=g.jam.lastFlash;
     this.stageTime=g.clock;
+    this.paintSky();
+    this.stageEffects(this.bg);
+  }
+  paintSky(){
     const c=this.bg;
     c.save();c.resetTransform();
     c.drawImage(this.stageDay??=scaledSky(this.day,this.bgCanvas),0,0);
@@ -319,7 +337,33 @@ export class Scene {
       c.drawImage(this.stageDark??=scaledSky(this.dark,this.bgCanvas),0,0);
     }
     c.restore();
-    this.stageEffects(c);
+  }
+  // At the two lightest settings, keep the full landscape in the
+  // background canvas. Never delay the pet, a moving toy or a sky fade.
+  drawGarden(c,compact,dizzy,toy){
+    const g=this.game,s=this.stage,p=g.pose;
+    const {lights,shadow:style}=this.quality.settings;
+    const simple=style==='simple',bath=g.play?.mode==='bath';
+    if(compact){
+      const old=this.lastScene;
+      if(old&&old.action===g.action&&old.play===g.play&&old.night===p.night&&old.calm===g.calm&&
+        !dizzy&&!old.dizzy&&!g.performing&&g.mode!=='bounce'&&
+        Math.abs(g.shownX-old.x)<.036&&Math.abs(p.air-old.y)<.058&&
+        (bath||g.clock-old.time<.073))return;
+      this.lastScene={action:g.action,play:g.play,night:p.night,calm:g.calm,dizzy,
+        time:g.clock,x:g.shownX,y:p.air};
+      this.paintSky();
+      this.daylight.draw(c);
+    }else if(c===this.bg)c.clearRect(0,0,s.w,s.h);
+    if(lights!=='low'||!g.performing)ornaments(c,s,this.art,g);
+    if(g.performing)danceLights(c,g,s,lights);
+    if(g.play?.mode==='bounce')trampoline(c,g,s);
+    if(bath)behindTub(c,g,s,simple);
+    else drawShadow(c,s,g,simple);
+    if(g.asleep)dreamBubble(c,g,s,this.art);
+    if(dizzy)dizzyStars(c,g,s,this.art,false);
+    if(p.hits&&!simple)shadow(c,s.px(g.shownX),s.floor+.036*s.u,1.817*s.u,.256*s.u,.519*p.instrumentScale,'#612852');
+    if(!simple&&toy&&!toy.held&&toy.size>.02)shadow(c,s.px(toy.x),s.floor+.062*s.u,toy.size*s.u*.744,s.u*.117,.278/(1+toy.y*.526));
   }
   draw(){
     const g=this.game,s=this.stage,{w,h,u}=s,p=g.pose;
@@ -332,30 +376,20 @@ export class Scene {
       this.night=p.night;this.dark.style.opacity=p.night.toFixed(3);
     }
     this.daylight.paint(p.night,g.calm);
-    const {lights,singleLayer,shadow:style}=this.quality.settings;
+    const {singleLayer=false}=this.quality.settings;
     const compactStage=g.performing&&!g.treats.length&&!!singleLayer;
-    if(this.sky.hidden!==compactStage)this.sky.hidden=this.fxCanvas.hidden=compactStage;
+    if(this.sky.hidden!==singleLayer)this.sky.hidden=singleLayer;
+    if(this.fxCanvas.hidden!==compactStage)this.fxCanvas.hidden=compactStage;
     this.pet.place(s.px(g.shownX),s.py(p.air+g.pathY),u);
     this.pet.draw(p);
-    if(compactStage)return this.drawStage();
+    if(compactStage){this.lastScene=null;return this.drawStage()}
     this.stageJam=null;
-    const bg=this.bg;
-    bg.clearRect(0,0,w,h);
-    const simple=style==='simple';
-    if(lights!=='low'||!g.performing)ornaments(bg,s,this.art,g);
-    if(g.performing)danceLights(bg,g,s,lights);
-    if(g.play?.mode==='bounce')trampoline(bg,g,s);
-    if(g.play?.mode==='bath')behindTub(bg,g,s,simple);
-    else drawShadow(bg,s,g,simple);
-    if(g.asleep)dreamBubble(bg,g,s,this.art);
     const dizzy=g.name==='dizzy'&&g.action.time<1.418;
-    if(dizzy)dizzyStars(bg,g,s,this.art,false);
-    if(p.hits&&!simple)shadow(bg,s.px(g.shownX),s.floor+.036*u,1.817*u,.256*u,.519*p.instrumentScale,'#612852');
     const toy=companionToy(g);
-    if(!simple&&toy&&!toy.held&&toy.size>.02)shadow(bg,s.px(toy.x),s.floor+.062*u,toy.size*u*.744,u*.117,.278/(1+toy.y*.526));
+    this.drawGarden(this.bg,singleLayer,dizzy,toy);
     const c=this.fg;
     if(this.fgDirty)c.clearRect(0,0,w,h);
-    if(g.performing)g.fx.paint(bg,singleLayer?'all':'behind');
+    if(g.performing)g.fx.paint(this.bg,singleLayer?'all':'behind');
     this.fgDirty=!!(dizzy||g.gameActive||toy||g.treats.length||g.ball||g.bubbles.length||g.fx.list.length);
     if(!this.fgDirty)return;
     if(dizzy)dizzyStars(c,g,s,this.art,true);
@@ -390,13 +424,22 @@ export class Scene {
     if(this.stageJam&&this.stageJam===g.jam)this.stageEffects(ctx);
     else {
       this.daylight.draw(ctx);
-      ctx.drawImage(this.bgCanvas,0,0,w,h);
+      if(g.mode==='bath'){
+        ornaments(ctx,this.stage,this.art,g);
+        behindTub(ctx,g,this.stage,false);
+      }else if(this.lastScene){
+        this.drawGarden(ctx,false,g.name==='dizzy'&&g.action.time<1.418,companionToy(g));
+        if(g.performing)g.fx.paint(ctx,'all');
+      }else ctx.drawImage(this.bgCanvas,0,0,w,h);
     }
     this.pet.resize(u,max(2.27,extra));
     this.pet.draw(g.pose);
     const {left,top,right,bottom}=this.pet.camera;
     ctx.drawImage(this.glass,x+left*u,y-top*u,(right-left)*u,(top-bottom)*u);
-    if(!this.stageJam)ctx.drawImage(this.fxCanvas,0,0,w,h);
+    if(g.mode==='bath'){
+      playView(ctx,g,this.stage,this.art,true);
+      g.fx.paint(ctx,'all');
+    }else if(!this.stageJam)ctx.drawImage(this.fxCanvas,0,0,w,h);
     this.fitPet();
     this.pet.draw(g.pose);
     this.quality.reset();

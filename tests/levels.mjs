@@ -98,7 +98,7 @@ try {
     const render=()=>{
       g.step(1/60);
       s.draw();
-      if(s.sky.hidden!==s.fxCanvas.hidden)throw new Error('inconsistent stage layers');
+      if(!s.sky.hidden||s.fxCanvas.hidden!==g.performing)throw new Error('inconsistent stage layers');
       frames.push([poses,effects,s.fxCanvas.hidden]);
     };
     try{
@@ -128,6 +128,49 @@ try {
     [1,1,true],[2,1,true],[3,2,true],[4,2,true],
     [5,3,true],[6,3,true],[7,4,true],[8,4,true],[9,5,true],[10,6,false]
   ]);
+  // A slow phone can reuse the distant sky. The live game, light sensor,
+  // photo and first uncovered frame still have to follow the current pose.
+  await page.evaluate(()=>{
+    const {game:g,scene:s,ui}=__crest;
+    const frame=()=>{g.step(1/60);s.draw()};
+    const sample=c=>Array.from(c.getImageData(5,5,1,1).data);
+    const check=(test,msg)=>{if(!test)throw Error(msg)};
+    ui.controls(false);g.fx.list=[];
+    g.begin('idle');frame();
+    const before=s.lastScene;
+    frame();
+    check(before&&before===s.lastScene&&s.sky.hidden&&!s.fxCanvas.hidden,'no static garden');
+    check(sample(s.bg)[3]===255,'missing garden sky');
+    g.dim=.69;
+    for(let i=0;i<5;i++){
+      const n=s.lastScene.night;frame();
+      check(s.lastScene.night>n,'dusk skipped a frame');
+    }
+    g.dim=g.night=0;
+    g.startGame('bath');frame();
+    const bath=s.lastScene;
+    check(bath&&bath!==before&&s.fgDirty&&!s.fxCanvas.hidden,'bath not displayed');
+    check(s.pet.foot.every(f=>!f.visible),'submerged feet still drawn');
+    const {u,floor,cx}=s.stage;
+    const redHeart=canvas=>{
+      const c=canvas.getContext('2d'),d=canvas.width/s.stage.w;
+      const [r,green,b,a]=c.getImageData(Math.round(cx*d),Math.round((floor+.292*u)*d),1,1).data;
+      return r>215&&green<193&&b>89&&a>245;
+    };
+    check(redHeart(s.fxCanvas),'bath heart missing in play');
+    check(redHeart(s.photo()),'bath heart missing in photo');
+    const f=s.lastScene;
+    frame();
+    check(s.lastScene===f&&f===bath,'photo invalidated the bath');
+    g.endGame();ui.controls(false);frame();
+    check(!s.fgDirty&&!redHeart(s.fxCanvas)&&s.lastScene!==bath,'left bath on screen');
+    check(s.pet.foot.every(f=>f.visible),'feet still hidden outside bath');
+    g.startGame('bubbles');frame();
+    check(s.fgDirty&&!s.fxCanvas.hidden,'bubbles hidden');
+    s.quality.level=1;s.fitLayers();frame();
+    check(!s.sky.hidden&&!s.fxCanvas.hidden&&!s.lastScene&&sample(s.bg)[3]===0,'stale sky after upgrade');
+    g.endGame();ui.controls(false);
+  });
   // Compare the mobile shader with the full-resolution outline in a common
   // crop. A missing tongue, flat smile or broken frown changes this mask.
   const expressions=await page.evaluate(()=>{

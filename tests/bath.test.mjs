@@ -54,6 +54,23 @@ test('a scrub and rinse earns one bath, restores the outfit and remembers the du
   }
 });
 
+test('lighter graphics keep the duck, suds and score with fewer spray particles',()=>{
+  const {g,b,step,stroke}=bath(24);
+  g.fx.density=.21;
+  stroke();b.duck();
+  for(let i=0;i<5;i++){b.choose('style');step(.14)}
+  assert.ok(b.bubbles.length>0&&b.bubbles.length<=8);
+  assert.ok(g.pose.submerged);
+  b.choose('rinse');
+  for(let i=0;i<68;i++){
+    step(1/24);
+    assert.ok(b.drops.length<=10);
+  }
+  assert.equal(g.score,1);assert.equal(b.foam,0);
+  g.endGame();step(1/24);
+  assert.ok(!g.pose.submerged);
+});
+
 test('foam can be tapped, swiped either way, stretched and squished, but styling alone never scores',()=>{
   const {g,b,step,tap,stroke}=bath();
   b.choose('style');assert.equal(b.hair,'buns');assert.ok(b.ready);

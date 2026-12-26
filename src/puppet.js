@@ -364,6 +364,9 @@ export class Puppet {
     for(let i=0;i<2;i++){
       const s=sides[i];
       const f=p.feet[i],ft=this.foot[i];
+      // The solid basin occludes the feet and their prints. Leave the rig
+      // live so a tickle or the first frame back outside still lines up.
+      ft.visible=!p.submerged;
       const {matrix:m,height,heel}=p.footShape[i];
       ft.children[0].material.uniforms.heel.value.fromArray(heel);
       ft.position.set(f[0],f[1],f[2]);

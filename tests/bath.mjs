@@ -58,7 +58,13 @@ try{
     await shot('menu');
     await tap('[data-choice=bath]');
     const {cx,u,floor}=await p.evaluate(()=>{
-      __crest.fit();const {cx,u,floor}=__crest.stage;return {cx,u,floor};
+      __crest.fit();
+      const {stage:{cx,u,floor,w},scene:s}=__crest;
+      // The shortest phone exercises the cheapest graphics tier. The
+      // tallest uses every bead, reflection and shadow.
+      s.quality.level=w===320?6:w===360?3:0;
+      s.fitLayers();
+      return {cx,u,floor};
     });
     const pt=(x,y,id=1)=>({x:cx+x*u,y:floor-y*u,id});
     const checkLayout=async()=>{

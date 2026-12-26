@@ -122,6 +122,7 @@ function surprise(p,w) {
 function splashPose(p,b,calm){
   const t=b.time,rock=sin(t*3.153);
   const splash=b.splash,dry=b.dry,wet=b.wet,wash=b.scrub;
+  p.submerged=true;
   const wriggle=sin(28*t)*dry*(calm?.176:1);
   const quack=rise(t-b.quack,0,.187,.624,1.219);
   const pride=rise(t-b.lastStyle,0,.286,.851,1.443);

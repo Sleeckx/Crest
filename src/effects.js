@@ -8,7 +8,10 @@ export async function loadToys(){
   await Promise.all(Object.entries(toyData).map(async([name,src])=>{
     // Menu thumbnails are already decoded on demand by their <img> tags.
     if(name==='crest'||name.startsWith('pose-')||name.startsWith('wear-'))return;
-    const i=new Image();i.src=src;await i.decode();graphics[name]=i;
+    const i=new Image();i.src=src;await i.decode();
+    // Rotating the duck and shower would replay every vector fill in
+    // Chrome. Keep the SVGs for the UI, one raster per toy in the scene.
+    graphics[name]=bathArt[name]?await createImageBitmap(i):i;
   }));
   return graphics;
 }

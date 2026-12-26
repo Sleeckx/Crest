@@ -139,7 +139,11 @@ async function init(){
     game.orient(...senses.motion.frame(dt,t));
     // Dance choreography samples the audio clock. Compute one pose per frame
     // while grounded. Keep the fine physics steps for jumps, tosses and games.
-    const steps=game.performing&&!game.air&&!game.touch?1:Math.ceil(dt/(1/54));
+    // Resting, breathing and bath water have their own damping. They need
+    // fewer substeps than a throw or jump when the screen runs below 54 Hz.
+    const quiet=!game.air&&!game.touch&&!game.responding&&!game.treats.length&&
+      (game.name==='idle'||game.name==='nap'||game.mode==='bath');
+    const steps=game.performing&&!game.air&&!game.touch?1:Math.ceil(dt*(quiet?24:54));
     for(let i=0;i<steps;i++)game.step(dt/steps);
     ui.prompt();
     // Menus cover the playfield. Keep audio, timers and touch processing
