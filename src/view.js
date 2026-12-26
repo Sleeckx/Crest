@@ -30,7 +30,7 @@ function drawShadow(c,s,game,simple=false){
   const air=max(0,p.air);
   const ink=shadowTints[Math.round(p.night*(shadowTints.length-1))];
   // Three penumbrae, each following its own contact point.
-  const up=max(0,p.bodyY+.017-p.height+air);
+  const up=max(0,(p.bodyY+.017-p.height)*(1-p.resting)+air);
   if(simple){
     const drums=p.hits?p.instrumentScale:0;
     const strength=1/(1+up*1.65);
@@ -39,6 +39,7 @@ function drawShadow(c,s,game,simple=false){
     c.globalAlpha=1;
     return;
   }
+  if(p.friend&&p.collect<.82)shadow(c,X+p.friend.x*u,Y,.437*u,.094*u,.43*p.plush*(1-ramp(.418,.824,p.collect)),ink);
   const footprint=1/(1+up*2.39);
   shadow(c,X+u*(.128+up*.125),Y+.041*u,(1.585+.448*up)*u,(.311+.179*up)*u,.218/(1+up*.98),ink);
   shadow(c,X+p.bend*u*.61,Y+.017*u,(1.067+.68*up)*u,(.132+.133*up)*u,.282*footprint,ink);

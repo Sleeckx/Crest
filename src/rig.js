@@ -89,10 +89,39 @@ function guitarArm(p,arm,i){
   arm.r0=mix(arm.r0,.137,w);
   arm.r1=mix(arm.r1,.157,w);
 }
+// The toy follows a curved path around the hip at its full size.
+export function plushPoint(p){
+  const u=p.collect,s=p.toySide,arc=ramp(.306,.992,u);
+  const reach=ramp(0,.387,u),lift=ramp(.04,.565,u);
+  const place=bellyPoint(p,.071*s,-.474+.012*p.snug,1.122-.033*p.snug);
+  const x=mix(.485,1.311,reach)*s,y=.404+.362*lift;
+  return {x:mix(x,place[0],arc),y:mix(y,place[1],arc)+.05*sin(arc*Math.PI),
+    z:mix(mix(-.51,1.013,ramp(.144,.558,u)),place[2],arc),
+    tilt:mix(-s*(.19+.327*lift),p.tilt*.68-s*.083,arc)};
+}
 export function solveRig(p) {
   if(p.arms)return p;
   settleFeet(p);
   p.arms=[];
+  if(p.plush>.005){
+    p.hands=p.hands.slice();
+    const toy=plushPoint(p);
+    p.friend=toy;
+    const hand=p.toySide>0?1:0;
+    const lift=ramp(.142,.489,p.collect)*(1-ramp(.568,.889,p.collect));
+    const grip=bellyLocal(p,toy.x+p.toySide*.174,toy.y-.161,toy.z+.124);
+    p.hands[hand]=p.hands[hand].map((v,j)=>mix(v,grip[j],lift));
+    // Keep both paws on the sides of the plush with the lower paw
+    // cupping its feet. The toy's button eyes stay visible in the crook.
+    for(let i=0;i<2;i++){
+      const side=i?1:-1,near=side===p.toySide;
+      const weight=ramp(near?.541:.668,1,p.collect);
+      const x=side*(.328-.04*p.snug),y=near?-.092:-.158;
+      const paw=bellyLocal(p,toy.x+x*cos(toy.tilt)-y*sin(toy.tilt),
+        toy.y+x*sin(toy.tilt)+y*cos(toy.tilt),toy.z+(near?.111:.252));
+      p.hands[i]=p.hands[i].map((v,j)=>mix(v,paw[j],weight));
+    }
+  }
   if(p.targets){
     // Invert the belly transform and keep the pick or stick at the paw tip.
     for(const [i,[x,y,z]] of p.targets.entries()){

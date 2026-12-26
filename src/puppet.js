@@ -14,6 +14,44 @@ const sides=[-1,1];
 const group=(parent,...coords)=>attach(parent,new T.Group(),...coords);
 const tmp=new T.Vector3();
 
+// Tiny velvet friends, each baked into a single mesh on its first nap.
+function plushToy(parent,toy,who){
+  const g=group(parent),duck=who==='duck',bear=who==='bear';
+  const fur=toy(duck?'lemon':bear?'ginger':'snow'),cream=toy(bear?'vanilla':'white');
+  const pink=toy('rose'),ink=toy('ink'),sky=toy('sky');
+  ball(g,fur,0,-.099,0,.165,.19,.139);
+  ball(g,cream,0,-.134,.058,.127,.129,.102);
+  ball(g,fur,0,.095,0,.242,.195,.181);
+  for(const s of sides){
+    if(bear){
+      ball(g,fur,s*.164,.235,-.044,.092,.096,.078);
+      ball(g,cream,s*.164,.235,-.006,.061,.064,.046);
+    }else if(!duck){
+      for(const inset of [false,true]){
+        ball(g,inset?pink:fur,s*.156,.268,inset?.029:-.012,
+          inset?.035:.065,inset?.092:.119,inset?.018:.049).rotation.z=-s*.85;
+      }
+    }
+    smallBall(g,ink,s*.096,.119,.162,.024,.03,.021);
+    smallBall(g,toy('snow'),s*.096-.004,.127,.182,.008);
+    smallBall(g,pink,s*.136,.071,.149,.032,.019,.012);
+    ball(g,duck?toy('vanilla'):fur,s*.127,-.206,.062,.083,.086,.084);
+    smallBall(g,cream,s*.127,-.207,.128,.045,.045,.024);
+    smallBall(g,sky,s*.043,-.063,.138,.059,.046,.026).rotation.z=s*.29;
+  }
+  smallBall(g,toy('lemon'),0,-.063,.162,.029);
+  if(duck){
+    ball(g,fur,.018,.27,-.015,.043,.081,.05).rotation.z=-.49;
+    ball(g,toy('vanilla'),0,.067,.171,.089,.045,.049);
+    smallBall(g,ink,0,.061,.208,.056,.006,.009);
+  }else{
+    ball(g,cream,0,.061,.158,.092,.07,.041);
+    smallBall(g,bear?ink:pink,0,.078,.199,.032,.021,.015);
+    smallBall(g,ink,0,.046,.197,.005,.018,.005);
+  }
+  return paintedPiece(g,toy);
+}
+
 function createMouth(parent,uniforms) {
   const c=document.createElement('canvas');
   const ctx=c.getContext('2d');
@@ -207,6 +245,7 @@ export class Puppet {
     this.drawMouth=createMouth(this.body,this.materials.global);
     this.fullHats={};this.compactHats={};this.hats=this.fullHats;
     this.band=instruments(this.root,toy,this.body);
+    this.friends=new Map();
     this.lastHat='';
     this.full={body:this.skin.geometry,foot:this.foot[0].children[0].geometry,eye:this.eyes[0].geometry};
     this.compact=false;
@@ -389,6 +428,17 @@ export class Puppet {
     // A soft hat follows Crest's head a fraction of a beat late.
     if(p.hat==='santa'||p.hat==='elf'){
       this.hats[p.hat].rotation.z=(p.hat==='elf'?.114:-.074)+p.plumes[1]*.135;
+    }
+    if(this.friend)this.friend.visible=false;
+    if(p.plush>.005&&p.toy){
+      if(!this.friends.has(p.toy))this.friends.set(p.toy,plushToy(this.root,this.materials.toy,p.toy));
+      const plush=this.friend=this.friends.get(p.toy);
+      plush.visible=true;
+      const {x,y,z,tilt}=p.friend;
+      const s=1.28*p.plush;
+      plush.scale.set(s*(1-.088*p.snug),s*(1+.064*p.snug),s);
+      plush.position.set(x,y,z);
+      plush.rotation.set(.061,-.106*p.toySide,tilt,'YXZ');
     }
     this.band(p,this.compact);this.drawMouth(p,this.level);
   }

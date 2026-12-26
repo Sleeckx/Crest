@@ -3,6 +3,7 @@ import {guitarTarget,localGuitar,beatIntro} from './jam.js';
 import {trip,soloPlay} from './companion.js';
 import {firstBite,lastBite} from './mouth.js';
 import {bellyPoint} from './rig.js';
+import {restingHeight} from './feet.js';
 const sides=[-1,1];
 export const apparentSize=pose=>1+.115*pose.near;
 export function neutral() {
@@ -12,7 +13,7 @@ export function neutral() {
     mouth:.51,smile:1,wide:1,tongue:0,pout:0,sad:0,tear:0,air:0,stance:0,spin:0,
     plumes:[0,0,0],bend:0,feet:sides.map(s=>[s*.858,.258,.679,-s*.28,0]),
     hands:sides.map(s=>[s*.285,-.391,.823]),elbows:[0,0],
-    paws:[0,0],night:0,beat:0,tint:[0,0,0],hat:'plain'
+    paws:[0,0],plush:0,collect:0,snug:0,resting:0,night:0,beat:0,tint:[0,0,0],hat:'plain'
   };
 }
 
@@ -417,10 +418,54 @@ function beckon(p,state) {
   if(t>1.46)smile(p,rise(t,1.48,1.708,1.926,2.142),.769);
 }
 
-const scalarKeys=['near','stance','height','width','bodyY','turn','tilt','pitch','open','arch','wink','gazeX','gazeY','glint','blush','cheek','mouth','smile','pout','sad','tear','wide','tongue','air','spin','bend','beat'];
+// Feel around behind one hip, gather the toy, then lean into it.
+function tuckIn(p,a,dream,cuddle,twitch){
+  const t=a.time,side=a.side,near=side===1?1:0;
+  const find=rise(t,1.48,2.117,2.346,3.257);
+  const reach=rise(t,1.575,2.141,2.527,3.426);
+  const pull=ramp(2.396,3.142,t),hug=ramp(2.761,3.396,t);
+  const tilt=ramp(3.265,4.728,t);
+  const flop=bell(t,4.595,.229),settle=bell(t,4.949,.247);
+  const nuzzle=bell(t,3.462,.225)+.65*bell(t,5.148,.237);
+  const squeezeIn=clamp(.65*nuzzle+.46*flop+.93*cuddle);
+  const exhale=.5+.5*dream;
+  p.resting=ramp(1.48,1.94,t);
+  p.toy=a.toy;p.toySide=side;p.plush=ramp(1.573,1.964,t);
+  p.collect=ramp(1.875,3.482,t);p.snug=squeezeIn;
+  // Look back over one shoulder. Let the tummy take the weight before
+  // the head nestles down and the horns bounce to a stop.
+  p.tilt=mix(p.tilt,-side*.306,find)+side*(.109*nuzzle-.081*settle);
+  p.tilt=mix(p.tilt,side*(1.145+.094*flop-.054*settle+.027*dream+.064*cuddle),tilt);
+  p.turn=side*(.41*find+.084*pull+.083*nuzzle-.144*tilt+.057*cuddle);
+  p.pitch=.067*find+.087*nuzzle-.163*tilt+.041*cuddle+.044*flop;
+  p.bend=side*(.157*find-.207*tilt-.032*flop);
+  squeeze(p,.049*find-.043*reach+.04*nuzzle);
+  p.width=mix(p.width,.876-.068*flop+.018*settle+.016*exhale-.013*cuddle,tilt);
+  p.height=mix(p.height,1.086+.043*flop-.011*settle-.014*exhale,tilt);
+  p.blush+=.317*squeezeIn+.138*tilt;
+  p.cheek+=.023*squeezeIn;
+  p.arch=mix(p.arch,1,clamp(.94*nuzzle+.35*flop));
+  p.mouth+=.106*nuzzle;
+  // The first paw scoops from the side. The other one joins late.
+  const draw=ramp(2.273,2.966,t);
+  hand(p,near,1.101+.124*draw,-.318+.282*draw,.128+.737*draw,reach,0,.048);
+  hand(p,1-near,.511,-.243,.904,find);
+  hand(p,near,.362-.061*squeezeIn,-.459-.003*exhale,1.179+.034*squeezeIn,pull,0,.078);
+  hand(p,1-near,.346-.037*squeezeIn,-.519+.034*exhale,1.204,hug,0,.049);
+  // Slide the heels in succession, never lift either sole off the floor.
+  for(let i=0;i<2;i++){
+    const f=p.feet[i],outer=i===near,slide=outer?ramp(3.185,4.383,t):ramp(3.51,4.643,t);
+    f[0]=mix(f[0],side*(outer?1.179:.686),slide);
+    f[1]=.258;
+    f[2]=mix(f[2],outer?.204:.533,slide);
+    f[3]=mix(f[3],side*(outer?-.506:-.997),slide)+side*.115*twitch;
+    f[4]=(.153*twitch-(outer?.288:.246))*slide;
+  }
+}
+const scalarKeys=['plush','collect','snug','resting','near','stance','height','width','bodyY','turn','tilt','pitch','open','arch','wink','gazeX','gazeY','glint','blush','cheek','mouth','smile','pout','sad','tear','wide','tongue','air','spin','bend','beat'];
 export function blend(a,b,t){
   if(t>=1)return b;
-  const out={...b};
+  const out={...b,toy:b.toy||a.toy,toySide:b.toySide||a.toySide};
   for(const k of scalarKeys)out[k]=mix(a[k],b[k],t);
   // Whole turns are visually identical. Never rewind through a completed spin.
   out.spin=a.spin+((b.spin-a.spin+PI+4*TAU)%TAU-PI)*t;
@@ -1219,8 +1264,9 @@ export class Animator {
           p.smile+=.12*cuddle;
           hand(p,0,.389,-.231+.027*dream,.953,.692*rest);
           hand(p,1,.231,-.298,.976,cuddle);
-          p.feet[1][3]+=.31*twitch;p.feet[1][1]+=.083*twitch;
+          p.feet[1][3]+=.104*twitch;
           p.feet[0][3]+=.143*rest;
+          if(t>1.48)tuckIn(p,a,dream,cuddle,twitch);
         }else{
           pair(p,1.088,.496,.358,yawn,1);
           const fresh=rise(t,.923,1.161,1.352,1.677);
@@ -1249,15 +1295,27 @@ export class Animator {
     }
     if(name!=='yawn'&&name!=='nap')p.open*=1-blink;
     // Sample a bit of the outgoing pose to keep interrupts continuous.
-    const transition=name==='land'?.042:name==='eat'?.09:name==='fall'?.076:name==='cuddle'||name==='tickling'?.086:name==='nap'?.34:.156;
+    const transition=name==='land'?.042:name==='eat'?.09:name==='fall'?.076:name==='cuddle'||name==='tickling'?.086:name==='nap'?.34:name==='wake'?.594:.156;
     if(this.previousId!==id){this.previousId=id;this.from=this.current}
     let q=name!=='yawn'&&t>duration-.19?blend(base,p,1-ramp(duration-.19,duration,t)):p;
     q=blend(this.from,q,ramp(0,transition,t));
+    if(name==='wake'&&t<transition&&this.from.plush){
+      // Set the toy down behind the hip before the waking stretch.
+      q.plush=this.from.plush*(1-ramp(.469,transition,t));
+      q.collect=this.from.collect*(1-ramp(.075,.52,t));
+      const reach=this.from.collect*rise(t,.161,.378,.42,.558);
+      hand(q,this.from.toySide>0?1:0,1.091,-.31,.29,reach);
+    }
     const air=q.air;
     if(calm) {
-      q=blend(base,q,.79);q.spin=0;q.air=air*.31;q.tilt*=.53;q.turn*=.68;q.bend*=.5;
-      q.open=p.open;q.wink=p.wink;q.arch=p.arch;q.hands=p.hands;
+      const resting=q.resting;
+      q=blend(base,q,.79);q.spin=0;q.air=air*.31;q.tilt*=.53+.304*resting;q.turn*=.68;q.bend*=.5;
+      q.open=p.open;q.wink=p.wink;q.arch=p.arch;
+      if(name==='nap'||name==='wake'){
+        q.plush/=.79;q.collect/=.79;q.resting/=.79;
+      }else q.hands=p.hands;
     }
+    if(q.resting>0)q.bodyY=mix(q.bodyY,restingHeight(q),q.resting);
     if(state.impact) {
       const elapsed=t0-state.impact.time;
       if(elapsed<.52){

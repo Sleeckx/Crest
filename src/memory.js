@@ -19,6 +19,11 @@ export const milestones=[
   ['cards','Twins',s=>s.pairs>=4,'Match four pairs']
 ];
 
+// Each game choice is a vote for one of three bedtime companions.
+export const playmate=mode=>['bubbles','flies','bath'].includes(mode)?'duck':
+  ['pairs','cups','bounce'].includes(mode)?'bunny':'bear';
+export const favourite=m=>m.duck>m.bear&&m.duck>=m.bunny?'duck':m.bunny>m.bear?'bunny':'bear';
+
 export const tricks=['wave','dance','nap','beg','cheer','stretch','sneeze','peekaboo'];
 const count=v=>Number.isSafeInteger(v)&&v>0?Math.min(v,99999999):0;
 export function tidyName(value){
@@ -36,6 +41,7 @@ export function normalize(raw={},prefersCalm=false,phone=false){
     dances:count(raw.dances),volley:count(raw.volley),bubbles:count(raw.bubbles),
     flies:count(raw.flies),cups:count(raw.cups),echo:count(raw.echo),
     bounce:count(raw.bounce),snacks:count(raw.snacks),pairs:count(raw.pairs),
+    bear:count(raw.bear),duck:count(raw.duck),bunny:count(raw.bunny),
     tricks:tricks.filter(n=>Array.isArray(raw.tricks)&&raw.tricks.includes(n)),
     music:bool('music',true),motion:bool('motion',phone&&!prefersCalm),
     haptics:bool('haptics',true),calm:bool('calm',prefersCalm),light:bool('light',false),
@@ -55,7 +61,7 @@ export function bond(s){
 // A regular tab can outlive an installed window. Preserve entries earned
 // in either window and only publish preferences that changed here.
 const saves=new WeakMap();
-const totals=['candies','stars','cuddles','dances','bubbles','flies','cups','bounce','snacks','pairs'];
+const totals=['bear','duck','bunny','candies','stars','cuddles','dances','bubbles','flies','cups','bounce','snacks','pairs'];
 const choices=['name','hat','festive','season',...styleKeys,'snack','lang','music','motion','haptics','awake','calm','light'];
 function remember(m,text){
   saves.set(m,{text,base:{...m,tricks:[...m.tricks]}});

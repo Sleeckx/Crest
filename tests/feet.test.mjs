@@ -159,6 +159,20 @@ test('feet stay attached in each game, idle gestures, fetching, tickles, jumps a
     run(g,name==='solo'?5:3.75,name);
   }
 });
+test('both feet stay attached on either side while cuddling, dreaming and waking',()=>{
+  for(const side of [-1,1])for(const calm of [false,true]){
+    const g=game();g.memory.calm=calm;
+    g.begin('nap',{side});
+    for(let i=0;i<520;i++){
+      g.step(1/60);
+      const p=solveRig(g.pose);
+      check(p,'nap '+side+' '+i);
+      if(i<122)continue;
+      for(let j=0;j<2;j++)assert.ok(p.feet[j][1]-p.footShape[j].height<.003);
+    }
+    g.act('nap');run(g,1.8,'wake');
+  }
+});
 test('both soles stay joined to the belly through a back roll, tickle and recovery',()=>{
   for(const calm of [false,true])for(const side of [-1,1]){
     const g=game();

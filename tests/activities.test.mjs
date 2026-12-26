@@ -331,6 +331,26 @@ test('Crest nods off, springs awake twice and gives up, even when a blink was du
     assert.equal(events.filter(([k,v])=>k==='clip'&&v==='peep').length,2);
   }
 });
+test('Crest hugs a favourite based on game choices, remembers it and lets go on waking',()=>{
+  const {g,step}=create();
+  for(const [mode,toy] of [['pairs','bunny'],['bounce','bunny'],['bubbles','bunny'],['flies','duck'],['echo','duck'],['ball','bear']]){
+    g.startGame(mode);g.endGame();g.memory=normalize({...g.memory});
+    g.act('nap');step(1.5);assert.equal(g.pose.plush,0);
+    step(1);const picking=solveRig(g.pose);
+    assert.ok(Math.abs(picking.friend.x)>.93);
+    step(2.85);assert.equal(g.pose.toy,toy);assert.equal(g.pose.plush,1);
+    const p=solveRig(g.pose);
+    assert.ok(Math.abs(p.tilt)>1&&Math.abs(p.friend.x)<.45);
+    for(const {b} of p.arms){
+      const q=projectPoint(p,...b);
+      const gap=Math.hypot(q.x-p.friend.x,q.y-p.friend.y,q.z-p.friend.z);
+      assert.ok(gap<.515&&gap>.22,'toy within the crook of the paw, '+gap);
+    }
+    g.act('nap');step(.23);assert.ok(g.pose.plush===1&&g.pose.collect<1);
+    assert.equal(g.pose.toy,toy);step(.4);assert.equal(g.pose.plush,0);
+    step(1.7);
+  }
+});
 test('menu, snack, lift, song, game and leaving the app defer dozing off',()=>{
   const {g,step,until}=create();g.feelings.exert(1);
   let rail=true,panel=false;

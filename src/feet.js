@@ -9,6 +9,20 @@ export const radiusAt=y=>max(0,1-abs(y)**roundness)**curve*(1-taper*y);
 const [rx,ry,rz]=footRadii;
 const spreadX=.28,spreadZ=.16;
 
+// Support height of the actual pear while it rolls. At each ring the
+// lowest point is opposite the vertical projected into that ring.
+const rings=Array.from({length:41},(_,i)=>{
+  const y=cos(i*Math.PI/40);return [y,radiusAt(y)];
+});
+export function restingHeight(p){
+  const vertical=cos(p.pitch)*cos(p.tilt)*p.height;
+  const span=Math.hypot(sin(p.tilt)*cos(p.pitch)*bellyX*p.width,
+    sin(p.pitch)*bellyZ*(1+(p.width-1)*.52));
+  let height=0;
+  for(const [y,r] of rings)height=max(height,span*r-vertical*y);
+  return height-.016;
+}
+
 function belly(p){
   const a=cos(p.tilt),b=sin(p.tilt),c=cos(p.pitch),d=sin(p.pitch),e=cos(p.turn),f=sin(p.turn);
   const x=1/(bellyX*p.width),y=1/p.height,z=1/(bellyZ*(1+(p.width-1)*.52));
@@ -107,7 +121,7 @@ function seat(p,m,f,side){
     }
     const slide=1-.91*under*ramp(.455,.393,shape.squash);
     const dx=n[0]*(delta>0?1:.38)*slide,dz=n[2]*slide+(delta<0?.34*(1-under):0);
-    const dy=n[1]*(delta>0?1-.7*planted:mix(.28-.23*grounded,1,under));
+    const dy=n[1]*(delta>0?1-.7*planted:mix(.28-.23*grounded,1,under))*(1-(p.resting||0));
     const horizontal=n[0]*dx+n[2]*dz;
     const changeY=max(floor-y,-dy*delta/max(.105,horizontal+n[1]*dy));
     const offset=clamp((-delta-n[1]*changeY)/max(.084,horizontal),-.34,.48);

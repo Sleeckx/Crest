@@ -10,7 +10,7 @@ import {Personality} from './personality.js';
 import {tripOffset,soloPlay,selectedToy} from './companion.js';
 import {solveRig,projectPoint,pointOn} from './rig.js';
 import {PI,TAU,sin,cos,min,max,hypot,clamp,mix,ease,ramp,rand,pick,abs,damp,Spring} from './math.js';
-import {tricks,treats,bond,milestones} from './memory.js';
+import {tricks,treats,bond,milestones,playmate,favourite} from './memory.js';
 
 export class Game {
   constructor(stage,memory,sound,effects,events={}) {
@@ -134,6 +134,7 @@ export class Game {
       this.pawTime=-1;this.introTime=0;
       this.nextEmote=this.nextAsk=Infinity;
       a.duration=a.auto?rand(17,24):Infinity;
+      a.toy=favourite(this.memory);
       a.dream=this.clock-this.lastPlay<75?gameArt[this.lastGame]:pick(['heart','star',this.memory.snack]);
       a.dreamAt=rand(4.2,6.1);
     }
@@ -729,6 +730,8 @@ export class Game {
     }
     if(n==='nap'){
       if(at(.18))s.say('sleep',.19,.883);
+      if(at(2.287))s.clip('ruffle',.092,.87);
+      if(at(4.543))s.clip('flump',.082,.854);
       if(at(a.dreamAt+1.81))s.say('coo',.079,.841);
       if(at(a.dreamAt+2.32))this.fx.spawn('heart',x-.616,1.713,1,.43);
       if(t>1.279&&Math.floor((t-.147)*.856)!==Math.floor((old-.147)*.856))
@@ -918,7 +921,7 @@ export class Game {
     }
     this.x=this.stage.safe(this.x);
     if(this.performing)this.x=damp(this.x,0,21,dt);
-    if(this.name==='yawn')this.x=damp(this.x,0,3.8,dt);
+    if(this.name==='yawn'||this.asleep)this.x=damp(this.x,0,3.8,dt);
     // Leave room for both hands during a big gesture begun at the stage edge.
     if(this.events.railOpen?.()&&this.stage.h>this.stage.w&&this.name==='idle'&&!this.touch){
       this.x=damp(this.x,-min(this.stage.limit,.462),9,dt);
@@ -944,6 +947,7 @@ export class Game {
     this.lastGame=mode;this.mode=mode;this.score=0;this.bubbles=[];this.ball=null;
     this.begin('watch');
     this.play=new Play(this,mode);this.buzz();
+    this.memory[playmate(mode)]++;this.save();
   }
   endGame(){
     this.release();this.attend();this.feelings.notice('cheer');this.lastPlay=this.clock;
