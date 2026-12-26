@@ -295,7 +295,7 @@ export class UI {
     const g=this.game;
     const wish=g.name==='invite'&&g.action.wish;
     $('#hangUp').hidden=g.name!=='phone';
-    if(g.name==='phone')this.announce(tr('{0} is calling a friend.',g.memory.name));
+    if(g.name==='phone')this.announce(tr('{0} is calling {1}.',g.memory.name,g.action.call.guest.name));
     const invitation=$('#invitation');
     invitation.hidden=!wish;
     if(wish) {

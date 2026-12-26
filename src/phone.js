@@ -1,12 +1,13 @@
-import {Chatter} from './chirp.js';
+import {Conversation} from './conversation.js';
 import {bell,clamp,cos,mix,pick,ramp,rand,rise,sin} from './math.js';
 
 // Keep the exchange on the game's clock. Pausing Chrome pauses both sides
 // of the conversation. There are no timers left behind after a hang-up.
 export class PhoneCall {
-  constructor(side){
+  constructor(side,guest,topics){
+    this.guest=guest;
     this.side=side;
-    this.chatter=new Chatter();
+    this.conversation=new Conversation(topics);
     this.turn=0;
     this.next=1.84;
     this.started=0;
@@ -15,29 +16,21 @@ export class PhoneCall {
     this.tone='curious';
     this.gesture='wave';
     this.level=0;
-    this.amused=false;
   }
   speak(game,t){
     const friend=this.turn%2===0;
     const opening=this.turn<2;
-    const laugh=!friend&&this.amused;
-    const line=this.chatter.choose();
-    if(opening){
-      // A tiny answering chirp, followed by Crest's lifted greeting.
-      line.parts=friend?line.parts.slice(0,2):line.parts.slice(-3);
-      line.tone=friend?'delight':'curious';
-    }
+    const line=this.conversation.next(this.turn,this.guest);
+    const laugh=line.tone==='laugh';
     if(laugh){
       const clip=game.laughter.choose(.52);
       line.parts=[{name:clip.name,pitch:clip.pitch,wide:1.04,gain:clip.gain,pause:0}];
-      line.tone='laugh';
       game.animator.jiggle(.61);
       game.fx.spawn('heart',game.shownX-this.side*.88,1.64,1,.6);
     }
     const tone=line.tone;
     if(friend){
-      this.amused=this.turn===2||this.turn>3&&(tone==='delight'||Math.random()<.13);
-      this.gesture=tone==='secret'?'listen':tone==='curious'?'wonder':'nod';
+      this.gesture=laugh?'giggle':tone==='secret'?'listen':tone==='curious'?'wonder':'nod';
     }else{
       this.gesture=opening?'wave':laugh?'giggle':tone==='curious'?'wonder':
         tone==='secret'?'whisper':pick(['wave','tell','tell','nod']);
@@ -46,12 +39,13 @@ export class PhoneCall {
     this.tone=tone;this.started=t;
     this.length=0;
     for(const part of line.parts){
-      // A higher, softer voice on the other end of the receiver.
-      if(friend){part.pitch*=1.245;part.pause+=.033}
+      // Keep the friend's register even through giggles and questions.
+      if(friend){part.pitch*=this.guest.pitch;part.pause+=this.guest.pause}
       this.length+=(part.name==='pi'?.157:.366)/part.pitch+part.pause;
     }
-    const breath=opening?.31:friend?rand(.32,.68):rand(.59,1.19);
-    const space=this.turn>5&&this.turn%7===0?rand(.85,1.74):0;
+    const question=line.role==='question';
+    const breath=question?rand(.23,.48):opening?.31:friend?rand(.38,.77):rand(.56,1.08);
+    const space=!question&&this.turn>5&&this.turn%7===0?rand(.85,1.74):0;
     const rest=breath+space;
     this.next=t+this.length+rest;
     this.turn++;

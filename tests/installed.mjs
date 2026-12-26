@@ -153,9 +153,11 @@ try {
   await hasMenu(app);await app.tap('[data-do=tricks]');
   await app.tap('#choices .tile[data-choice=phone]');
   await app.waitForSelector('#hangUp:visible');
+  const guest=await app.evaluate(()=>JSON.parse(localStorage.getItem('crest.memories.v1')).called.split(' ').at(-1));
+  assert.ok(guest&&await app.textContent('#status')==='Bibi is calling '+guest+'.');
   await app.waitForTimeout(2350);await app.tap('#hangUp');
   await app.waitForSelector('#hangUp',{state:'hidden'});
-  console.log('Started a friend call and hung up in the offline installed app.');
+  console.log('Called',guest,'and hung up in the offline installed app.');
   await hasMenu(app);await app.tap('[data-do=settings]');
   const choose=async buffer=>{
     const [chooser]=await Promise.all([app.waitForEvent('filechooser'),app.tap('[data-do=guitarFile]')]);
@@ -169,6 +171,12 @@ try {
   await app.waitForFunction(()=>document.querySelector('#guitarTitle').textContent.startsWith('Studio'));
   await app.reload();
   await app.locator('body[data-ready=true]').waitFor();
+  await hasMenu(app);await app.tap('[data-do=tricks]');await app.tap('#choices .tile[data-choice=phone]');
+  await app.waitForSelector('#hangUp:visible');
+  const next=await app.evaluate(()=>JSON.parse(localStorage.getItem('crest.memories.v1')).called.split(' ').at(-1));
+  assert.ok(next&&next!==guest);
+  await app.tap('#hangUp');
+  console.log('After an offline reload the next friend was',next);
   await hasMenu(app);await app.tap('[data-do=dance]');
   assert.equal(await app.textContent('[data-choice=rock] span'),'Studio');
   await app.tap('[data-choice=rock]');

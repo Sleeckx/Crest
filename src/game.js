@@ -8,6 +8,8 @@ import {Play,games,gameArt} from './play.js';
 import {PeekGesture} from './peek.js';
 import {cheekSide,pinch,movePinch,letGo,strokeCheeks,hornAt,rubHorns} from './touch.js';
 import {PhoneCall,friendBubble} from './phone.js';
+import {chooseFriend} from './friends.js';
+import {Topics} from './conversation.js';
 import {Personality} from './personality.js';
 import {tripOffset,soloPlay,selectedToy} from './companion.js';
 import {solveRig,projectPoint,pointOn} from './rig.js';
@@ -31,7 +33,7 @@ export class Game {
     this.driver=null;this.response=null;this.peek=new PeekGesture(this);
     this.nextAsk=rand(14,22);this.lastGame=null;this.returnX=0;
     this.lastPlay=-Infinity;this.quietAfter=0;
-    this.nextPhone=0;
+    this.nextPhone=0;this.topics=new Topics();
     this.pose=this.animator.current;
     this.pose.hat=this.hat;this.pose.look=memory;
     this.begin(memory.calm?'idle':'hi',{side:-1,auto:true});
@@ -149,7 +151,8 @@ export class Game {
     if(name==='phone'){
       this.hangup=null;
       a.side=params.side??(abs(this.x)>.126?-Math.sign(this.x):pick([-1,1]));
-      a.call=new PhoneCall(a.side);
+      a.call=new PhoneCall(a.side,chooseFriend(this.memory),this.topics);
+      this.save();
       this.sound.hush?.();
     }
     if(name==='nap'){

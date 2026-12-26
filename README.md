@@ -44,7 +44,7 @@ Tap the bubbles along the rim to pop them. With your tools put away, you can als
 
 Sometimes Crest glances around, says something in a little alien voice and waits for you. Watch the eyes, listen to the tone, and try tapping back.
 
-Tap **Paw → Tricks → Call** to phone a little lavender friend. Once you’ve played with Crest, a call can also start on its own after about a minute in the garden. The two friends take turns talking, listening and giggling until you interrupt. Pet or tickle Crest, tap the friend, or use the red phone to hang up. This is a pretend call that works offline without contacts, a camera or a microphone.
+Tap **Paw → Tricks → Call** to phone a friend. Pip, Mimi, Bibi, Luma, Poppy and Nox each have a different voice and greeting. Crest calls all six in random order before calling anyone again, even if you close and reopen the game. Once you’ve played with Crest, a call can also start on its own after about a minute in the garden. Listen for 20 little questions and replies that the friends save for phone calls. Each question ends on a rising “pu?” and the reply echoes part of it. They take turns talking, listening and giggling until you interrupt. Pet or tickle Crest, tap the friend, or use the red phone to hang up. This is a pretend call that works offline without contacts, a camera or a microphone.
 
 After about a minute and a half of quiet garden time without a call, Crest settles down for a nap. Time in another app or behind a menu doesn’t count. Running, jumping and catching toys make Crest sleepy faster. Crest props up heavy eyelids with both paws, jolts awake twice and finally dozes off. Watch Crest reach behind a hip, tuck a plush under its chin and fall asleep sitting up. The games you choose most decide which plush comes to bed. Water and firefly games favour the duck, jumping and matching games favour the bunny, and the others favour the bear. Watch for a tiny dream about the last game and a happy stretch after 17 to 24 seconds. Tap to wake Crest early. Choosing **Nap** yourself lets Crest sleep until you wake your pet. A nap resets tiredness, boredom and the timing of play requests. You keep your friendship, stickers and scores.
 
@@ -83,7 +83,7 @@ Use Node.js 24 and run `npm ci`, then `npm test`. The unbundled game lives in `s
 - `npm run check:graphics` compares 16 facial expressions and checks instruments, hats and full-detail photos while switching graphics levels.
 - `npm run check:gestures` verifies Peekaboo, cheek squeezes, horn rubs, lifts and simulated sensors in phone-size Chrome.
 - `npm run check:bath` washes, styles and rinses with touch input in all three languages, including tool toggles, local foam, simultaneous tickles and stopping the water sound on release, cancellation or opening the camera.
-- `npm run check:phone` checks the Call tile in three languages, both voices, rotation, hang-ups and touch reactions in offline Chrome.
+- `npm run check:phone` checks the Call tile in three languages, shuffled friends across a reload, both sides of the conversation, rotation, hang-ups and touch reactions in offline Chrome.
 - `npm run check:contact` tests petting and playing at the same time, spontaneous chatter and snack placement against the rendered lips in Chrome.
 - `npm run check:treats` checks queued treats, distinct calls and lip movements with the music off in offline Chrome.
 - `npm run check:feet` checks that the feet stay connected and match the touch targets across 64 phone poses. Use `LEVEL=6 npm run check:feet` for the lightest graphics setting.

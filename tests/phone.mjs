@@ -37,6 +37,7 @@ try {
       const v=await say(...args);
       if(v?.name==='phone'){
         testCall.heard.push({remote:v.remote,start:v.start,end:v.end,turn:g.action.call.turn,
+          guest:g.action.call.guest.name,role:args[0].role,exchange:args[0].exchange,
           filtered:v.remote&&a.earpiece?.type==='highpass'});
       }
       return v;
@@ -55,15 +56,22 @@ try {
   await page.waitForSelector('#hangUp:visible');
   await page.waitForFunction(()=>testCall.heard.length>0&&__crest.scene.pet.receiver?.visible);
   await shot('friend');
-  await page.waitForFunction(()=>testCall.heard.length>=4&&__crest.game.action.call?.gesture==='giggle');
-  await shot('giggle');
+  await page.waitForFunction(()=>testCall.heard.length>=4&&testCall.heard.some(v=>v.role==='answer'));
+  await shot('reply');
   const log=await page.evaluate(()=>testCall);
   assert.equal(log.rings,2);assert.equal(log.ends,0);
   assert.ok(log.mouth.every(count=>count>0));
+  const first=log.heard[0].guest;
+  assert.ok(log.heard.every(v=>v.guest===first));
+  assert.equal(await page.evaluate(()=>__crest.game.memory.called),first);
   for(const [i,v] of log.heard.entries()){
     assert.equal(v.remote,i%2===0);assert.equal(v.turn,i+1);
     assert.ok(v.end>v.start&&(!i||v.start>=log.heard[i-1].end));
     if(v.remote)assert.ok(v.filtered);
+    if(v.role==='answer'){
+      assert.equal(log.heard[i-1].role,'question');
+      assert.equal(log.heard[i-1].exchange,v.exchange);
+    }
   }
   console.log('Both voices decoded, alternated without overlapping and drove the expressions.',log.mouth);
   async function press(foot){
@@ -88,19 +96,37 @@ try {
     g.nextAsk=g.nextChat=g.nextEmote=Infinity;g.nextPhone=g.quietAfter=0;
   });
   await page.waitForFunction(()=>__crest.game.action.call?.turn>=1&&__crest.game.action.auto);
+  const second=await page.evaluate(()=>__crest.game.action.call.guest.name);
+  assert.notEqual(first,second);
   await press(false);
   assert.equal(await page.evaluate(()=>testCall.ends),2);
   console.log('Tickling a foot during a menu call and petting during a spontaneous call both worked on the first touch.');
   await open();await page.tap(tile);
   await page.waitForFunction(()=>__crest.game.action.call?.turn>=1);
+  const third=await page.evaluate(()=>__crest.game.action.call.guest.name);
+  assert.ok(![first,second].includes(third));
   await page.setViewportSize({width:740,height:360});
   await page.waitForFunction(()=>__crest.stage.w===740);
-  assert.ok(await page.evaluate(()=>__crest.game.name==='phone'));
+  assert.equal(await page.evaluate(()=>__crest.game.action.call.guest.name),third);
   await shot('landscape');await page.tap('#hangUp');
   await page.waitForFunction(()=>!__crest.game.hangup&&!__crest.scene.pet.receiver.visible);
   assert.equal(await page.evaluate(()=>testCall.ends),3);
   assert.ok(!await page.locator('#hangUp').isVisible());
   console.log('Rotation kept the call going. The red phone ended it exactly once.');
+
+  await page.reload();await page.waitForFunction(()=>window.__crest);
+  assert.equal(await page.evaluate(()=>__crest.game.memory.called),[first,second,third].join(' '));
+  const names=[first,second,third];
+  for(let i=3;i<7;i++){
+    await open();await page.tap(tile);
+    await page.waitForFunction(()=>__crest.game.action.call?.turn>=1);
+    const guest=await page.evaluate(()=>__crest.game.action.call.guest.name);
+    assert.notEqual(guest,names.at(-1));names.push(guest);
+    await shot('guest-'+guest);
+    await page.tap('#hangUp');
+  }
+  assert.equal(new Set(names.slice(0,6)).size,6);
+  console.log('Six distinct friends across both call types and reload, followed by a new round.',names.join(', '));
 
   // Check real label and image bounds, including the three centered tiles at the end.
   await page.addStyleTag({content:'* {animation:none!important;transition:none!important}'});

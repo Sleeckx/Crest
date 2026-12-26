@@ -1,5 +1,6 @@
 import {appearance,styleKeys,holiday} from './looks.js';
 import {clamp} from './math.js';
+import {callHistory} from './friends.js';
 
 export const treats=['sweet','berry','donut','cookie'];
 export const wardrobe=['plain','bow','bloom','star','phones','glasses'];
@@ -37,7 +38,7 @@ export function normalize(raw={},prefersCalm=false,phone=false){
   return {
     name:tidyName(raw.name),lang:raw.lang==='pt'?'pt-PT':['en','nl','pt-PT'].includes(raw.lang)?raw.lang:'auto',awake:bool('awake',true),
     hat:wardrobe.includes(raw.hat)?raw.hat:'plain',...appearance(raw),...holiday(raw),
-    snack:treats.includes(raw.snack)?raw.snack:'sweet',
+    snack:treats.includes(raw.snack)?raw.snack:'sweet',called:callHistory(raw.called),
     candies:count(raw.candies),stars:count(raw.stars),cuddles:count(raw.cuddles),
     dances:count(raw.dances),volley:count(raw.volley),bubbles:count(raw.bubbles),
     flies:count(raw.flies),cups:count(raw.cups),echo:count(raw.echo),
@@ -63,7 +64,7 @@ export function bond(s){
 // in either window and only publish preferences that changed here.
 const saves=new WeakMap();
 const totals=['bath','bear','duck','bunny','candies','stars','cuddles','dances','bubbles','flies','cups','bounce','snacks','pairs'];
-const choices=['name','hat','festive','season',...styleKeys,'snack','lang','music','motion','haptics','awake','calm','light'];
+const choices=['name','hat','festive','season',...styleKeys,'snack','called','lang','music','motion','haptics','awake','calm','light'];
 function remember(m,text){
   saves.set(m,{text,base:{...m,tricks:[...m.tricks]}});
 }

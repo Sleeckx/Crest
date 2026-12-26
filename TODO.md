@@ -1,5 +1,8 @@
 # Crest’s to-do list
 
+- [x] Shuffle six friends with different looks, voices and greetings, remembering who answered across visits.
+- [x] Add 20 paired alien questions and replies for calls only, with both friends asking questions.
+
 - [x] Let Crest phone a visible, animated friend when bored or from the Call tile in Tricks.
 - [x] Keep both kinds of call going until interrupted, hang up and react to the same touch.
 

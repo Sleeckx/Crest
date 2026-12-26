@@ -55,7 +55,7 @@ Tricks|Trucjes|Truques
 Call|Bellen|Ligar
 Call a friend|Bel een vriendje|Ligar a um amigo
 Hang up|Ophangen|Desligar
-{0} is calling a friend.|{0} belt een vriendje.|O {0} está a ligar a um amigo.
+{0} is calling {1}.|{0} belt {1}.|O {0} está a ligar para {1}.
 Call ended.|Gesprek beëindigd.|Chamada terminada.
 Nap|Slapen|Dormir
 Dress up|Verkleden|Vestir

@@ -47,18 +47,24 @@ export class Chatter {
     const sample=xs=>xs[Math.floor(random()*xs.length)];
     const tone=sample(Object.keys(chatter).filter(t=>!this.recent.includes(t)));
     this.recent=[tone,...this.recent.slice(0,1)];
-    const {lines,pitch,rest}=chatter[tone];
+    const {lines}=chatter[tone];
     const line=sample(lines.filter(v=>v!==this.previous[tone]));
     this.previous[tone]=line;
-    const names=line.split(' '),tempo=.969+.079*random();
-    const parts=names.map((name,i)=>{
-      const last=i===names.length-1,accent=last||i===1;
-      const pace=tempo*pitch[last?3:i]*(.979+.042*random());
-      return {name,pitch:pace,wide:shapes[name],gain:(gains[name]||1)*(accent?1:.843),
-        pause:i===(tone==='curious'?names.length-2:0)?rest*(.86+.34*random()):-.016};
-    });
-    return {tone,parts};
+    return inflect(line,tone,random);
   }
+}
+
+// Calls share the inflections and mouth shapes of garden chatter. Longer
+// sentences keep the penultimate syllable and the final rise distinct.
+export function inflect(line,tone,random=Math.random){
+  const {pitch,rest}=chatter[tone],names=line.split(' '),tempo=.969+.079*random();
+  const parts=names.map((name,i)=>{
+    const last=i===names.length-1,accent=last||i===1;
+    const pace=tempo*pitch[last?3:Math.min(i,2)]*(.979+.042*random());
+    return {name,pitch:pace,wide:shapes[name],gain:(gains[name]||1)*(accent?1:.843),
+      pause:i===(tone==='curious'?names.length-2:0)?rest*(.86+.34*random()):-.016};
+  });
+  return {tone,parts};
 }
 
 // Short laughs use different performances. Keep related edits from sounding
