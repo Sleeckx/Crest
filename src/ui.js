@@ -85,7 +85,7 @@ export class UI {
     this.game=game;this.scene=scene;this.senses=senses;this.resize=resize;
     this.m=game.memory;this.audio=game.sound;
     this.tray='';this.page='';this.photo=null;
-    this.showing=false;this.hideTimer=0;game.inviting=true;game.showPaw=true;
+    this.showing=false;this.hideTimer=0;game.inviting=true;game.showPaw=!this.m.pawKnown;
     this.welcome=$('#welcome');this.trail=$('#pawTrail');
     this.duet=$('#duet');this.singHint=$('#singHint');
     this.syllables=vowels.slice(0,5).map(word=>{
@@ -159,16 +159,16 @@ export class UI {
       if(!this.trail.hidden){this.trail.hidden=true;$('#fab').classList.remove('beckon')}
       return;
     }
-    if(!g.inviting&&!g.showPaw&&this.welcome.hidden&&this.trail.hidden)return;
+    if(!g.inviting&&g.pawTime<0&&this.welcome.hidden&&this.trail.hidden)return;
     const t=g.introTime%10.8;
-    const tap=g.inviting&&(g.name==='hi'||g.name==='idle')&&t>1.174&&t<3.86&&!this.showing&&!this.open;
+    const tap=g.inviting&&g.pawTime<0&&(g.name==='hi'||g.name==='idle')&&t>1.174&&t<3.86&&!this.showing&&!this.open;
     if(this.welcome.hidden===tap)this.welcome.hidden=!tap;
     if(tap){
       this.welcome.style.left=g.stage.px(g.shownX)+'px';
       this.welcome.style.top=g.stage.py(2.612+g.pose.air)-30+'px';
     }
     const a=g.pawTime;
-    const point=(g.showPaw||g.inviting)&&a>1.562&&a<3.19&&g.name==='idle'&&!this.showing&&!this.open;
+    const point=a>1.562&&a<3.19&&g.name==='idle'&&!this.showing&&!this.open;
     if(this.trail.hidden===point){
       if(point)this.pointToMenu();
       this.trail.hidden=!point;
@@ -224,7 +224,7 @@ export class UI {
     this.showing=show;
     if(show){
       if(this.game.pawTime>=0&&this.game.name==='idle')this.game.begin('idle');
-      this.game.showPaw=false;this.game.pawTime=-1;this.game.inviting=false;
+      this.game.rememberPaw();this.game.pawTime=-1;this.game.inviting=false;
     }
     this.prompt();
     document.body.classList.toggle('immersed',!show);

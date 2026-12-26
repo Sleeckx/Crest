@@ -2,7 +2,7 @@
 
 - [x] Give Crest a little fit of hiccups after eating several treats too quickly.
 - [x] Keep the original sneezes and remove the falling star.
-- [ ] Teach the paw button once per saved profile.
+- [x] Show the paw lesson only once, after 30 seconds in the garden without opening the menu.
 - [x] Let Crest discover its reflection in a bubble.
 - [ ] Show Crest trying to keep its eyes open before drifting off.
 - [ ] Let Crest roll over in its sleep and hug a favourite toy.

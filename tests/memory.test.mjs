@@ -96,3 +96,16 @@ test('Christmas is available 6 December through 6 January in local time only',()
   assert.equal(hornsOf({...old,festive:'santa'}),'smooth');
   assert.equal(hornsOf({...old,festive:'holly'}),'buds');
 });
+
+test('the paw lesson stays learned on upgrade, across tabs and after a reload',t=>{
+  const {values}=setup(t);
+  const old=normalize({visits:1});
+  assert.equal(old.pawKnown,true);
+  assert.equal(normalize({intro:true}).pawKnown,true);
+  const tab=readMemory();assert.equal(tab.pawKnown,false);saveMemory(tab);
+  const app=readMemory();assert.equal(app.pawKnown,false);
+  app.pawKnown=true;saveMemory(app);assert.ok(syncMemory(tab));
+  assert.equal(tab.pawKnown,true);
+  saveMemory(tab);assert.equal(readMemory().pawKnown,true);
+  assert.equal(JSON.parse(values.get(key)).pawKnown,true);
+});

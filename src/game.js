@@ -23,7 +23,7 @@ export class Game {
     this.tiltX=this.tiltY=this.vx=this.vy=this.rubs=this.flourish=this.night=0;
     this.inverted=false;this.slide=null;
     this.dim=0;this.tint=[0,0,0];this.stride=0;this.speed=0;this.facing=1;
-    this.inviting=false;this.introTime=0;this.pawTime=-1;this.showPaw=false;this.firstTap=true;this.jam=null;
+    this.inviting=false;this.introTime=0;this.pawTime=-1;this.pawWait=0;this.showPaw=false;this.firstTap=true;this.jam=null;
     this.treats=[];this.tastingUntil=0;this.mode='home';this.bubbles=[];this.ball=null;this.score=0;
     this.nextEmote=6;this.idleSince=0;this.touch=null;this.pointer=null;
     this.driver=null;this.response=null;this.peek=new PeekGesture(this);
@@ -54,6 +54,10 @@ export class Game {
   announce(msg){this.events.announce?.(msg)}
   hint(msg,icon){this.events.hint?.(msg,icon)}
   save(){this.events.change?.()}
+  rememberPaw(){
+    this.showPaw=false;
+    if(!this.memory.pawKnown){this.memory.pawKnown=true;this.save()}
+  }
   attend() {
     this.quietAfter=this.clock+4.6;
     if(['fetch','invite','solo','yawn','chat'].includes(this.name)){
@@ -800,13 +804,18 @@ export class Game {
     const available=!panel&&!this.responding&&!this.events.controlsVisible?.();
     if(this.inviting&&available&&!this.asleep)this.introTime+=dt;
     if(!panel)this.spendEnergy(dt);
-    if(this.showPaw||this.inviting){
+    // The sound-unlock hint may wait for a touch. The walk to the menu
+    // is a single lesson, consumed even if a tap interrupts it halfway.
+    if(this.memory.pawKnown)this.showPaw=false;
+    if(this.showPaw&&available&&!this.gameActive&&!this.performing&&!this.asleep)this.pawWait+=dt;
+    if(this.pawTime>=0||this.showPaw&&this.pawWait>=30){
       const previous=this.pawTime;
-      const intro=this.introTime%10.8-3.777;
-      if(this.name==='idle'&&!this.touch&&!this.air&&available&&!this.action.pending&&!this.feelings.bored){
-        if(this.inviting)this.pawTime=intro>=0&&intro<4.05?intro:-1;
-        else this.pawTime=previous<0?0:previous+dt;
-        if(this.pawTime>=4.05){this.pawTime=-1;this.showPaw=false}
+      if(this.name==='idle'&&!this.touch&&!this.air&&available&&!this.action.pending&&!this.feelings.tired){
+        if(previous<0){
+          this.rememberPaw();
+          this.pawTime=0;
+        }else this.pawTime=previous+dt;
+        if(this.pawTime>=4.05)this.pawTime=-1;
         if(this.pawTime>=0){
           this.nextEmote=max(this.nextEmote,this.clock+.42);
           this.nextAsk=max(this.nextAsk,this.clock+.54);
@@ -882,10 +891,10 @@ export class Game {
         !this.touch&&!this.air&&!this.treats.length&&!a.pending&&this.pawTime<0&&
         this.clock>=this.quietAfter&&idleFor>.6&&!this.gameActive){
       this.begin('yawn',{auto:true,side:this.x>.12?-1:1});
-    }else if(a.name==='idle'&&!panel&&!this.responding&&!this.touch&&this.air===0&&idleFor>.345&&!this.events.controlsVisible?.()&&
+    }else if(a.name==='idle'&&!panel&&!this.responding&&!this.touch&&this.air===0&&this.pawTime<0&&idleFor>.345&&!this.events.controlsVisible?.()&&
         this.feelings.alone>12&&this.feelings.alone<this.feelings.napAfter-14&&this.clock>=this.nextAsk){
       this.askToPlay();
-    }else if(a.name==='idle'&&!panel&&!this.responding&&!this.touch&&this.air===0&&idleFor>.496&&!this.events.controlsVisible?.()&&
+    }else if(a.name==='idle'&&!panel&&!this.responding&&!this.touch&&this.air===0&&this.pawTime<0&&idleFor>.496&&!this.events.controlsVisible?.()&&
        this.feelings.alone>=this.feelings.playtime&&!this.feelings.tired){
       const act=this.feelings.occupation();
       const side=abs(this.x)>.199?-Math.sign(this.x):pick([-1,1]);

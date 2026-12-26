@@ -356,7 +356,7 @@ function singPose(p,state){
 function beckon(p,state) {
   const local=state.introTime%10.8;
   const time=state.pawTime;
-  const look=state.inviting?rise(local,1.917,2.369,3.241,3.71):0;
+  const look=state.inviting&&time<0?rise(local,1.917,2.369,3.241,3.71):0;
   if(look>.001){
     const bop=bell(local,2.599,.151)+bell(local,3.278,.145);
     p.gazeY-=.212*look;p.open+=.114*look;p.glint+=.237*look;

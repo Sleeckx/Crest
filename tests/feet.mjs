@@ -43,7 +43,7 @@ try {
       if(name==='techno')Object.assign(g.memory,{coat:'lagoon',print:'beans',padColor:'rose',festive:'everyday',season:0});
       if(name==='idle'){
         Object.assign(g.memory,{festive:'elf',season:2026});
-        g.showPaw=true;g.pawTime=-1;g.tiltX=1;
+        g.showPaw=true;g.pawWait=30;g.pawTime=-1;g.tiltX=1;
       }
       g.attend();g.begin(action,{song:name});
     },{name,action});

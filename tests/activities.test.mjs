@@ -249,7 +249,7 @@ test('fetching and independent play are interruptible without trapping the pet a
 test('Crest steps closer, leads the menu gesture with a glance and walks back on each phone',()=>{
   for(const [w,h] of phones){
     const {g,s,frame,events}=create(null,w,h);
-    g.showPaw=true;g.begin('idle');g.nextEmote=g.nextAsk=100;
+    g.pawWait=30;g.showPaw=true;g.begin('idle');g.nextEmote=g.nextAsk=100;
     let nearest=0;
     for(let i=0;i<254;i++){
       frame();
@@ -276,7 +276,7 @@ test('Crest steps closer, leads the menu gesture with a glance and walks back on
 test('touching a projected foot or lifting interrupts a step without suspending gravity',()=>{
   for(const time of [.5,.96,1.52,2.088,3.35]){
     const {g,step}=create(null,360,760);
-    g.showPaw=true;g.begin('idle');step(time);
+    g.pawWait=30;g.showPaw=true;g.begin('idle');step(time);
     const ft=solveRig(g.pose).feet[0],x=g.shownX+ft[0]*g.petScale,y=g.pathY+ft[1]*g.petScale;
     assert.equal(g.foot(x,y),-1);
     g.down(x,y);assert.ok(g.touch?.pad);
@@ -421,4 +421,30 @@ test('Crest notices its reflection and either player can pop the bubble once',()
   step(1.63);const toy=companionToy(g);
   assert.ok(toy.reflection>.97&&Math.abs(toy.x)+toy.size*.5<s.half);
   tap(toy.x,toy.y);assert.equal(g.mode,'bubbles');
+});
+
+test('the menu lesson cannot repeat on idle, after a nap or after a first touch',()=>{
+  for(const handsOff of [true,false]){
+    const {g,step,frame,events}=create();
+    g.begin('idle');g.nextEmote=g.nextAsk=100;
+    g.showPaw=g.inviting=true;
+    let blocked=true;
+    g.events.controlsVisible=()=>blocked;
+    step(10);assert.equal(g.pawWait,0);
+    blocked=false;
+    step(29.95);assert.equal(g.pawTime,-1);assert.equal(g.memory.pawKnown,false);
+    g.feelings.playtime=32;
+    step(.8);assert.ok(g.pawTime>0);assert.ok(g.memory.pawKnown);
+    if(!handsOff){
+      g.inviting=false;
+      g.down(g.shownX,1.1);frame();g.up(g.shownX,1.1);
+    }
+    step(4.2);assert.equal(g.pawTime,-1);
+    g.feelings.attend();
+    const count=events.filter(([k])=>k==='step').length;
+    g.act('nap');step(2);g.act('nap');step(1.9);
+    g.showPaw=true;g.inviting=true;g.nextEmote=g.nextAsk=1e6;
+    for(let i=0;i<60*23;i++){frame();assert.equal(g.pawTime,-1)}
+    assert.equal(events.filter(([k])=>k==='step').length,count);
+  }
 });

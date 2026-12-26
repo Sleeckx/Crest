@@ -2,7 +2,7 @@
 
 [Play Crest in Chrome](https://sleeckx.github.io/Crest/)
 
-Tap Crest to say hello. Rub the belly for a purr or a foot for giggles. Rub faster to build up to a squeal, then pause and watch Crest catch its breath. The feet roll underneath as Crest stands, flatten as they take the weight, then spring back during a kick or jump. Open the paw menu for games and music. The game opens directly on the page.
+Tap Crest to say hello. Rub the belly for a purr or a foot for giggles. Rub faster to build up to a squeal, then pause and watch Crest catch its breath. The feet roll underneath as Crest stands, flatten as they take the weight, then spring back during a kick or jump. Open the paw menu for games and music. On a new save, Crest points to it once after 30 seconds in the garden. Opening the menu yourself skips that lesson permanently. The game opens directly on the page.
 
 You can pet Crest during games, songs, tricks and feeding, and while choosing an outfit. On a touchscreen, try rubbing Crest’s tummy with one finger while you flip a card or drag a snack with another. A gesture that starts on a toy stays with that toy.
 

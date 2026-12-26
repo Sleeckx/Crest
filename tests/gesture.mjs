@@ -23,7 +23,7 @@ try {
    g.nextAsk=1e6;
    window.setup=(hat,x,home)=>{
      g.memory.hat=hat;g.inviting=false;g.x=x;g.introTime=0;
-     g.showPaw=!home;g.pawTime=-1;
+     g.memory.pawKnown=false;g.pawWait=30;g.showPaw=!home;g.pawTime=-1;
      g.begin(typeof home==='string'?home:home?'hi':'idle',{auto:true,home:home===true,side:x>.16?-1:1});
      g.animator.nextBlink=1e6;g.nextEmote=1e6;
      g.clock=0;
@@ -53,6 +53,42 @@ try {
      await page.screenshot({path:'check-results/'+name+'-'+i+'.png'});
    }
  }
+ // A fresh profile gets one walk and one trail, even without contact.
+ const lesson=await page.evaluate(()=>{
+   const {game:g,ui}=__crest;
+   window.setup('plain',0,false);g.inviting=true;g.pawWait=0;g.feelings.rest();
+   let walks=0,trails=0;
+   for(let i=0;i<60*42;i++){
+     const last=g.pawTime,hidden=ui.trail.hidden;
+     g.step(1/60);ui.prompt();
+     if(last<0&&g.pawTime>=0){
+       if(g.clock<30)throw Error('taught too early');
+       walks++;
+     }
+     if(hidden&&!ui.trail.hidden)trails++;
+   }
+   ui.contact();
+   for(let i=0;i<60*10;i++){g.step(1/60);ui.prompt()}
+   return [walks,trails,g.pawTime,JSON.parse(localStorage.getItem('crest.memories.v1')).pawKnown];
+ });
+ assert.deepEqual(lesson,[1,1,-1,true]);
+ await page.reload();await page.waitForFunction(()=>window.__crest,null,{polling:100});
+ assert.equal(await page.evaluate(()=>{
+   const {game:g,ui}=__crest;
+   for(let i=0;i<60*48;i++){
+     g.step(1/60);ui.prompt();
+     if(g.pawTime>=0||!ui.trail.hidden)return false;
+   }
+   return g.memory.pawKnown;
+ }),true);
+ await page.evaluate(()=>localStorage.removeItem('crest.memories.v1'));
+ await page.reload();await page.waitForFunction(()=>window.__crest,null,{polling:100});
+ await page.tap('#fab');await page.tap('#fab');
+ assert.ok(await page.evaluate(()=>{
+   const {game:g}=__crest;
+   for(let i=0;i<60*48;i++){g.step(1/60);if(g.pawTime>=0)return false}
+   return g.memory.pawKnown&&!g.showPaw;
+ }));
  assert.deepEqual(errors,[]);
  console.log('Checked gesture arc, phone edges and spoken offer.');
 } finally {await browser.close()}

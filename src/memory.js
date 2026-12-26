@@ -39,6 +39,9 @@ export function normalize(raw={},prefersCalm=false,phone=false){
     tricks:tricks.filter(n=>Array.isArray(raw.tricks)&&raw.tricks.includes(n)),
     music:bool('music',true),motion:bool('motion',phone&&!prefersCalm),
     haptics:bool('haptics',true),calm:bool('calm',prefersCalm),light:bool('light',false),
+    // Older versions showed the paw lesson on every visit. Existing
+    // players have already seen it, even if they never fed a treat.
+    pawKnown:bool('pawKnown',count(raw.visits)>0||raw.intro===true||count(raw.stars)>0),
     intro:bool('intro',false),visits:count(raw.visits)+1,
     lastSeen:countDate(raw.lastSeen)
   };
@@ -87,6 +90,7 @@ export function syncMemory(m){
   for(const name of ['volley','echo','visits','lastSeen'])m[name]=Math.max(m[name],incoming[name]);
   m.tricks=tricks.filter(n=>incoming.tricks.includes(n)||m.tricks.includes(n));
   m.intro=m.intro||incoming.intro;
+  m.pawKnown=m.pawKnown||incoming.pawKnown;
   saves.set(m,{text,base:incoming});
   return true;
 }
