@@ -20,11 +20,14 @@ export function guitarChart(bytes){
   let chart;
   try{chart=JSON.parse(decoder.decode(bytes.subarray(20+owner.length,20+length)))}
   catch{return null}
-  const {v,title,bpm,beats,lead,hits}=chart||{};
+  const {v,title,bpm,beats,lead,hits,picks}=chart||{};
   if(v!==1||typeof title!=='string'||!title.trim()||!/^[\p{L}\p{N} .’'-]{1,14}$/u.test(title)||
     !Number.isFinite(bpm)||bpm<60||bpm>200||!Number.isInteger(beats)||beats<8||beats>160||
     beats*60/bpm>60||!Number.isInteger(lead)||lead<0||lead>=beats||
     !Array.isArray(hits)||!hits.length||hits[0]?.[0]!==0)return null;
+
+  if(picks!==undefined&&(!Array.isArray(picks)||picks.length!==hits.length||
+    picks.some(i=>!Number.isInteger(i)||i<0||i>63)))return null;
 
   // One lookup per sixteenth, independent of how fast the phone draws.
   const slot=new Uint16Array(beats*4);
@@ -38,13 +41,21 @@ export function guitarChart(bytes){
     prev=at;
   }
   slot.fill(hits.length-1,prev);
-  return {title,bpm,beats,lead,hits,slot};
+  return {title,bpm,beats,lead,hits,slot,picks};
 }
 
 export function readGuitar(sample){
   const pos=sample.indexOf(',')+1;
   const chart=guitarChart(Uint8Array.fromBase64(sample.slice(pos,pos+6144)));
   return {sample,chart};
+}
+
+// The two built-in tabs include isolated attacks from the same guitar takes.
+// Use the note sounding at contact, including a pick just across a loop seam.
+export const pickSeconds=.384;
+export function guitarPick(chart,beat){
+  const tick=Math.floor((beat%chart.beats)*4);
+  return chart.picks[chart.slot[tick]];
 }
 
 // High frets sit closer to the body of the instrument. Compress long

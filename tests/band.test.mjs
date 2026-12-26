@@ -426,8 +426,9 @@ test('guitar shoulders stay stitched to the belly while the paws and elbows move
   }
 });
 
-test('each guitar touch plays and sparkles on the strings as the paw sweeps past',()=>{
-  const {draw,clips,fx,g}=setup('rock',true);
+for(const song of ['rock','adios','pretender'])
+test('each guitar touch plays and sparkles on the strings as the paw sweeps past in '+song,()=>{
+  const {draw,clips,fx,g}=setup(song,true);
   draw(2.4);
   for(const x of [-1.4,.05,1.1,-.82,1.43]){
     fx.length=0;clips.length=0;
@@ -437,6 +438,14 @@ test('each guitar touch plays and sparkles on the strings as the paw sweeps past
     assert.ok(dt>0&&dt<.08);
     const {p,prop}=draw(dt+.00001,true);
     const pick=prop.g.worldToLocal(position(prop.pick));
+    if(song!=='rock'){
+      const {slot,picks,beats}=g.jam.chart;
+      assert.equal(clips[0][0],song+'-picks');
+      assert.equal(clips[0][2],1);
+      const note=picks[slot[Math.floor(g.jam.beat%beats*4)]];
+      assert.ok(Number.isInteger(note));
+      assert.equal(clips[0][5],note);
+    }
     close(pick.y,0,.001);
     const [,u,v]=fx.findLast(([k])=>k==='twinkle');
     const flash=prop.g.worldToLocal(new T.Vector3(u-g.shownX,v-p.air,0));

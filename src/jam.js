@@ -1,5 +1,5 @@
 import {clamp,max,min,abs,rand,PI,TAU,sin,cos,ramp,bell,mix,damp} from './math.js';
-import {guitarPhrase} from './guitar.js';
+import {guitarPhrase,guitarPick} from './guitar.js';
 import {Singer,vocalSongs} from './singing.js';
 import {kit,Drummer,padAt} from './drums.js';
 export const guitarSongs=['rock','adios','pretender'];
@@ -91,7 +91,10 @@ export class Jam {
       const a=guitarTarget(beat,this.pluck,this.chart);
       const end=a.stroke>0?-.145:.145;
       this.pluck={beat,tempo:this.tempo,start:a.stroke,end,fret:.435+.097*(5+i)+.049,oldFret:a.fret,lift:a.lift};
-      s.clip(i>1?'strum':'chunk',.218*strength,i>1?.899:1.006,'fx',pickDelay);
+      if(this.chart?.picks&&song!=='rock'){
+        const pick=guitarPick(this.chart,beat+pickDelay*this.tempo);
+        s.clip(song+'-picks',(i>1?.201:.172)*strength,1,'fx',pickDelay,pick);
+      }else s.clip(i>1?'strum':'chunk',.218*strength,i>1?.899:1.006,'fx',pickDelay);
     }else if(song==='techno')s.laser(i,strength);
     else s.drum(i%3,.88*strength);
     if(!friend){

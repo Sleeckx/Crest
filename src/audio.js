@@ -1,7 +1,7 @@
 import {clamp,rand} from './math.js';
 import {phrases,pronounce,laughs,treatVoices} from './chirp.js';
 import {tracks,songs,guitarSongs,bpm} from './jam.js';
-import {guitarChart,readGuitar,guitarKey,maxGuitarBytes} from './guitar.js';
+import {guitarChart,readGuitar,guitarKey,maxGuitarBytes,pickSeconds} from './guitar.js';
 import {vocalSongs,vowels,pitchAt} from './singing.js';
 const samples=__CLIPS__;
 const isLaugh=name=>Object.hasOwn(laughs,name);
@@ -87,7 +87,8 @@ export class Sound {
     const changed=name!==this.song;
     if(changed)this.stopSinging();
     this.song=songs.includes(name)?name:'dance';
-    if(this.guitars[name])for(const chord of ['strum','chunk'])this.buffer(chord);
+    if(samples[name+'-picks'])this.buffer(name+'-picks');
+    else if(this.guitars[name])for(const chord of ['strum','chunk'])this.buffer(chord);
     if(name==='drumset')for(const pad of ['tom','splash','snare','kick'])this.buffer(pad);
     if(vocalSongs.includes(name))for(const word of vowels)this.buffer('vo-'+word);
     if(changed&&this.mode==='performance')this.setScene('performance',true);
@@ -118,13 +119,15 @@ export class Sound {
     if(value)this.ctx.suspend().catch(()=>{});
     else this.ctx.resume().catch(()=>{});
   }
-  schedule(name,buffer,pitch,volume,time,loop=false){
+  schedule(name,buffer,pitch,volume,time,pick){
     const c=this.ctx,src=c.createBufferSource(),g=c.createGain();
     src.buffer=buffer;src.playbackRate.value=pitch;g.gain.value=volume;
     src.connect(g);g.connect(this.master);
-    src.start(time);return {src,g,name,time};
+    if(pick===undefined)src.start(time);
+    else src.start(time,pick*pickSeconds,pickSeconds);
+    return {src,g,name,time};
   }
-  async clip(name,volume=.46,pitch=1,channel='fx',delay=0) {
+  async clip(name,volume=.46,pitch=1,channel='fx',delay=0,pick) {
     if(channel==='voice')return this.say(name,volume,pitch,delay);
     const c=this.ctx;if(!c||this.pause)return;
     const when=c.currentTime+delay;
@@ -132,7 +135,7 @@ export class Sound {
     this.lastEffects.set(name,when);
     const buffer=await this.buffer(name);
     if(!buffer||this.pause||c.currentTime-when>.45)return;
-    return this.schedule(name,buffer,pitch,volume,Math.max(when,c.currentTime));
+    return this.schedule(name,buffer,pitch,volume,Math.max(when,c.currentTime),pick);
   }
   // One voice channel, even for calls made from several syllables. Cancelling a
   // question cancels any future syllables as well as the sound already playing.

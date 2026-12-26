@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {guitarChart,guitarPhrase} from '../src/guitar.js';
+import {guitarChart,guitarPhrase,guitarPick} from '../src/guitar.js';
 import {guitarTarget} from '../src/jam.js';
 import {guitarTag} from './guitar-fixture.mjs';
 
@@ -12,7 +12,8 @@ const tag=extra=>guitarTag({...score,...extra});
 test('the offline guitar reader accepts only complete, bounded and ordered charts',()=>{
   const song=guitarChart(tag());
   for(const key in score)if(key!=='v')assert.deepEqual(song[key],score[key]);
-  for(const change of [{v:2},{beats:0},{beats:180},{lead:16},{bpm:-1},{title:'<img>'},
+  for(const change of [{picks:[]},{picks:'abc'},{picks:score.hits.map(()=>-1)},{picks:score.hits.map(()=>1.5)},
+    {v:2},{beats:0},{beats:180},{lead:16},{bpm:-1},{title:'<img>'},
     {hits:[]},{hits:[[0,2],[0,2]]},{hits:[[1,0]]},{hits:[[0,1],[64,2]]},
     {hits:[[0,1],[2,1.5]]},{hits:[[0,-1]]},{hits:[[0,1],[2,3],[1,7]]}]){
     assert.equal(guitarChart(tag(change)),null);
@@ -22,6 +23,16 @@ test('the offline guitar reader accepts only complete, bounded and ordered chart
   for(const offset of [0,3,6,9,10,14,20,33]){
     const bad=Buffer.from(bytes);bad[offset]=255;
     assert.equal(guitarChart(bad),null);
+  }
+});
+
+test('a strum uses the isolated pick at the contact time across a loop seam',()=>{
+  const picks=score.hits.map((_,i)=>7-i);
+  const chart=guitarChart(tag({picks}));
+  for(let n=0;n<3;n++)for(const [i,[at]] of chart.hits.entries()){
+    const b=n*chart.beats+at/4;
+    assert.equal(guitarPick(chart,b),picks[i]);
+    if(b)assert.equal(guitarPick(chart,b-.001),picks.at(i-1));
   }
 });
 

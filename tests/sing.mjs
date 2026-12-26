@@ -133,6 +133,26 @@ try {
    assert.deepEqual(report.slice(1),[count,true,0]);
    await page.waitForFunction(()=>__crest.game.pose.instrumentScale===1);
    await shot(song);
+   const reportPick=await page.evaluate(async name=>{
+     const {game:g,audio:a}=__crest,bank=await a.buffer(name+'-picks');
+     const c=a.ctx,make=c.createBufferSource.bind(c),hits=[];
+     c.createBufferSource=()=>{
+       const src=make(),start=src.start.bind(src);
+       src.start=(time,offset,duration)=>{
+         if(src.buffer===bank)hits.push({offset,duration});
+         return start(time,offset,duration);
+       };
+       return src;
+     };
+     g.jam.input(.35,1.4);
+     await Promise.resolve();
+     c.createBufferSource=make;
+     return {hits,last:Math.max(...g.jam.chart.picks),seconds:bank.duration};
+   },song);
+   assert.equal(reportPick.hits.length,1);
+   assert.equal(reportPick.hits[0].duration,.384);
+   assert.ok(reportPick.hits[0].offset>=0&&reportPick.hits[0].offset<reportPick.seconds);
+   assert.ok(Math.abs(reportPick.seconds-(reportPick.last+1)*.384)<.002);
  }
  await tap('nextSong');await track('dance');
  await tap('previousSong');await track('pretender');

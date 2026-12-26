@@ -60,7 +60,7 @@ Choose **Paw → Dance** for Candy Pop, Techno, Drum solo or one of the three gu
 - **Adios** (Rammstein) gives Crest a purple guitar. The 34-second instrumental starts with four bars of rhythm guitar before the solo comes in at about 8 seconds. Adapted from bars 57–72 of the Guitar Pro tab by Alastarik and Maniac.
 - **The Pretender** (Foo Fighters) gives Crest a blue guitar. Crest sways through the 12-bar picked intro and leans into the riff at about 32 seconds. The 57-second instrumental uses bars 1–21 of Bedex’s Guitar Pro tab.
 
-Both arrangements come with the game and play offline. The arrows switch directly between the two without reopening the menu.
+Both arrangements come with the game and play offline. Each tap or swipe plays the guitar note or chord under Crest’s paw, even with music turned off. The arrows switch directly between the two without reopening the menu.
 
 To play a private arrangement, use **Paw → Settings → Guitar track → Choose** and select a Crest MP3 with embedded guitar cues. It replaces Hard Rock in **Paw → Dance**. The song and its timing stay on this device and work offline. Choose **Reset** next to the song to remove your copy and restore the built-in track. Ordinary MP3s don’t include the timing for Crest’s paws.
 
