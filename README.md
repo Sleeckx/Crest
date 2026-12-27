@@ -120,6 +120,7 @@ Use Node.js 24 and run `npm ci`, then `npm test`. The unbundled game lives in `s
 - `npm run check:gestures` verifies Peekaboo, cheek squeezes, horn rubs, lifts and simulated sensors in phone-size Chrome.
 - `npm run check:bath` washes, styles and rinses with touch input in all three languages, including tool toggles, local foam, simultaneous tickles and stopping the water sound on release, cancellation or opening the camera.
 - `npm run check:phone` checks the Call tile in three languages, shuffled friends across a reload, both sides of the conversation, rotation, hang-ups and touch reactions in offline Chrome.
+- `npm run check:speech` renders Crest’s recorded syllables in Chrome and measures the joins inside words, deliberate pauses, lip timing and interruptions.
 - `npm run check:companion` checks the reflection and bubble pops, favourite touches, learned greetings and favourite menu choices in offline Chrome.
 - `npm run check:together` pairs two isolated mobile Chrome contexts using the public Crest Together service and a local game build. It checks native WebRTC, QR and code entry, audio, rotation, a full match and cleanup. Only the test gardens and their sounds and game events are shared. This check needs internet.
 - `CREST_TEST_SITE=blocked npm run check:together` forces the encrypted HTTPS route. Use `CREST_TEST_SITE=handover` to interrupt a direct call, `CREST_TEST_SKIP=1` to drop every nineteenth exchange or `CREST_TEST_FILE=1` to pair a local HTML host with a browser guest. Connection overrides are confined to the test build.

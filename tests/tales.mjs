@@ -52,9 +52,14 @@ try {
       for(const x of samples){energy+=x*x;peak=Math.max(peak,Math.abs(x))}
       phrases[name]={duration:buffer.duration,rms:Math.sqrt(energy/samples.length),peak};
     }));
+    // Measure the real scheduling, including joins, without playing all
+    // 315 variations. Share the decoded buffers with the live checks.
+    const ctx=new OfflineAudioContext(1,128,a.ctx.sampleRate);
+    const silent=Object.assign(Object.create(a),{ctx,master:ctx.destination,whisper:null,earpiece:null});
     const counts={};
     for(const {thought,line} of sentences){
-      const seconds=line.parts.reduce((sum,p,i)=>sum+phrases[p.name].duration/p.pitch+(i===line.parts.length-1?0:p.pause),0);
+      const {start,end}=await silent.say(line,.25,1,0,true);
+      const seconds=end-start;
       const x=counts[thought]??={min:Infinity,max:0,n:0};
       x.n++;x.min=Math.min(x.min,seconds);x.max=Math.max(x.max,seconds);
     }
@@ -67,9 +72,11 @@ try {
       const v=await a.say(line,.25);if(!v)throw new Error('no voice for '+name);
       const first=v.notes[0],opening=v.start;
       let seen=false,max=0;
-      while(a.ctx.currentTime<first.end){
+      // Once the two syllables crossfade the lip shape follows both voices.
+      const soloUntil=first.release?.from??first.end;
+      while(a.ctx.currentTime<soloUntil){
         const mouth=a.mouth();
-        if(mouth&&mouth.level>.01){
+        if(mouth&&mouth.level>.01&&a.ctx.currentTime<soloUntil){
           seen=mouth.wide===line.parts[0].wide;
           if(!seen)throw new Error('lip width did not match '+name);
           max=Math.max(max,mouth.level);

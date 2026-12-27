@@ -56,7 +56,7 @@
 - [x] Make six new syllables from the same three recordings, matching Crest’s pitch, volume and rhythm.
 - [x] Add 50 more spontaneous lines, including 13 more question-and-answer pairs for calls. Keep these out of the phrasebook.
 - [x] Verify playback, lip timing, interruption and variation offline.
-- [ ] Smooth the joins between syllables in spoken sentences, keeping pauses, question intonation and lip timing.
+- [x] Smooth the joins between syllables in spoken sentences, keeping pauses, question intonation and lip timing.
 
 ## Dreams and waking up
 

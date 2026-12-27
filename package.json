@@ -14,6 +14,7 @@
     "check:updates": "node tests/update.mjs",
     "check:portugal": "node tools/build.mjs --test && node tests/portugal.mjs",
     "check:phone": "node tools/build.mjs --test && node tests/phone.mjs",
+    "check:speech": "node tools/build.mjs --test && node tests/speech.mjs && node tests/tales.mjs",
     "check:companion": "node tools/build.mjs --test && node tests/bubble-flow.mjs && node tests/petting.mjs && node tests/favourites.mjs",
     "check:together": "node tools/build.mjs --test && node tests/together.mjs",
     "check:gestures": "node tools/build.mjs --test && node tests/phone-gestures.mjs",

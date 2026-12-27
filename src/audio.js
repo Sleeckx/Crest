@@ -1,5 +1,6 @@
 import {clamp,rand} from './math.js';
 import {phrases,pronounce,laughs,treatVoices} from './chirp.js';
+import {speechTiming,shapeVoice,blend} from './speech.js';
 import {tracks,songs,guitarSongs,bpm} from './jam.js';
 import {guitarChart,readGuitar,guitarKey,maxGuitarBytes,pickSeconds} from './guitar.js';
 import {vocalSongs,vowels,pitchAt} from './singing.js';
@@ -159,7 +160,7 @@ export class Sound {
     const buffers=await Promise.all(parts.map(p=>this.buffer(p.name)));
     if(this.voiceOrder!==order||buffers.some(b=>!b)||this.pause||c.currentTime-when>.525)return;
     const start=Math.max(c.currentTime+.002,when);
-    let at=start;
+    const timing=speechTiming(parts,buffers,start,line?.spacing);
     this.cutVoice(.032);
     let output=this.master;
     if(line?.remote&&!this.earpiece){
@@ -181,10 +182,10 @@ export class Sound {
       output=this.whisper;
     }
     const notes=parts.map((p,i)=>{
-      const buffer=buffers[i],note=this.schedule(p.name,buffer,p.pitch,p.gain*volume,at,undefined,output);
-      note.end=at+buffer.duration/p.pitch;
-      note.wide=p.wide;note.laugh=p.laugh;
-      at=note.end+p.pause;
+      const {time,end,attack,release}=timing[i];
+      const note=this.schedule(p.name,buffers[i],p.pitch,p.gain*volume,time,undefined,output);
+      Object.assign(note,{end,attack,release,wide:p.wide,laugh:p.laugh});
+      if(attack||release)shapeVoice(note,p.gain*volume);
       return note;
     });
     this.voice={name,notes,start,end:notes.at(-1).end,speaking,laugh,preview,treat,tone:line?.tone,remote:line?.remote};
@@ -196,18 +197,24 @@ export class Sound {
     if(!v||(!v.speaking&&!v.laugh&&!v.treat)||v.preview||!this.ctx||this.ctx.state!=='running')return;
     const time=this.ctx.currentTime;
     if(time<v.start||time>v.end)return;
-    const n=v.notes.find(note=>time>=note.time&&time<=note.end);
-    if(!n)return {level:0,wide:.84,remote:v.remote};
-    const b=n.src.buffer,y=b.getChannelData(0),idx=(time-n.time)*n.src.playbackRate.value*b.sampleRate;
-    const from=Math.max(0,Math.floor(idx-.017*b.sampleRate)),to=Math.min(y.length,idx+.024*b.sampleRate);
-    let power=0;
-    for(let i=from;i<to;i+=8)power+=y[i]*y[i];
-    const laugh=n.laugh||v.laugh;
-    const drive=laugh&&laughs[n.name]?.gain<.9?6.72:4.42;
-    const level=clamp(Math.sqrt(power*8/Math.max(1,to-from))*drive);
+    let power=0,wide=0,laugh=v.laugh;
+    for(const n of v.notes){
+      if(time<n.time||time>n.end||n.attack&&time<n.attack.from||n.release&&time>=n.release.to)continue;
+      const b=n.src.buffer,y=b.getChannelData(0),idx=(time-n.time)*n.src.playbackRate.value*b.sampleRate;
+      const from=Math.max(0,Math.floor(idx-.017*b.sampleRate)),to=Math.min(y.length,idx+.024*b.sampleRate);
+      let sum=0;
+      for(let i=from;i<to;i+=8)sum+=y[i]*y[i];
+      laugh||=n.laugh;
+      const drive=laugh&&laughs[n.name]?.gain<.9?6.72:4.42;
+      const weight=blend(n,time)**2;
+      power+=sum*8/Math.max(1,to-from)*drive**2*weight;
+      wide+=n.wide*weight;
+      if(!n.release||time<n.release.from)break;
+    }
+    const level=clamp(Math.sqrt(power));
     // A contented hum is mostly closed-mouth, with a tiny smiling flutter.
     if(v.treat==='savor')return {level:level*.19,wide:1.04};
-    return {level,wide:n.wide,laugh,remote:v.remote};
+    return {level,wide:wide||.84,laugh,remote:v.remote};
   }
   cutVoice(fade){
     if(!this.voice)return;
@@ -283,7 +290,9 @@ export class Sound {
   }
   end(record,fade) {
     const {g,src}=record,t=this.ctx.currentTime;
-    g.gain.cancelScheduledValues(t);g.gain.setTargetAtTime(0,t,fade*.26);
+    if(record.attack||record.release)g.gain.cancelAndHoldAtTime(t);
+    else g.gain.cancelScheduledValues(t);
+    g.gain.setTargetAtTime(0,t,fade*.26);
     try{src.stop(t+fade+.02)}catch{}
   }
   async loop(name,wanted,volume,offset=0){

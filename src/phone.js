@@ -52,6 +52,7 @@ export class PhoneCall {
     this.speaker=friend?'friend':'crest';
     this.tone=tone;this.started=t;
     this.length=0;
+    if(friend)line.spacing=this.guest.pause;
     for(const part of line.parts){
       // Keep the friend's register even through giggles and questions.
       if(friend){part.pitch*=this.guest.pitch;part.pause+=this.guest.pause}
