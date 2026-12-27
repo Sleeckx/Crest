@@ -126,7 +126,7 @@ export class Game {
     this.begin(greet?'hi':'idle',{auto:true,returning:true,side:this.x>0?-1:1});
   }
   askToPlay(){
-    const wish=this.feelings.wish(games,this.memory,this.lastGame);
+    const wish=this.feelings.wish(games,this.memory,this.lastGame,this.relationship.favouriteGame);
     this.nextAsk=this.clock+rand(57,111);
     const side=abs(this.x)>.195?Math.sign(this.x):pick([-1,1]);
     this.begin(this.calm?'invite':'fetch',{wish,auto:true,from:this.x,side});
@@ -173,6 +173,8 @@ export class Game {
       const spot=this.relationship.greeting;
       a.greeting=spot==='horn'&&hornsOf(this.memory)==='smooth'?'head':spot;
     }
+    if(name==='invite')a.favourite=a.wish===this.relationship.favouriteGame;
+    if(name==='eat')a.favourite=a.treat.kind===this.relationship.favouriteTreat;
     if(name==='chat')planRemark(this,a);
     if(name==='hum')startHum(this,a);
     if(name!=='press'&&name!=='boop'&&name!=='jump')this.taps.clear();
@@ -278,7 +280,9 @@ export class Game {
   }
   enjoy(kind){
     this.tasting.swallow(this.clock);
-    const {name,style,gain,pitch}=this.tasting.choose(kind,this.feelings);
+    const preferred=this.relationship.favouriteTreat;
+    if(preferred===kind){this.feelings.add('joy',.23);this.feelings.add('trust',.113)}
+    const {name,style,gain,pitch}=this.tasting.choose(kind,this.feelings,Math.random,preferred);
     this.tastingUntil=this.clock+1.178;
     this.sound.say(name,gain,pitch);
     return style;
@@ -763,9 +767,12 @@ export class Game {
       if(at(3.564)){s.thump(.273);burst('cloud',.065,4,.64)}
     }
     if(n==='invite'&&at(.351)){
-      s.say(pick(['ask','wonder']),.295,rand(.958,1.024));
+      const questions=['ask','wonder'].filter(word=>word!==this.lastQuestion);
+      this.lastQuestion=pick(questions);
+      s.say(this.lastQuestion,.295,a.favourite?rand(1.066,1.139):rand(.958,1.024));
       this.fx.spawn('twinkle',x+.701*a.side,2.417,3,.456);
     }
+    if(n==='invite'&&a.favourite&&at(1.473))this.fx.spawn('heart',x-.862*a.side,1.675,1,.588);
     if(n==='solo'){
       const toy=soloPlay(a);
       if(toy.art==='ball'||toy.art==='star'){
@@ -900,6 +907,7 @@ export class Game {
     if(n==='proud'&&at(.451)){this.laugh(.32,.273*level);burst('heart',1.701,2,.731)}
     if(this.performing)this.jam.step(t,t-old);
     if(n==='eat'){
+      if(a.favourite&&at(.166))this.fx.spawn('twinkle',x-.807*a.side,1.566,2,.361);
       if(at(.473)||at(.762)||at(1.038)){
         this.bite(a.treat.kind,t<.62?0:t<.92?1:2,.59);
         this.buzz(0);
@@ -908,6 +916,9 @@ export class Game {
         a.counted=true;
         this.feelings.notice('food');
         this.relationship.ate(a.treat.kind);
+        // A new favourite takes effect on the bite that earns it. Only a
+        // later serving can get that little look of recognition beforehand.
+        a.favourite=a.treat.kind===this.relationship.favouriteTreat;
         this.award(3,m=>m.candies++);
         this.events.fed?.(a.treat.kind);
         this.announce(m.candies===1?tr('Yum! One treat eaten.'):tr('Yum! {0} treats eaten.',m.candies));
@@ -915,7 +926,7 @@ export class Game {
       if(at(1.239)){
         a.reaction=this.enjoy(a.treat.kind);
         this.animator.jiggle(a.reaction==='bounce'?.78:.32);
-        burst(a.reaction==='bounce'?'star':'heart',1.661,a.reaction==='savor'?2:3,.847);
+        burst(!a.favourite&&a.reaction==='bounce'?'star':'heart',1.661,a.reaction==='savor'?2:3,.847);
       }
     }
   }

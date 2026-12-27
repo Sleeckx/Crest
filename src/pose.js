@@ -811,6 +811,22 @@ export class Animator {
         squeeze(p,.048*w-.081*ask);
         pair(p,.339,-.528+.065*ask,.927,1-ramp(7.829,8.482,t),0,.013);
         p.feet.forEach((f,i)=>f[3]+=.141*sides[i]*w*sin(t*4.9));
+        if(a.favourite){
+          // Check what's in the paws, look up to ask, then hug it. The toy
+          // follows the same pair of paws for drawing and hit testing.
+          const check=rise(t,.018,.178,.296,.608)+rise(t,3.54,3.813,4.063,4.334);
+          const hug=rise(t,1.176,1.546,1.912,2.273)+rise(t,4.119,4.445,4.638,4.974);
+          const jig=calm?0:sin(t*16.7)*rise(t,.356,.649,1.147,1.462);
+          p.gazeY=mix(p.gazeY,-.819,check);
+          p.gazeX*=1-.88*check;
+          p.pitch+=.147*check;
+          p.glint+=.19*w*(1-hug);p.blush+=.208*w;
+          p.tilt+=side*(.139*hug+.027*jig);
+          squeeze(p,.039*hug-.032*check+.015*jig);
+          pair(p,.295,-.421,.949,hug);
+          smile(p,hug,.557);
+          for(let i=0;i<2;i++)p.feet[i][3]+=sides[i]*.165*jig;
+        }
         break;
       }
       case 'solo':{
@@ -1460,6 +1476,23 @@ export class Animator {
         p.blush+=.428*munch;
         relish(p,a.reaction,t-1.239,side);
         p.glint+=.17*bell(t,1.52,.265);
+        if(a.favourite){
+          // Recognise the treat before the first bite. Keep the entire
+          // chew and the lip target intact, then shiver with pleasure.
+          const eager=rise(t,0,.138,.26,.416),joy=rise(t,1.09,1.314,1.562,1.823);
+          const wiggle=calm?0:joy*sin((t-1.1)*25);
+          p.gazeY=mix(p.gazeY,-.711,eager);p.gazeX*=1-eager;
+          p.open+=.216*eager;p.glint+=.393*eager+.222*joy;
+          p.blush+=.365*eager+.369*joy;
+          p.mouth+=.226*eager;p.wide+=.118*joy;
+          p.tilt+=side*(.091*eager+.05*wiggle);
+          // Even a bouncy reaction settles into the feet instead of
+          // jumping away from the next waiting snack.
+          squeeze(p,-.04*eager+.026*wiggle-.309*p.air);
+          p.air=0;
+          for(let i=0;i<2;i++)p.feet[i][3]+=sides[i]*(.135*eager+.19*wiggle);
+          if(!calm&&joy)p.toes={i:side>0?1:0,phase:t*19,amount:joy};
+        }
         break;
       }
       case 'lift':case 'fall':{

@@ -96,7 +96,7 @@ export class Personality {
     let chance=this.random()*entries.reduce((sum,[,w])=>sum+w,0);
     for(const [key,w] of entries)if((chance-=w)<0)return key;
   }
-  wish(games,m,last){
+  wish(games,m,last,favourite){
     const scores={...m,ball:m.volley};
     const actions=['ball','bubbles','flies','bounce'];
     const favorites={};
@@ -109,7 +109,11 @@ export class Personality {
       const active=actions.includes(id);
       const fun=1+Math.min(1.64,Math.sqrt(scores[id]||0)*.43);
       const energy=active?this.joy+this.feet+this.bored:this.trust+this.sleepy;
-      favorites[id]=fun*(1+energy)*(id===last?.21:1)*(.69+this.waiting[id]*.083);
+      // Recent scored sessions matter more than a lifetime high score.
+      // The two-request rest and the overdue turn above still apply.
+      const fondness=id===favourite?5:1;
+      const novelty=id!==last?1:id===favourite?.63:.21;
+      favorites[id]=fondness*fun*(1+energy)*novelty*(.69+this.waiting[id]*.083);
     }
     const name=this.choose(favorites);
     this.waiting[name]=0;

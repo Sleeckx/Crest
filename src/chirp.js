@@ -171,14 +171,20 @@ export class TreatReactions {
     const pitch=(kind==='berry'?1.158:kind==='cookie'?.963:1.04)+.043*i+.156*(random()-.5);
     return {name,pitch};
   }
-  choose(kind,mood,random=Math.random){
+  choose(kind,mood,random=Math.random,preferred=null){
+    const favourite=preferred===kind;
     const previous=treatVoices[this.recent[0]];
     const choices=Object.keys(treatVoices).filter(k=>!this.recent.includes(k)
+      &&(k!=='favorite'||!preferred||favourite)
       &&treatVoices[k].style!==previous?.style);
     const pool=choices.slice();
     for(const k of choices){
       const style=treatVoices[k].style;
       if(tasting[kind].includes(k))pool.push(k);
+      // Ki-ma! is the phrase for a favourite. Only boost a fresh recording,
+      // keeping the same five-snack gap even through a whole queue of it.
+      if(favourite&&k==='favorite')for(let i=0;i<9;i++)pool.push(k);
+      if(favourite&&(k==='love'||k==='teehee'))pool.push(k,k);
       if(mood.joy>.63&&(style==='giggle'||style==='bounce'))pool.push(k);
       if((mood.trust>.67||mood.sleepy>.38)&&(style==='savor'||style==='hug'))pool.push(k);
     }
@@ -186,7 +192,7 @@ export class TreatReactions {
     this.recent.unshift(name);
     this.recent.length=Math.min(5,this.recent.length);
     const {style,gain}=treatVoices[name];
-    const pitch=.974+.092*random()+.055*mood.joy;
+    const pitch=.974+.092*random()+.055*mood.joy+(favourite?.069:0);
     return {name,style,gain,pitch};
   }
 }

@@ -25,8 +25,8 @@
 
 - [x] Learn a favourite spot to be petted.
 - [x] Recognise a familiar greeting and anticipate it on a later visit.
-- [ ] Develop a personal favourite treat.
-- [ ] Remember a particularly fun activity and try to recreate it.
+- [x] Develop a personal favourite treat.
+- [x] Remember a particularly fun activity and try to recreate it.
 - [ ] Develop little habits unique to this Crest.
 - [ ] Grow more comfortable and affectionate with the player over time.
 
