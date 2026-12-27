@@ -109,7 +109,7 @@ export function lowerReceiver(q,state){
   q.phone={...phone,angle:mix(phone.angle,1.48,drop),scale:phone.scale*(1-ramp(.096,.294,elapsed))};
 }
 
-export function phonePose(p,a,hand,smile,squeeze,calm){
+export function phonePose(p,a,hand,smile,squeeze,calm,room){
   const {side,time:t,call:c}=a;
   const i=side===1?1:0,other=1-i;
   const fetch=ramp(.015,.39,t),up=ramp(.36,.95,t);
@@ -142,7 +142,6 @@ export function phonePose(p,a,hand,smile,squeeze,calm){
   p.mouth=mix(.207,.112+.781*c.level*Number(talk),act)+.346*answered+.061*sin(t*3.64);
   p.wide=mix(.926,c.wide||1,talk?act:0);
   p.blush+=.202*tilt+.227*whisper;
-  p.near=.042*up+.161*whisper;
   squeeze(p,.079*pickup-.046*ear+.029*beat+.041*bounce-.034*answered);
   smile(p,Math.max(giggle,rise(t,1.92,2.088,2.236,2.435)),.62+.224*c.level);
   // A low pickup arcs out and back towards the cheek. The receiver is
@@ -155,7 +154,10 @@ export function phonePose(p,a,hand,smile,squeeze,calm){
   // A free paw waves hello, counts a story out and covers a giggle.
   const flutter=sin(elapsed*14.1)*wave;
   hand(p,other,.381,-.329+.04*sin(3.72*t),.986,up*.86);
-  hand(p,other,1.142+.129*flutter*motion,.402+.098*wave+.062*flutter*motion,.574,wave,1);
+  // A call can start at the edge of the screen. Wave a little higher
+  // beside the cheek there, keeping both the seat and the camera fixed.
+  const tuck=1-ramp(1.35,1.71,room);
+  hand(p,other,1.142-.209*tuck+.129*flutter*motion,.402+.139*tuck+.098*wave+.062*flutter*motion,.574,wave,1);
   hand(p,other,.954+.126*cos(9.8*elapsed)*motion,-.048+.173*sin(7.5*elapsed)*motion,.803,tell,.96);
   hand(p,other,.514,-.206,.983,curious,.14);
   hand(p,other,.173+.03*bounce,-.188+.048*bounce,1.068,Math.max(whisper,giggle));

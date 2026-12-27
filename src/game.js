@@ -1014,7 +1014,6 @@ export class Game {
     }
     this.x=this.stage.safe(this.x);
     if(this.performing)this.x=damp(this.x,0,21,dt);
-    if(this.name==='phone')this.x=damp(this.x,0,3.8,dt);
     if(this.name==='yawn'||this.asleep)this.x=damp(this.x,0,3.8,dt);
     // Leave room for both hands during a big gesture begun at the stage edge.
     if(this.events.railOpen?.()&&this.stage.h>this.stage.w&&this.name==='idle'&&!this.touch){

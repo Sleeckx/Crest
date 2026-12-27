@@ -48,7 +48,7 @@ for(const thought of Object.keys(lines)){
       for(let i=0;i<Math.ceil((a.finishAt+.15)*hz);i++){
         frame();checkPose(g.pose);
         assert.ok(Number.isFinite(g.pose.mouth)&&g.pose.open>=0&&g.pose.sad===0);
-        assert.ok(g.pose.near<=1&&g.pose.near>=0);
+        assert.equal(g.petScale,1);assert.equal(g.pathY,0);
       }
       assert.equal(g.name,'idle');assert.equal(g.memory.stars,0);
       assert.equal(calls(events).length,thought==='story'?2:1);
@@ -65,15 +65,40 @@ for(const thought of Object.keys(lines)){
 }
 test('whispering leans close, cups one side of the mouth and stays soft',()=>{
   const {g,events,step}=garden();turn(g,'whisper');step(1.34);
-  assert.ok(g.pose.near>.82&&g.petScale>1.08&&g.pathY<0);
+  assert.ok(g.pose.pitch>.11&&g.pose.bend>.04);
   assert.ok(g.pose.hands[1][1]>g.pose.hands[0][1]+.09);
   assert.ok(calls(events)[0][1].whisper&&calls(events)[0][2]<.2);
   assert.ok(events.some(([k,v])=>k==='puff'&&v<.05));
   step(2.43);assert.equal(g.pose.near,0);
 });
-test('reduced motion limits the whisper approach',()=>{
+test('reduced motion softens the head dip without moving the feet',()=>{
   const {g,step}=garden({settings:{calm:true}});turn(g,'whisper');step(1.409);
-  assert.ok(g.pose.near>0&&g.pose.near<.175);
+  assert.equal(g.pose.near,0);assert.ok(Math.abs(g.pose.bend)<.04);
+});
+for(const hz of [18,30,60,120])test('no camera slide through a whole call, including secrets and hangup at '+hz+' fps',()=>{
+  for(const side of [-1,1])for(const calm of [false,true]){
+    const {g,s,frame}=garden({hz,settings:{calm},width:320,height:640});
+    const x=g.x=-side*s.limit;
+    const a=g.begin('phone',{auto:calm});
+    const c=a.call;
+    assert.equal(a.side,side);
+    c.next=Infinity;
+    const still=()=>{
+      frame();assert.equal(g.petScale,1);assert.equal(g.pathY,0);
+      assert.equal(g.shownX,x);assert.equal(g.pose.air,0);
+    };
+    for(let i=0;i<2*hz;i++)still();
+    for(const gesture of ['wave','tell','whisper','nod','giggle','wonder']){
+      Object.assign(c,{turn:2,speaker:'crest',gesture,started:a.time,length:.57});
+      for(let i=0;i<hz;i++){
+        still();
+        if(i===Math.floor(hz*.36))assert.ok(g.pose.phone.scale>.95);
+      }
+    }
+    g.begin('idle');
+    for(let i=0;i<hz;i++)still();
+    assert.ok(!g.hangup);
+  }
 });
 test('a story grows from one gesture to two wide raised paws at its climax',()=>{
   const {g,events,step}=garden();turn(g,'story');step(1.34);

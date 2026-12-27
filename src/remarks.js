@@ -150,15 +150,18 @@ export function remarkPose(p,a,calm,hand,pair,smile,squeeze,surprise){
     // Cup the mouth from the side. Keep the centre clear so the player
     // can still see the syllables when Crest wears the round glasses.
     const close=rise(t,.104,.836,2.46,3.636);
-    p.near=close*(calm?.163:.849);p.turn-=side*.07*close;
-    p.pitch-=.053*close;
+    // Let the face lean in above the planted feet. A change to "near"
+    // here would move the entire pet and its contact shadow.
+    p.turn-=side*.093*close;
+    p.pitch+=(calm?.062:.149)*close;
+    p.bend+=side*.058*close;
     hand(p,i,.354,p.hat==='glasses'?-.26:-.173,.999,close,0,.033);
     hand(p,1-i,.398,-.329,.911,close);
     smile(p,rise(t,2.175,2.327,2.561,2.826),.122);
   }else if(asking){
     const held=rise(t,a.listenAt-.13,a.listenAt+.329,end-.826,end-.206);
     const raise=rise(t,.772,1.36,a.listenAt+.54,end-.556);
-    p.near=held*(calm?.075:.273);p.tilt+=side*.181*held;
+    p.tilt+=side*.181*held;
     p.pitch-=.102*held;p.open+=.126*held;p.glint+=.324*held;
     p.mouth=mix(p.mouth,.104,held);
     squeeze(p,-.026*held);
