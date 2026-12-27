@@ -2,6 +2,7 @@ import * as T from 'three';
 import {instruments} from './instruments.js';
 import {apparentSize} from './pose.js';
 import {solveRig} from './rig.js';
+import {heldProp} from './prank-props.js';
 import {mouthShape} from './mouth.js';
 import {footRadii} from './feet.js';
 import {materials} from './materials.js';
@@ -33,7 +34,39 @@ export function phoneReceiver(parent,toy){
   return paintedPiece(g,toy);
 }
 
-// Tiny velvet friends, each baked into a single mesh on its first nap.
+// Twist the stripes from the centre of a spherical sweet. Each crimped
+// wrapper flares out from a small knot, like the treat in the food tray.
+function peppermint(parent,toy){
+  const g=group(parent),pink=toy('berry','',.167,.947),cream=toy('snow','',.31,.91);
+  const rose=toy('rose','',.257,.826);
+  const segment=TAU/14;
+  for(let i=0;i<14;i++){
+    const stripe=new T.SphereGeometry(.159,3,14,i*segment,segment);
+    const v=stripe.attributes.position;
+    for(let k=0;k<v.count;k++){
+      const a=1.589*(1-v.getY(k)/.159),x=v.getX(k),z=v.getZ(k);
+      v.setXYZ(k,x*cos(a)-z*sin(a),v.getY(k),x*sin(a)+z*cos(a));
+      // Sphere normals remain radial across the seams between colours.
+      stripe.attributes.normal.setXYZ(k,v.getX(k)/.159,v.getY(k)/.159,v.getZ(k)/.159);
+    }
+    attach(g,new T.Mesh(stripe,i%2?pink:cream)).rotation.x=PI*.5;
+  }
+  for(const s of sides){
+    const paper=new T.CylinderGeometry(.104,.033,.128,15,4);
+    const v=paper.attributes.position;
+    for(let k=0;k<v.count;k++){
+      const x=v.getX(k),z=v.getZ(k),y=v.getY(k);
+      const fold=sin(5*Math.atan2(x,z)+9*y);
+      v.setXYZ(k,x*(1+.14*fold),y+.009*fold,z*(.47+.21*fold));
+    }
+    paper.computeVertexNormals();
+    attach(g,new T.Mesh(paper,rose),.233*s,0,0).rotation.z=-s*PI*.5;
+    smallBall(g,pink,.158*s,0,0,.029,.054,.053);
+  }
+  return paintedPiece(g,toy);
+}
+
+// Tiny velvet friends, each baked into a single mesh on its first appearance.
 function plushToy(parent,toy,who){
   const g=group(parent),duck=who==='duck',bear=who==='bear';
   const fur=toy(duck?'lemon':bear?'ginger':'snow'),cream=toy(bear?'vanilla':'white');
@@ -478,15 +511,16 @@ export class Puppet {
       handset.visible=true;
     }
     if(this.friend)this.friend.visible=false;
-    if(p.plush>.005&&p.toy){
-      if(!this.friends.has(p.toy))this.friends.set(p.toy,plushToy(this.root,this.materials.toy,p.toy));
-      const plush=this.friend=this.friends.get(p.toy);
-      plush.visible=true;
-      const {x,y,z,tilt}=p.friend;
-      const s=1.106*p.plush;
-      plush.scale.set(s*(1-.088*p.snug),s*(1+.064*p.snug),s);
-      plush.position.set(x,y,z);
-      plush.rotation.set(.061,-.106*p.toySide,tilt,'YXZ');
+    if(this.sweet)this.sweet.visible=false;
+    if(p.prop||p.plush>.005&&p.toy){
+      const {x,y,z,scale,tilt,who}=p.prop?heldProp(p):{...p.friend,scale:1.106*p.plush,who:p.toy};
+      if(scale>.003){
+        if(who&&!this.friends.has(who))this.friends.set(who,plushToy(this.root,this.materials.toy,who));
+        const prop=who?(this.friend=this.friends.get(who)):(this.sweet??=peppermint(this.root,this.materials.toy));
+        prop.visible=true;prop.position.set(x,y,z);
+        prop.rotation.set(.061,-.106*(p.prop?.side??p.toySide),tilt,'YXZ');
+        prop.scale.set(scale*(1-.088*p.snug),scale*(1+.064*p.snug),scale);
+      }
     }
     this.band(p,this.compact);this.drawMouth(p,this.level);
   }

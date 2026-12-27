@@ -133,6 +133,7 @@ export class Personality {
       Object.assign(weights,{look:.48,sway:.36,wink:.24,proud:.17,
         scratch:.291,inspect:.32+.29*b,nodOff:1.04*y+.47*this.fatigue+.19*b,
         playAsleep:.146+.251*h+.119*b,selfTickle:.181+.54*f+.149*j+.109*b,
+        hideSweet:.175+.41*s+.163*j,perchToy:.186+.372*b+.157*h,
         fidget:b*1.09,search:b*1.27});
     }
     const name=this.choose(weights);

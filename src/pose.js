@@ -11,6 +11,7 @@ import {duckTap} from './duck.js';
 import {Mannerisms,mannerPose,mannerLengths} from './mannerisms.js';
 import {prankLengths,prankPose} from './mischief.js';
 import {sleepingMotion,wakingMotion} from './dreams.js';
+import {propLengths,propPose} from './prank-props.js';
 const sides=[-1,1];
 export const apparentSize=pose=>1+.115*pose.near;
 export function neutral() {
@@ -29,6 +30,7 @@ export function neutral() {
 export const lengths = {
   ...mannerLengths,
   ...prankLengths,
+  ...propLengths,
   hi:2.08,wave:2.05,stretch:3.26,cheer:2.3,beg:2.67,peekaboo:2.97,sneeze:2.63,
   spin:1.55,jump:1.06,boop:1.14,tickle:1.65,press:Infinity,cuddle:Infinity,tickling:Infinity,
   lift:Infinity,fall:Infinity,land:1.04,approach:Infinity,eat:1.83,
@@ -724,6 +726,9 @@ export class Animator {
         break;
       case 'playAsleep':case 'selfTickle':case 'copyTaps':
         prankPose(p,a,hand,pair,smile,squeeze,surprise);
+        break;
+      case 'hideSweet':case 'perchToy':
+        propPose(p,a,hand,pair,smile,squeeze,surprise);
         break;
       case 'fetch': {
         const {walk,stride,leaving,returning,stand:w,carry}=trip(t);

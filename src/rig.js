@@ -145,6 +145,15 @@ export function solveRig(p) {
   }
   for(let i=0;i<2;i++){
     const arm=forearm(p,i);
+    if(p.prop&&p.hat==='phones'){
+      // Duck beneath the ear cup when reaching around the hip, then
+      // roll the shoulder forward on the underhand throw.
+      const under=ramp(.741,1.093,abs(arm.b[0])),front=ramp(.26,.677,arm.b[2]);
+      arm.a[1]=mix(arm.a[1],-.398+.069*front,under);
+      arm.a[2]+=.176*front*under;
+      arm.c[1]-=.092*(1-front)*under;
+      arm.c[2]+=.044*under*front;
+    }
     // The instrument pose already sits clear of the face. The free wave
     // constraints here would move the grip off the neck or stick.
     if(p.targets||p.paddle?.i===i)arm.b=p.hands[i].slice();
