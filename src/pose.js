@@ -12,6 +12,7 @@ import {duckTap} from './duck.js';
 import {Mannerisms,mannerPose,mannerLengths} from './mannerisms.js';
 import {prankLengths,prankPose} from './mischief.js';
 import {sleepingMotion,wakingMotion} from './dreams.js';
+import {offerPlush} from './goodnight.js';
 import {propLengths,propPose} from './prank-props.js';
 import {fiveLengths,fivePose} from './high-five.js';
 import {butterflyLength,butterflyPose} from './butterfly.js';
@@ -1707,6 +1708,10 @@ export class Animator {
       // Set the toy down behind the hip before the waking stretch.
       q.plush=this.from.plush*(1-ramp(.469,transition,t));
       q.collect=this.from.collect*(1-ramp(.075,.52,t));
+      if(this.from.offer){
+        const keep=1-ramp(0,.224,t);
+        q.offer=this.from.offer*keep;q.offerY=this.from.offerY*keep;
+      }
       const reach=this.from.collect*rise(t,.161,.378,.42,.558);
       const i=this.from.toySide>0?1:0;
       hand(q,i,1.091,-.31,.29,reach);
@@ -1723,6 +1728,7 @@ export class Animator {
       squeeze(q,(q.height-1.06)*lift);
       q.tilt*=1-.82*lift;q.pitch*=1-.76*lift;q.turn*=1-.82*lift;
     }
+    if(name==='nap'&&a.goodnight)offerPlush(q,a,calm,squeeze);
     if(q.resting>0)q.bodyY=mix(q.bodyY,restingHeight(q),q.resting);
     if(state.impact) {
       const elapsed=t0-state.impact.time;

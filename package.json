@@ -30,7 +30,7 @@
     "check:feet": "node tools/build.mjs --test && node tests/feet.mjs",
     "check:bath": "node tools/build.mjs --test && node tests/bath.mjs",
     "check:selfie": "node tools/build.mjs --test && node tests/selfie.mjs",
-    "check:nap": "node tools/build.mjs --test && node tests/nap.mjs",
+    "check:nap": "node tools/build.mjs --test && node tests/nap.mjs && node tests/goodnight.mjs",
     "check:pwa": "node tests/pwa.mjs",
     "check:install": "node tests/installed.mjs",
     "publish:files": "npm run pages && node tools/publish-files.mjs",

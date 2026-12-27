@@ -6,6 +6,7 @@ import {Jam,playlists} from './jam.js';
 import {Animator,lengths,apparentSize} from './pose.js';
 import {Play,games} from './play.js';
 import {dreamPlan,sleepSounds} from './dreams.js';
+import {goodnightCues,invite,kissPlush,offerGoodnight} from './goodnight.js';
 import {PeekGesture} from './peek.js';
 import {cheekSide,pinch,movePinch,letGo,strokeCheeks,hornAt,rubHorns,petSpot} from './touch.js';
 import {PhoneCall,friendBubble} from './phone.js';
@@ -126,6 +127,7 @@ export class Game {
     if(seconds>=12&&!panel){
       this.relationship.newVisit();
       delete this.continuity.cooldown.highFive;
+      delete this.continuity.cooldown.goodnight;
     }
     this.feelings.reunion=greet?.95:0;
     this.nextAsk=max(this.nextAsk,this.clock+14);
@@ -206,6 +208,7 @@ export class Game {
       a.duration=a.auto?rand(17,24):Infinity;
       a.toy=favourite(this.memory);
       Object.assign(a,dreamPlan(this));
+      if(a.offer)invite(a);
     }
     if(name==='dance'||name==='sing'){
       const list=playlists[name];
@@ -233,6 +236,7 @@ export class Game {
     this.attend();
     if(this.gameActive)this.endGame(false);
     if(this.asleep&&name==='nap')name='wake';
+    if(name==='nap')params={...params,offer:offerGoodnight(this)};
     if(this.performing&&this.name===name&&(!params.song||this.jam.song===params.song))name='proud';
     this.release();
     this.dropQueue();
@@ -363,6 +367,7 @@ export class Game {
   // A toy and a caress can each have a finger. Keep the owner until
   // release, even if a card flips or Crest crosses under a moving toy.
   down(x,y,id=0,petOnly=false,size=0) {
+    if(this.asleep&&!petOnly&&!this.events.panel?.()&&kissPlush(this,x,y))return;
     // Resolve the foreground before a second finger can start a squeeze.
     // A busy bath object still shields the part of Crest behind it.
     const bath=this.mode==='bath'?this.play.extra:null;
@@ -888,7 +893,8 @@ export class Game {
       if(at(3.448))s.clip('ruffle',.048,.753);
       if(at(a.dreamAt+1.81))s.say('coo',.079,.841);
       if(at(a.dreamAt+2.32))this.fx.spawn('heart',x-a.side*.616,1.713,1,.43);
-      if(t>1.279&&Math.floor((t-.147)*.856)!==Math.floor((old-.147)*.856))
+      const offering=a.goodnight&&goodnightCues(this,a,at);
+      if(!offering&&t>1.279&&Math.floor((t-.147)*.856)!==Math.floor((old-.147)*.856))
         this.fx.spawn('z',x+a.side*.758,1.275+.26*ramp(2.568,4.145,t));
     }
     if(n==='nap'||n==='wake')sleepSounds(this,a,at);
@@ -1046,7 +1052,7 @@ export class Game {
       this.begin('wake',{auto:true,side:a.side});
     }else if(a.name==='yawn'&&a===this.action){
       if(!available||this.touch||this.air||this.treats.length)this.attend();
-      else if(a.time>=lengths.yawn)this.begin('nap',{auto:true,side:a.side});
+      else if(a.time>=lengths.yawn)this.begin('nap',{auto:true,side:a.side,offer:offerGoodnight(this,true)});
     }else if(a.name==='fetch'&&a.time>=lengths.fetch){
       this.begin('invite',{auto:true,wish:a.wish,side:a.side});
     }else if(a.name==='fiveHit'&&a===this.action&&a.time>=lengths.fiveHit){

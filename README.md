@@ -84,6 +84,8 @@ After about a minute of quiet garden time, Crest might call a friend for a chat 
 
 The friends keep chatting even if you shake the phone or turn it upside down. Pet or tickle Crest, tap the friend, or use the red phone to hang up. This is a pretend call that works offline without contacts, a camera or a microphone.
 
+On the first nap you choose, wait for the little heart over the plush and tap its forehead. Crest gives it a kiss too, then tucks it under his chin. Tap elsewhere to wake him. He sometimes asks again when he gets sleepy.
+
 After about a minute and a half of quiet garden time without a call, Crest settles down for a nap. Time in another app or behind a menu doesn’t count. Running, jumping and catching toys make Crest sleepy faster. Crest props up heavy eyelids with both paws, jolts awake twice and finally dozes off. Watch Crest reach behind a hip, tuck a plush under its chin and fall asleep sitting up. The games you choose most decide which plush comes to bed. Water and firefly games favour the duck, jumping and matching games favour the bunny, and the others favour the bear.
 
 Look for dreams about things you did together today, a sleepy grab for a slipping plush and a tiny giggle. After 17 to 24 seconds, Crest wakes up and looks around for you. Tap to wake Crest early. Choosing **Nap** yourself lets Crest sleep until you wake your pet. A nap resets tiredness, boredom and the timing of play requests. You keep your friendship, stickers and scores.
@@ -124,6 +126,7 @@ Use Node.js 24 and run `npm ci`, then `npm test`. The unbundled game lives in `s
 - `npm run check:gestures` verifies Peekaboo, cheek squeezes, horn rubs, lifts and simulated sensors in phone-size Chrome.
 - `npm run check:bath` washes, styles and rinses with touch input in all three languages, including tool toggles, local foam, simultaneous tickles and stopping the water sound on release, cancellation or opening the camera.
 - `npm run check:garden` locates and touches the butterfly on the rendered screen, then checks the transfer to a moving fingertip in portrait and landscape.
+- `npm run check:nap` verifies the bedtime animation, dreams, wake-up and a goodnight kiss on all three favourite toys.
 - `npm run check:five` taps the rendered paw after a win at both edges of a small phone screen and checks the follow-up.
 - `npm run check:phone` checks the Call tile in three languages, shuffled friends across a reload, both sides of the conversation, rotation, hang-ups and touch reactions in offline Chrome.
 - `npm run check:speech` renders Crest’s recorded syllables in Chrome and measures the joins inside words, deliberate pauses, lip timing and interruptions.

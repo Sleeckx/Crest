@@ -99,7 +99,8 @@ function guitarArm(p,arm,i){
 export function plushPoint(p){
   const u=p.collect,s=p.toySide,arc=ramp(.306,.992,u);
   const reach=ramp(0,.387,u),lift=ramp(.04,.565,u);
-  const place=bellyPoint(p,.068*s,-.544+.016*p.snug,1.096-.02*p.snug);
+  const offer=p.offer||0;
+  const place=bellyPoint(p,s*(.068-.079*offer),-.544+.016*p.snug+(p.offerY||0),1.096-.02*p.snug+.034*offer);
   const slip=p.slip||0;
   place[0]-=s*.235*slip;
   place[1]-=.053*slip;
