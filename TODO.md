@@ -93,3 +93,7 @@
 - [x] Give the shower a gentle stream of water that follows your touch.
 - [x] Pop the bubbles on the tub rim, in the air and in Crest’s foam.
 - [x] Let Crest giggle and burst out laughing when jiggled in the air or held during a phone shake.
+
+## Final cleanup
+
+- [ ] Delete this TODO.md file when everything above is complete and verified.
