@@ -66,7 +66,7 @@ function peppermint(parent,toy){
   return paintedPiece(g,toy);
 }
 
-// Tiny velvet friends, each baked into a single mesh on its first appearance.
+// Tiny velvet friends, each baked into a single mesh once per garden.
 function plushToy(parent,toy,who){
   const g=group(parent),duck=who==='duck',bear=who==='bear';
   const fur=toy(duck?'lemon':bear?'ginger':'snow'),cream=toy(bear?'vanilla':'white');
@@ -401,6 +401,19 @@ export class Puppet {
       }
     }
   }
+  plush(who){
+    if(!this.friends.has(who)){
+      const friend=plushToy(this.root,this.materials.toy,who);
+      friend.visible=false;
+      this.friends.set(who,friend);
+    }
+    return this.friends.get(who);
+  }
+  preparePlush(who){
+    if(this.friends.has(who)||this.renderer.getContext().isContextLost())return;
+    // Compile just this one painted mesh, leaving the current pose alone.
+    this.renderer.compile(this.plush(who),this.camera,this.scene);
+  }
   pose(p) {
     this.dress(p.look);
     if(!p.arms)solveRig(p);
@@ -516,8 +529,7 @@ export class Puppet {
     if(p.prop||p.plush>.005&&p.toy){
       const {x,y,z,scale,tilt,who}=p.prop?heldProp(p):{...p.friend,scale:1.106*p.plush,who:p.toy};
       if(scale>.003){
-        if(who&&!this.friends.has(who))this.friends.set(who,plushToy(this.root,this.materials.toy,who));
-        const prop=who?(this.friend=this.friends.get(who)):(this.sweet??=peppermint(this.root,this.materials.toy));
+        const prop=who?(this.friend=this.plush(who)):(this.sweet??=peppermint(this.root,this.materials.toy));
         prop.visible=true;prop.position.set(x,y,z);
         prop.rotation.set(.061,-.106*(p.prop?.side??p.toySide),tilt,'YXZ');
         prop.scale.set(scale*(1-.088*p.snug),scale*(1+.064*p.snug),scale);

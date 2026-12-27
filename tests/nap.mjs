@@ -14,6 +14,17 @@ try{
   await p.clock.setFixedTime(new Date('2026-12-20T12:00:00Z'));
   await p.goto(pathToFileURL(resolve('build/test.html')).href);
   await p.waitForFunction(()=>window.__crest);
+  // Idle preparation must be invisible in daylight. Use an actual frame
+  // with the prebuilt toy, then verify the same mesh can be reused.
+  await p.waitForFunction(()=>__crest.scene.dark&&__crest.scene.pet.friends.has('bear'));
+  await p.evaluate(()=>{
+    const {scene:s,game:g}=__crest,plush=s.pet.friends.get('bear');
+    if(plush.visible||s.dark.style.opacity!=='0'||s.night!==0||g.asleep)
+      throw Error('bedtime assets appeared during the day');
+    s.pet.preparePlush('bear');
+    if(s.pet.plush('bear')!==plush||s.pet.friends.size!==1)
+      throw Error('repeated bedtime preparation allocated a second toy');
+  });
   // Inspect the sky alone so that the pet, dream and sparkles can’t
   // hide a duplicate sun, light leaking over the hill or a stationary moon.
   await p.evaluate(()=>{
@@ -113,6 +124,7 @@ try{
   await p.waitForFunction(()=>__crest.stage.h===876);
   const frames=await p.evaluate(()=>{
     const {game:g,scene:{pet},stage}=__crest;
+    const bear=pet.friends.get('bear');
     const point=pet.body.position.clone(),paw=point.clone();
     let count=0;
     for(const [hat,horns] of [['santa','smooth'],['elf','smooth'],['reindeer','smooth'],
@@ -143,7 +155,7 @@ try{
             });
           }
           if(g.asleep&&i>=200){
-            if(!pet.friend?.visible||pose.collect<.94)throw Error('lost plush '+where);
+            if(pet.friend!==bear||!pet.friend.visible||pose.collect<.94)throw Error('lost plush '+where);
             for(const sign of [-1,1]){
               // The plush's button eyes must stay clear of both wrists.
               point.set(sign*.096,.119,.162).applyMatrix4(pet.friend.matrixWorld);

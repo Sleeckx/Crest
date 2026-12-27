@@ -1,6 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {modestDevice,profiles,RenderQuality} from '../src/quality.js';
+import {modestDevice,profiles,RenderQuality,skyScale} from '../src/quality.js';
+test('slow phones reduce the animated sunset before the first nap and can restore it later',()=>{
+  const q=new RenderQuality();
+  assert.equal(skyScale(3,q.settings),1.5);
+  assert.equal(skyScale(1,q.settings),1);
+  deliver(q,17,6);
+  assert.equal(skyScale(3,q.settings),.65);
+  for(const settings of profiles)assert.ok(skyScale(2,settings)>=Math.min(1.5,settings.background));
+  deliver(q,60,55);
+  assert.equal(skyScale(3,q.settings),1.5);
+});
 const deliver=(q,fps,seconds)=>{
   let changes=0;
   for(let i=0;i<Math.round(fps*seconds);i++)if(q.sample(1000/fps))changes++;

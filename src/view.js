@@ -1,4 +1,4 @@
-import {RenderQuality,modestDevice} from './quality.js';
+import {RenderQuality,modestDevice,skyScale} from './quality.js';
 import {Puppet} from './puppet.js';
 import {mouthPoint} from './mouth.js';
 import {solveRig} from './rig.js';
@@ -10,6 +10,7 @@ import {behindTub} from './bath-view.js';
 import {paintCall} from './phone-view.js';
 import {companionToy} from './companion.js';
 import {dreamFrame} from './dreams.js';
+import {favourite} from './memory.js';
 
 function film(canvas,w,h,dpr){
   canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);
@@ -272,20 +273,57 @@ export class Scene {
     this.fg=film(this.fxCanvas,w,h,min(this.dpr,foreground*(bath?.84:1)));
     this.fgDirty=false;
     this.stageJam=this.stageDay=this.stageDark=this.lastScene=null;
+    // At low quality the sun, moon and cloud mask are still moving
+    // every frame. Paint them at the resolution of the receiving layer.
+    const scale=skyScale(this.dpr,this.quality.settings);
+    if(this.daylight&&this.lightScale!==scale){
+      const old=this.daylight.canvas;
+      this.daylight=daylight(this.stage,this.art,scale);
+      old.replaceWith(this.daylight.canvas);
+    }
+    this.lightScale=scale;
     this.game.fx.density=this.quality.settings.particles;
     document.body.classList.toggle('lean',this.quality.level>=2);
     this.fitPet();
   }
   resize(){
     const {w,h}=this.stage;
+    cancelIdleCallback(this.preparing);
+    this.daylight=null;
     this.dpr=min(window.devicePixelRatio||1,2.3,Math.sqrt(2950000/(w*h)));
     this.fitLayers();
     const day=landscape(this.stage,this.art,this.dpr,false);
     day.className='skyday';this.day=day;
-    this.daylight=daylight(this.stage,this.art,this.dpr);
+    this.daylight=daylight(this.stage,this.art,this.lightScale);
     this.dark=null;this.night=0;this.sky.replaceChildren(day,this.daylight.canvas);
     this.quality.reset();
     this.draw();
+    if(this.stage.mode==='home')this.prepareBedtime();
+  }
+  nightSky(){
+    if(this.dark)return;
+    // On compact graphics the static night is composited into an even
+    // smaller effects layer. Keep its texture close to display resolution.
+    const scale=this.quality.level>=3||this.lite?min(1.25,this.dpr):this.dpr;
+    this.dark=landscape(this.stage,this.art,scale,true);
+    this.dark.className='skynight';this.dark.style.opacity='0';
+    this.day.after(this.dark);
+  }
+  prepareBedtime(){
+    // Never bake a plush or paint the stars on the first frame of a
+    // reach if Chrome gave us spare time earlier. Each job gets its own
+    // idle slot, and a resize discards work for the previous viewport.
+    const jobs=[
+      ()=>this.pet.preparePlush(favourite(this.game.memory)),
+      ()=>this.nightSky(),
+      ()=>{if(this.quality.settings.singleLayer)this.stageDark??=scaledSky(this.dark,this.bgCanvas)}
+    ];
+    const next=()=>{
+      if(this.stage.mode!=='home')return;
+      jobs.shift()();
+      if(jobs.length)this.preparing=requestIdleCallback(next);
+    };
+    this.preparing=requestIdleCallback(next);
   }
   stageEffects(c){
     const g=this.game;
@@ -346,10 +384,7 @@ export class Scene {
   draw(){
     const g=this.game,s=this.stage,{w,h,u}=s,p=g.pose;
     if(!p.arms)solveRig(p);
-    if(!this.dark&&p.night>0){
-      this.dark=landscape(s,this.art,this.dpr,true);
-      this.dark.className='skynight';this.day.after(this.dark);
-    }
+    if(p.night>0)this.nightSky();
     if(this.dark&&this.night!==p.night) {
       this.night=p.night;this.dark.style.opacity=p.night.toFixed(3);
     }

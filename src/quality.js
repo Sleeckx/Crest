@@ -12,6 +12,9 @@ export const profiles=[
 export function modestDevice({deviceMemory,hardwareConcurrency}){
   return deviceMemory<=4||hardwareConcurrency<=4;
 }
+export function skyScale(dpr,settings){
+  return Math.min(dpr,1.5,Math.max(.65,settings.background));
+}
 export class RenderQuality {
   constructor(start=0){
     this.level=start;

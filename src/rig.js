@@ -146,20 +146,25 @@ export function solveRig(p) {
       p.hands[i]=p.hands[i].map((k,j)=>mix(k,target[j],p.guitar?.reach??p.instrumentScale));
     }
   }
+  const wrap=p.plush?(p.hat==='glasses'?ramp(.718,.984,p.collect):ramp(.6,.941,p.collect)):0;
   for(let i=0;i<2;i++){
     const arm=forearm(p,i);
-    if(p.belowFrames&&p.hat==='glasses'&&!p.phone&&!p.targets&&!p.prop&&!p.paddle&&!p.plush&&!p.mic){
+    if(p.belowFrames&&p.hat==='glasses'&&!p.phone&&!p.targets&&!p.prop&&!p.paddle&&!p.mic){
       // Round the outside of the frame with the elbow before bringing
       // the paw across the front of the cheek. Keep high waves free.
       const {a,b,c}=arm,side=i?1:-1;
-      const tuck=p.belowFrames*(1-ramp(.912,1.169,abs(b[0])));
+      // The reaching paw rounds the lens, goes back for the plush,
+      // then sweeps forward again before both elbows curl to hug it.
+      const fetch=p.plush&&p.toySide===side;
+      const front=fetch?1-ramp(.195,1,p.plush)*(1-ramp(.327,.52,p.collect)):1-ramp(.912,1.169,abs(b[0]));
+      const tuck=p.belowFrames*(1-wrap)*front;
       a[0]=mix(a[0],side*.897,tuck);
       a[1]=mix(a[1],-.147,tuck);
       a[2]=mix(a[2],.443,tuck);
       // Foreshorten the far arm through a turn, keeping the paw print
       // visible when Crest holds it up for a look.
       b[0]=mix(b[0],side*max(.352-.162*side*p.turn,abs(b[0])),tuck);
-      b[1]=mix(b[1],min(b[1],-.296+.132*p.paws[i]),tuck);
+      b[1]=mix(b[1],min(b[1],-.296+.132*p.paws[i]),tuck*(fetch?1-ramp(.014,.4,p.plush):1));
       b[2]=mix(b[2],max(b[2],1.193),tuck);
       c[0]=mix(c[0],side*(.314-.234*abs(b[0])),tuck);
       c[1]=mix(c[1],-.027,tuck);
@@ -180,7 +185,7 @@ export function solveRig(p) {
     if(p.guitar)guitarArm(p,arm,i);
     if(p.plush){
       // Curve the elbows in front of the belly and cup the toy from below.
-      const wrap=ramp(.6,.941,p.collect),side=i?1:-1;
+      const side=i?1:-1;
       arm.a[0]-=side*.09*wrap;
       arm.a[2]+=.085*wrap;
       arm.c[0]=mix(arm.c[0],-.032*side,wrap);

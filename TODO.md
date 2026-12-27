@@ -66,8 +66,8 @@
 - [x] Wake up puzzled, recognise the player and beam.
 - [x] Mumble a sleepy alien greeting.
 - [x] Smooth the transition into sleep, including the yawn, settling down and picking up the toy.
-- [ ] Keep the sleepy paws clear of the glasses on the way to the plush.
-- [ ] Prepare the night sky and favourite toy before the first nap to avoid a pause on slower phones.
+- [x] Keep the sleepy paws clear of the glasses on the way to the plush.
+- [x] Prepare the night sky and favourite toy before the first nap to avoid a pause on slower phones.
 
 ## Movement and updates
 

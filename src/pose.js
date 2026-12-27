@@ -14,7 +14,7 @@ import {prankLengths,prankPose} from './mischief.js';
 import {sleepingMotion,wakingMotion} from './dreams.js';
 import {propLengths,propPose} from './prank-props.js';
 const sides=[-1,1];
-const freePaws=new Set(['idle','hi','kiss','snuggle','wink','inspect','sway','scratch','fidget','cuddle','press','boop','tickling','tickle','proud','leanIn']);
+const freePaws=new Set(['idle','hi','kiss','snuggle','wink','inspect','sway','scratch','fidget','cuddle','press','boop','tickling','tickle','proud','leanIn','nodOff','yawn','nap','wake']);
 export const apparentSize=pose=>1+.115*pose.near;
 export function neutral() {
   return {
@@ -686,6 +686,12 @@ function tuckIn(p,a,dream,cuddle,twitch){
   // Lead the reach up and over the toes. Otherwise the foot contact
   // solver lifts the paw, then releases it as soon as it clears the heel.
   p.hands[near][1]+=.205*rise(t,1.587,1.789,1.826,2.112);
+  if(p.hat==='glasses'){
+    // Swing around the lens before reaching back to the toy.
+    const paw=p.hands[near];
+    paw[0]=mix(paw[0],side*1.14,rise(t,1.48,1.852,2.16,2.4));
+    paw[1]+=.103*rise(t,1.53,1.746,1.92,2.122);
+  }
   hand(p,1-near,.511,-.243,.904,find);
   hand(p,near,.362-.061*squeezeIn,-.459-.003*exhale,1.179+.034*squeezeIn,pull,0,.078);
   hand(p,1-near,.346-.037*squeezeIn,-.519+.034*exhale,1.204,hug,0,.049);
@@ -1640,6 +1646,10 @@ export class Animator {
         break;
       }
     }
+    if(p.belowFrames&&(name==='nodOff'||name==='yawn')){
+      p.pitch-=.73*max(0,p.pitch);
+      p.tilt*=.64;
+    }
     if(name==='idle'||(name==='hi'&&!a.home&&state.inviting))beckon(p,state);
     const biting=name==='eat'&&t<1.09||state.mode==='snacks'&&state.play.phase==='eat'&&state.play.phaseTime<lastBite;
     affection(p,state,biting);
@@ -1670,15 +1680,8 @@ export class Animator {
     const arriving=ramp(0,transition,state.jam?.arrival??t);
     // The previous pose is already reduced. Blend toward the reduced
     // bedtime pose, or the end of the yawn gets scaled down a second time.
-    const settling=calm&&(name==='nap'||name==='yawn'||name==='nodOff'||name==='idle'&&this.leaving==='nodOff');
+    const settling=calm&&(name==='nap'||name==='yawn'||name==='wake'||name==='nodOff'||name==='idle'&&this.leaving==='nodOff');
     if(!settling)q=blend(this.from,q,arriving);
-    if(name==='wake'&&t<transition&&this.from.plush){
-      // Set the toy down behind the hip before the waking stretch.
-      q.plush=this.from.plush*(1-ramp(.469,transition,t));
-      q.collect=this.from.collect*(1-ramp(.075,.52,t));
-      const reach=this.from.collect*rise(t,.161,.378,.42,.558);
-      hand(q,this.from.toySide>0?1:0,1.091,-.31,.29,reach);
-    }
     const air=q.air;
     if(calm) {
       const resting=q.resting;
@@ -1688,6 +1691,26 @@ export class Animator {
         q.plush/=.79;q.collect/=.79;q.resting/=.79;
       }else q.hands=p.hands;
       if(settling)q=blend(this.from,q,arriving);
+    }
+    if(name==='wake'&&t<transition&&this.from.plush){
+      // Set the toy down behind the hip before the waking stretch.
+      q.plush=this.from.plush*(1-ramp(.469,transition,t));
+      q.collect=this.from.collect*(1-ramp(.075,.52,t));
+      const reach=this.from.collect*rise(t,.161,.378,.42,.558);
+      const i=this.from.toySide>0?1:0;
+      hand(q,i,1.091,-.31,.29,reach);
+      if(q.hat==='glasses'){
+        const arc=rise(t,.05,.22,.511,.587)*ramp(.3,.79,this.from.plush);
+        const x=abs(q.hands[i][0]);
+        q.hands[i][0]=sides[i]*mix(x,max(.997,x),arc);
+      }
+    }
+    if(q.hat==='glasses'&&q.plush){
+      // Make room for the elbows over the feet as the toy comes
+      // under the chin. Retrace the arc before setting it down.
+      const lift=rise(q.collect,.47,.763,.886,1)*(name==='wake'?ramp(0,.14,t):1);
+      squeeze(q,(q.height-1.06)*lift);
+      q.tilt*=1-.82*lift;q.pitch*=1-.76*lift;q.turn*=1-.82*lift;
     }
     if(q.resting>0)q.bodyY=mix(q.bodyY,restingHeight(q),q.resting);
     if(state.impact) {

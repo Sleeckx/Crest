@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {garden} from './garden-fixture.mjs';
-import {bellyPoint,footClearance,solveRig} from '../src/rig.js';
+import {armRadius,bellyPoint,footClearance,pointOn,solveRig} from '../src/rig.js';
 
 // Inspect the rendered head in floor coordinates, not just individual
 // angles. A sudden turn is most apparent on the face and both paws.
@@ -10,6 +10,40 @@ const markers=p=>[
   ...p.arms.map(a=>bellyPoint(p,...a.b))
 ];
 const distance=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]);
+function checkLenses(g){
+  const p=solveRig(g.pose);
+  for(const [i,arm] of p.arms.entries()){
+    assert.ok(footClearance(p,arm,i,32)<.009);
+    let prev,extent=0;
+    for(let k=0;k<=20;k++){
+      const t=k/20,[x,y,z]=pointOn(arm,t),dx=x*(i?1:-1)-.386,dz=z-.917;
+      const r=Math.hypot(dx*Math.cos(.18)-dz*Math.sin(.18),y-.145)-.292;
+      const depth=dz*Math.cos(.18)+dx*Math.sin(.18);
+      const radius=armRadius(p,arm,t)/Math.max(p.height,p.width,1);
+      assert.ok(Math.hypot(r,depth)>.033+radius,'rim hit in '+g.name+' at '+g.action.time);
+      const point=bellyPoint(p,x,y,z);
+      if(prev)extent+=Math.hypot(point[0]-prev[0],point[1]-prev[1]);
+      prev=point;
+    }
+    assert.ok(extent<.85,'arm stretched to '+extent+' in '+g.name+' at '+g.action.time);
+  }
+}
+for(const calm of [false,true]){
+  test('paws clear the frames through sleepy nods, the reach, the hug and early wake, calm '+calm,()=>{
+    for(const side of [-1,1])for(const offset of [0,1.81]){
+      for(const [name,time] of [['nodOff',2.93],['yawn',3.85],['nap',1.8],['nap',2.43],['nap',3.1],['nap',4.3]]){
+        const {g,frame}=garden({hz:60,settings:{calm,hat:'glasses'}});
+        g.clock+=offset;
+        g.begin(name,{side,auto:offset>0});
+        for(let i=0;i<Math.round(time*60);i++){frame();checkLenses(g)}
+        if(name==='nap'){
+          g.begin('wake',{side});
+          for(let i=0;i<48;i++){frame();checkLenses(g)}
+        }
+      }
+    }
+  });
+}
 for(const calm of [false,true])for(const side of [-1,1]){
   test('the sleepy head turns smoothly into the reach and hug, side '+side+', calm '+calm,()=>{
     for(const auto of [false,true]){

@@ -91,7 +91,8 @@ export function wakingMotion(p,a,hand,pair,squeeze){
   p.smile=mix(1-.872*stretch-.99*search,1,find);
   p.glint+=.39*find;p.blush+=.373*find;p.cheek+=.032*beam;
   squeeze(p,.048*orient+.087*nod);
-  pair(p,1.046,.428,.431,stretch,1);
+  if(specs)pair(p,.834,-.118,1.153,stretch,1);
+  else pair(p,1.046,.428,.431,stretch,1);
   hand(p,s>0?1:0,specs?.247:.583,specs?-.39:-.238,specs?.72:.916,orient,.213);
   pair(p,.958,.025+.166*beam,.699,lean,.949);
 }
