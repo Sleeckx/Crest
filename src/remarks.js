@@ -1,9 +1,11 @@
 import {inflect} from './chirp.js';
+import {Lines} from './tales.js';
 import {bell,clamp,max,mix,rise,sin} from './math.js';
 
 // Reuse the same little language as the phone calls, without adding a
 // translation, caption or new command. Every thought has a natural exit.
-const endings=['ki ma rri bi','ma pi ki ma','rri mi ki bi','mi rri ma bi'];
+const endings=['ki ma rri bi','ma pi ki ma','rri mi ki bi','mi rri ma bi',
+  'pa ki ku bi','ru bi li ma','li mi rri bi','ba pi pa bi','ku li ki ma','mri ki pi bi'];
 export function planRemark(g,a,random=Math.random){
   const line=a.line??=g.chatter.choose(random);
   const parts=line.parts;
@@ -19,8 +21,8 @@ export function planRemark(g,a,random=Math.random){
   }else if(tone==='notice'){
     a.thought='story';
     // Echo a word from the introduction when Crest gets to the exciting bit.
-    const options=endings.filter(v=>v!==g.chatter.lastEnding);
-    const ending=g.chatter.lastEnding=options[Math.floor(random()*options.length)];
+    g.chatter.endings??=new Lines(endings);
+    const ending=g.chatter.endings.draw(random,parts[0].name);
     a.ending=inflect(parts[0].name+' '+ending,'delight',random);
     a.ending.parts[0].pause=.139;
     // Let the player answer the first observation. If they wait through

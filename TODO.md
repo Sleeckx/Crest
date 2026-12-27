@@ -50,12 +50,12 @@
 - [x] Ask a question, pause for an answer and react differently to different touches.
 - [x] Hum a little of a favourite original song while entertaining himself.
 - [x] Make six new syllables from the same three recordings, matching Crest’s pitch, volume and rhythm.
-- [ ] Add 50 more spontaneous lines, including 13 more question-and-answer pairs for calls. Keep these out of the phrasebook.
-- [ ] Verify playback, lip timing, interruption and variation offline.
+- [x] Add 50 more spontaneous lines, including 13 more question-and-answer pairs for calls. Keep these out of the phrasebook.
+- [x] Verify playback, lip timing, interruption and variation offline.
 
 ## Dreams and waking up
 
-- [ ] Dream about what he and the player did that day.
+- [x] Dream about what he and the player did that day.
 - [x] Reach sleepily for a slipping plush.
 - [x] Giggle and kick gently in his sleep.
 - [x] Wake up puzzled, recognise the player and beam.

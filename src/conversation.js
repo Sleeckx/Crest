@@ -1,7 +1,8 @@
 import {Chatter,inflect} from './chirp.js';
 import {pick} from './math.js';
+import {exchangesAtHome,Lines} from './tales.js';
 
-// Private to phone calls. Each question turns up on "pu". The other
+// Each question turns up on "pu". The other
 // speaker picks up a sound from the question and resolves the phrase.
 export const exchanges=[
   ['mi rri ma pu',    'rri ma ma lu',     'notice'],
@@ -23,26 +24,23 @@ export const exchanges=[
   ['mi ki ma bi pu',  'ma bi ki mi bi',   'delight'],
   ['rri rri lu pu',   'rri lu ma lu',     'notice'],
   ['ma pi bi mi pu',  'bi mi lu mru',     'secret'],
-  ['ki lu ma pu',     'lu ma ma bi',      'delight']
+  ['ki lu ma pu',     'lu ma ma bi',      'delight'],
+  ...exchangesAtHome
 ];
 
 // The bag is shared by calls in a visit. Hang-ups discard a pending
 // reply but the next call still starts a fresh topic.
 export class Topics {
-  bag=[];
-  last=-1;
+  questions=new Lines(exchanges.map(line=>line[0]));
   draw(random=Math.random){
-    if(!this.bag.length)this.bag=exchanges.map((_,i)=>i);
-    const count=this.bag.length;
-    let index=Math.floor(random()*count);
-    if(this.bag[index]===this.last)index=(index+1+Math.floor(random()*(count-1)))%count;
-    this.last=this.bag.splice(index,1)[0];
-    return this.last;
+    const text=this.questions.draw(random,this.first);
+    this.first=text.split(' ')[0];
+    return exchanges.findIndex(line=>line[0]===text);
   }
 }
 
 export class Conversation {
-  aside=new Chatter();
+  aside=new Chatter({aside:true});
   pending=null;
   reaction='';
   constructor(topics){
@@ -67,10 +65,7 @@ export class Conversation {
     const reaction=this.reaction;
     this.reaction='';
     if(reaction==='laugh')return {tone:'laugh',parts:[]};
-    if(reaction==='aside'){
-      const line=this.aside.choose();
-      if(line.tone!=='curious')return line;
-    }
+    if(reaction==='aside')return this.aside.choose();
     this.pending=this.topics.draw();
     return {...inflect(exchanges[this.pending][0],'curious'),exchange:this.pending,role:'question'};
   }

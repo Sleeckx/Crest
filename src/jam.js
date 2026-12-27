@@ -198,7 +198,11 @@ export class Jam {
       g.fx.spawn('dance',g.shownX+(beat%2?-1:1)*1.038,g.pose.air+1.206,1,.73);
       if(beat%8===0){
         this.section++;
-        if(beat===8)g.award(4,v=>{if(!this.singer)v.dances++});
+        if(beat===8){
+          if(this.singer)g.relationship.performed(this.song);
+          else g.relationship.activity('dance');
+          g.award(4,v=>{if(!this.singer)v.dances++});
+        }
         if((beat%16===0&&!this.guitar)||this.energy>.57)g.fx.spawn('paper',g.shownX,1.912,11);
       }
     }

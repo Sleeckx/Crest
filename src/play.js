@@ -94,6 +94,9 @@ export class Play {
     this.joy=1;this.joyTime=0;
     if(pet)this.owned++;else this.shared++;
     g.score++;g.feelings.notice('cheer',.51);
+    // One vote per successful round. A shower of fast bubble pops
+    // shouldn't outweigh a whole evening of solving puzzles together.
+    if(g.score===1)g.relationship.played(this.mode);
     // Catching the ball, popping bubbles and landing a jump take more
     // energy than watching the player score or turning over a card.
     g.feelings.exert(this.table?.008:pet?.032:.015);
@@ -102,6 +105,7 @@ export class Play {
     g.buzz(big?2:1);
     const great=big||g.score%5===0;
     if(this.mode==='snacks'){
+      g.relationship.ate(this.extra.goal);
       this.reaction=g.enjoy(this.extra.goal);
     }else if(great||pet&&this.time>this.nextSound){
       this.nextSound=this.time+1.768;

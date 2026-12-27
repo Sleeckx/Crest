@@ -267,7 +267,7 @@ test('chatter has distinct cadences, no literal translations or consecutive repe
     if(tone==='curious')assert.equal(parts.at(-1).name,'pu');
     if(tone==='notice')assert.ok(['lu','mru'].includes(parts.at(-1).name));
   }
-  assert.equal(lines.size,16);
+  assert.equal(lines.size,66);
 });
 
 test('a spontaneous remark waits for a pause, yields to a touch and never speaks over play or sleep',()=>{

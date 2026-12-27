@@ -38,7 +38,7 @@ test('spontaneous turns visit all five contours with varied endings and laughs',
       assert.equal(a.ending.parts[0].name,parts[0].name);
     }
   }
-  assert.equal(seen.size,5);assert.ok(jokes.size>=4);assert.equal(endings.size,4);
+  assert.equal(seen.size,5);assert.ok(jokes.size>=4);assert.equal(endings.size,10);
 });
 for(const thought of Object.keys(lines)){
   test(thought+' has safe face, arm and toe poses throughout, both sides and frame rates',()=>{

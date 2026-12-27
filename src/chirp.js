@@ -1,3 +1,5 @@
+import {Lines,vocabulary} from './tales.js';
+
 // Crest speaks in little animal calls. Each repeated sound has a meaning.
 // 'pu' always goes up at the end of a question. Doubling a call adds emphasis.
 export const phrases={
@@ -16,8 +18,9 @@ export const phrases={
   sleep:['Lu-lu…','Good night','lu lu','nap'],
   again:['Ki-pu?','Again?','ki pu','tricks']
 };
-const shapes={mi:.67,ma:1.04,pi:.76,lu:.61,pu:.58,mu:.64,ki:.87,bi:1.01,rri:.94,mru:.67};
-const gains={pi:1.2,bi:1.27,rri:1.09,mru:1.208,lu:.95,pu:.936,ma:.867};
+const shapes={mi:.67,ma:1.04,pi:.76,lu:.61,pu:.58,mu:.64,ki:.87,bi:1.01,rri:.94,mru:.67,
+  li:.69,ku:.63,ba:1.04,mri:.79,pa:.93,ru:.63};
+const gains={pi:1.2,bi:1.27,rri:1.09,mru:1.208,lu:.95,pu:.936,ma:.867,mri:1.1,ru:1.21};
 // The scheduler uses sample lengths and the audio clock, not frame timers.
 export function pronounce(word,variation,rate=1){
   const [,,str]=phrases[word],parts=str.split(' ');
@@ -41,14 +44,21 @@ const chatter={
 };
 export class Chatter {
   recent=[];
-  previous={};
+  tones=[];
+  constructor({aside=false}={}){
+    this.lines={};
+    for(const [tone,notes] of Object.entries(chatter)){
+      if(!aside||tone!=='curious')this.lines[tone]=new Lines(vocabulary(notes.lines,tone,aside));
+    }
+  }
   choose(random=Math.random){
-    const sample=xs=>xs[Math.floor(random()*xs.length)];
-    const tone=sample(Object.keys(chatter).filter(t=>!this.recent.includes(t)));
-    this.recent=[tone,...this.recent.slice(0,1)];
-    const {lines}=chatter[tone];
-    const line=sample(lines.filter(v=>v!==this.previous[tone]));
-    this.previous[tone]=line;
+    if(!this.tones.length)this.tones=Object.keys(this.lines);
+    const choices=this.tones.filter(t=>!this.recent.includes(t));
+    const tone=choices[Math.floor(random()*choices.length)];
+    this.tones.splice(this.tones.indexOf(tone),1);
+    this.recent=Object.keys(this.lines).length>3?[tone,...this.recent.slice(0,1)]:[tone];
+    const line=this.lines[tone].draw(random,this.first);
+    this.first=line.split(' ')[0];
     return inflect(line,tone,random);
   }
 }
@@ -57,12 +67,18 @@ export class Chatter {
 // sentences keep the penultimate syllable and the final rise distinct.
 export function inflect(line,tone,random=Math.random){
   const {pitch,rest}=chatter[tone],names=line.split(' '),tempo=.969+.079*random();
+  // Sometimes the important word comes late. A little breath and lifted
+  // pitch on that syllable keep the same sentence from sounding identical.
+  const stress=random()<.46&&names.length>3?2:1;
+  const pause=tone==='curious'?names.length-2:stress-1;
   const parts=names.map((name,i)=>{
-    const last=i===names.length-1,accent=last||i===1;
-    const pace=tempo*pitch[last?3:Math.min(i,2)]*(.979+.042*random());
+    const last=i===names.length-1,accent=last||i===stress;
+    const lift=!last&&accent?1.034:!last&&i===0&&stress===2?.973:1;
+    const pace=tempo*pitch[last?3:Math.min(i,2)]*(.979+.042*random())*lift;
     return {name,pitch:pace,wide:shapes[name],gain:(gains[name]||1)*(accent?1:.843),
-      pause:i===(tone==='curious'?names.length-2:0)?rest*(.86+.34*random()):-.016};
+      pause:i===pause?rest*(.84+.42*random()):-.016};
   });
+  if(tone==='curious'&&parts.length>1)parts.at(-1).pitch=Math.max(parts.at(-1).pitch,parts.at(-2).pitch+.019);
   return {tone,parts};
 }
 

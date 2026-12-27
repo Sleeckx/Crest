@@ -32,10 +32,10 @@ test('a different friend answers each time, including after reload and across sh
   assert.equal(normalize({called:'Pip Pip someone Luma'}).called,'Pip Luma');
 });
 
-test('twenty paired alien exchanges have playable syllables, a shared sound and a rising question',()=>{
-  assert.equal(exchanges.length,20);
-  assert.equal(new Set(exchanges.map(line=>line[0])).size,20);
-  assert.equal(new Set(exchanges.map(line=>line[1])).size,20);
+test('all paired alien exchanges have playable syllables, a shared sound and a rising question',()=>{
+  assert.equal(exchanges.length,33);
+  assert.equal(new Set(exchanges.map(line=>line[0])).size,exchanges.length);
+  assert.equal(new Set(exchanges.map(line=>line[1])).size,exchanges.length);
   const known=Object.values(phrases).map(line=>line[2]);
   for(const [question,answer,tone] of exchanges){
     assert.ok(!known.includes(question)&&!known.includes(answer));
@@ -49,11 +49,11 @@ test('twenty paired alien exchanges have playable syllables, a shared sound and 
   let previous;
   for(let round=0;round<40;round++){
     const ids=new Set();
-    for(let i=0;i<20;i++){
+    for(let i=0;i<exchanges.length;i++){
       const index=topics.draw(random);
       assert.notEqual(index,previous);ids.add(index);previous=index;
     }
-    assert.equal(ids.size,20);
+    assert.equal(ids.size,exchanges.length);
   }
 });
 

@@ -12,6 +12,7 @@ import {PhoneCall,friendBubble} from './phone.js';
 import {chooseFriend} from './friends.js';
 import {Topics} from './conversation.js';
 import {Personality} from './personality.js';
+import {Relationship} from './relationship.js';
 import {planRemark,remarkCues,replyTo,replyVoice} from './remarks.js';
 import {idleTune,startHum,humCues} from './humming.js';
 import {Continuity,reactionSounds} from './continuity.js';
@@ -26,6 +27,7 @@ export class Game {
   constructor(stage,memory,sound,effects,events={}) {
     this.stage=stage;this.memory=memory;this.sound=sound;this.fx=effects;
     this.events=events;
+    this.relationship=new Relationship(memory);
     this.animator=new Animator();this.clock=0;this.x=0;this.air=0;this.id=0;
     this.chatter=new Chatter();this.nextChat=rand(8.2,11.8);
     this.feelings=new Personality();this.laughter=new Laughter();this.tasting=new TreatReactions();
@@ -881,6 +883,7 @@ export class Game {
       if(at(1.043)&&!a.counted){
         a.counted=true;
         this.feelings.notice('food');
+        this.relationship.ate(a.treat.kind);
         this.award(3,m=>m.candies++);
         this.events.fed?.(a.treat.kind);
         this.announce(m.candies===1?tr('Yum! One treat eaten.'):tr('Yum! {0} treats eaten.',m.candies));
@@ -1068,6 +1071,10 @@ export class Game {
     this.memory[playmate(mode)]++;this.save();
   }
   endGame(){
+    if(this.gameActive&&this.play?.time>=2){
+      this.relationship.activity(this.mode);
+      this.save();
+    }
     this.release();this.attend();this.feelings.notice('cheer');this.lastPlay=this.clock;
     this.mode='home';this.bubbles=[];this.ball=this.play=null;
     this.nextAsk=this.clock+rand(47,97);

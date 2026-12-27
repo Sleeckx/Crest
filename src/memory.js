@@ -1,8 +1,9 @@
 import {appearance,styleKeys,holiday} from './looks.js';
 import {clamp} from './math.js';
 import {callHistory} from './friends.js';
+import {treats,normalizeRelationship,mergeRelationship} from './relationship.js';
 
-export const treats=['sweet','berry','donut','cookie'];
+export {treats};
 export const wardrobe=['plain','bow','bloom','star','phones','glasses'];
 export const key='crest.memories.v1';
 export const milestones=[
@@ -39,6 +40,7 @@ export function normalize(raw={},prefersCalm=false,phone=false){
     name:tidyName(raw.name),lang:raw.lang==='pt'?'pt-PT':['en','nl','pt-PT'].includes(raw.lang)?raw.lang:'auto',awake:bool('awake',true),
     hat:wardrobe.includes(raw.hat)?raw.hat:'plain',...appearance(raw),...holiday(raw),
     snack:treats.includes(raw.snack)?raw.snack:'sweet',called:callHistory(raw.called),
+    relationship:normalizeRelationship(raw.relationship),
     candies:count(raw.candies),stars:count(raw.stars),cuddles:count(raw.cuddles),
     dances:count(raw.dances),volley:count(raw.volley),bubbles:count(raw.bubbles),
     flies:count(raw.flies),cups:count(raw.cups),echo:count(raw.echo),
@@ -90,6 +92,7 @@ export function syncMemory(m){
   const incoming=normalize(raw);
   incoming.visits=count(raw.visits);
   const old=record.base;
+  mergeRelationship(m,old,incoming,raw.relationship);
   for(const name of choices)if(m[name]===old[name])m[name]=incoming[name];
   for(const name of totals){
     incoming[name]=Math.max(old[name],incoming[name]);
@@ -105,6 +108,7 @@ export function syncMemory(m){
 export function saveMemory(memory){
   try{
     syncMemory(memory);
+    memory.relationship=normalizeRelationship(memory.relationship);
     if(memory.season)Object.assign(memory,holiday(memory));
     const text=JSON.stringify({...memory,lastSeen:Date.now()});
     localStorage.setItem(key,text);
