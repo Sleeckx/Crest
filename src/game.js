@@ -7,7 +7,7 @@ import {Animator,lengths,apparentSize} from './pose.js';
 import {Play,games} from './play.js';
 import {dreamPlan,sleepSounds} from './dreams.js';
 import {PeekGesture} from './peek.js';
-import {cheekSide,pinch,movePinch,letGo,strokeCheeks,hornAt,rubHorns} from './touch.js';
+import {cheekSide,pinch,movePinch,letGo,strokeCheeks,hornAt,rubHorns,petSpot} from './touch.js';
 import {PhoneCall,friendBubble} from './phone.js';
 import {chooseFriend} from './friends.js';
 import {Topics} from './conversation.js';
@@ -119,7 +119,8 @@ export class Game {
       this.pose=this.animator.current;
       this.pose.hat=this.hat;this.pose.look=this.memory;
     }
-    const greet=!this.calm&&!this.events.panel?.();
+    const panel=this.events.panel?.(),greet=!this.calm&&!panel;
+    if(seconds>=12&&!panel)this.relationship.newVisit();
     this.feelings.reunion=greet?.95:0;
     this.nextAsk=max(this.nextAsk,this.clock+14);
     this.begin(greet?'hi':'idle',{auto:true,returning:true,side:this.x>0?-1:1});
@@ -168,6 +169,10 @@ export class Game {
       this.returnX=current-this.x;
     }
     const a=this.action={id:++this.id,name,time:0,side:this.x>.12?-1:1,progress:0,...params};
+    if(name==='hi'&&!a.home&&!this.calm){
+      const spot=this.relationship.greeting;
+      a.greeting=spot==='horn'&&hornsOf(this.memory)==='smooth'?'head':spot;
+    }
     if(name==='chat')planRemark(this,a);
     if(name==='hum')startHum(this,a);
     if(name!=='press'&&name!=='boop'&&name!=='jump')this.taps.clear();
@@ -409,6 +414,8 @@ export class Game {
     d.cheek=cheekSide(this,x,y);
     d.horn=hornAt(this,x,y);
     if(d.horn>=0)d.head=true;
+    d.hello=!layered&&d.groundStart&&!answer&&this.relationship.awaitingHello;
+    d.favourite=petSpot(d)===this.relationship.favouriteSpot;
     this.firstTap=false;this.buzz(0);
     this.response=null;
     if(layered){
@@ -518,6 +525,7 @@ export class Game {
     if(rubHorns(this,d,movement))return;
     const pad=this.foot(x,y);
     if(pad&&(d.layered||this.name!=='lift')&&movement>.004){
+      if(!d.pad||d.side!==pad)d.favourite=(pad<0?'left':'right')===this.relationship.favouriteSpot;
       d.side=pad;d.pad=true;d.head=false;
       if(!d.layered&&this.name==='cuddle')this.rub(d);
     }
@@ -542,7 +550,17 @@ export class Game {
       }
     }
   }
+  // Learn on release, before the existing award saves the same interaction.
+  // Cancelled touches, throws and controls must never train a greeting.
+  rememberTouch(d,stroke=false){
+    const spot=petSpot(d);
+    if(d.hello&&this.relationship.greet(spot)&&spot===this.relationship.greeting){
+      this.fx.spawn('heart',this.shownX+d.side*.68,1.66,2,.56);
+    }
+    if(stroke)this.relationship.stroking(spot);
+  }
   finishStroke(d){
+    this.rememberTouch(d,true);
     this.award(3,m=>m.cuddles++);
     const held=max(this.clock-d.time,.06),speed=d.distance/held;
     this.feelings.stroke({...d,held,speed});
@@ -611,6 +629,7 @@ export class Game {
         after:after?pick(['lilt','chirrup']):null});
       this.fx.spawn('heart',this.x,1.58,4);this.buzz();return;
     }
+    this.rememberTouch(d);
     this.taps.add(d,this.x,this.clock);
     const twice=!d.caught&&!d.answer&&this.taps.notes.length<3&&this.clock-(this.lastBoop||-5)<.37;
     this.lastBoop=this.clock;
@@ -638,7 +657,11 @@ export class Game {
     d.rhythm+=(5.6+energy*16.5)*dt;
     if(d.pad||d.ticklish){
       if(this.clock>=d.laughAt&&this.clock-d.lastMove<.166&&d.distance-d.lastRub>.084)this.giggle(d,energy);
-    }else this.sound.pet(energy,d.head);
+    }else this.sound.pet(energy,d.head,d.favourite);
+    if(d.favourite&&!d.delighted&&this.clock-d.time>.398){
+      d.delighted=true;
+      this.fx.spawn('heart',d.px,d.py+.071,2,.63);
+    }
     if(this.clock-d.lastFx>.647){
       this.fx.spawn('heart',d.px,d.py,1,.476);d.lastFx=this.clock;
     }

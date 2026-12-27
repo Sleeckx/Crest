@@ -103,8 +103,9 @@ export class Relationship {
     return null;
   }
   newVisit(){greeted.delete(this.memory)}
+  get awaitingHello(){return !greeted.has(this.memory)}
   greet(spot){
-    if(greeted.has(this.memory)||!append(this.memory,'greetings',spot))return false;
+    if(!this.awaitingHello||!append(this.memory,'greetings',spot))return false;
     greeted.add(this.memory);
     return true;
   }

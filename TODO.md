@@ -23,8 +23,8 @@
 
 ## A growing relationship
 
-- [ ] Learn a favourite spot to be petted.
-- [ ] Recognise a familiar greeting and anticipate it on a later visit.
+- [x] Learn a favourite spot to be petted.
+- [x] Recognise a familiar greeting and anticipate it on a later visit.
 - [ ] Develop a personal favourite treat.
 - [ ] Remember a particularly fun activity and try to recreate it.
 - [ ] Develop little habits unique to this Crest.

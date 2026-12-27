@@ -104,6 +104,10 @@ function affection(p,state,biting){
   const busy=state.performing||biting||p.stance>.43||state.name==='lift';
   const move=w*(busy?.39:1);
   const close=w*(tender?.99:.74+.26*joy);
+  if(d.favourite&&d.rubbing){
+    p.blush+=.28*w;
+    p.cheek+=.022*w;
+  }
   p.open*=1-close;
   p.arch=mix(p.arch,tender?-1:1,w);
   p.blush+=w*(.38+.311*joy);
@@ -243,6 +247,7 @@ function hornShiver(p,state,biting){
   const free=state.name==='idle'&&!biting;
   const movement=(free?1:.366)*small;
   p.glint+=.324*startle;
+  if(a.favourite)p.blush+=.296*enjoy;
   p.gazeY=mix(p.gazeY,.93,startle);
   p.gazeX=mix(p.gazeX,a.side*.41,startle);
   if(!biting&&!state.singing){
@@ -541,6 +546,47 @@ function singPose(p,state){
   const wave=clamp(.24+.451*accent+.521*delight+.61*solo+.42*sustain);
   hand(p,1,.432+.673*wave,-.31+.616*wave+.061*dance,.98-.359*wave,w,ramp(.33,.86,wave),-.006);
   p.mic={scale:w,angle:-.367-.076*voice-.064*sway,style:j.song};
+}
+
+// A learned hello starts with the usual wave. On the way down, Crest
+// offers a familiar spot, then looks back up to see if you noticed.
+function familiarHello(p,a){
+  const {time:t,side,greeting:spot}=a;
+  const w=rise(t,.686,1.184,1.661,1.98);
+  if(!w)return;
+  const glance=rise(t,.577,.889,1.232,1.594);
+  p.glint+=.382*w;p.blush+=.29*w;
+  p.turn*=1-.88*w;p.tilt*=1-.93*w;
+  p.mouth=mix(p.mouth,.319+.211*bell(t,1.595,.158),w);
+  if(spot==='left'||spot==='right'){
+    const pad=spot==='left'?0:1,sign=sides[pad],wiggle=sin((t-1.153)*16.2);
+    p.gazeX=mix(p.gazeX,sign*.71,glance);
+    p.gazeY=mix(p.gazeY,-.82,glance);
+    p.feet[pad][1]+=w*(.162+.037*wiggle);
+    p.feet[pad][3]+=w*sign*(.19+.23*wiggle);
+    p.toes={i:pad,phase:t*15,amount:w};
+    p.tilt+=sign*.098*w;
+    pair(p,.314,-.214,.98,w);
+  }else if(spot==='belly'){
+    const pat=bell(t,1.209,.106)+.9*bell(t,1.56,.096);
+    pair(p,.481-.215*pat,-.384+.077*pat,.958,w,.22);
+    p.gazeY=mix(p.gazeY,-.924,glance);
+    squeeze(p,.039*pat-.027*w);
+  }else if(spot==='cheek'){
+    p.turn-=side*.313*w;p.tilt+=side*.156*w;
+    p.cheek+=.061*w;p.blush+=.18*w;
+    hand(p,side>0?1:0,.571,-.228,.932,w,.54);
+    hand(p,side>0?0:1,.272,-.396,.925,w);
+    p.gazeX=mix(p.gazeX,side*.664,glance);
+  }else{
+    const dip=bell(t,1.289,.203);
+    p.gazeY=mix(p.gazeY,.942,glance);
+    p.pitch+=.214*dip;
+    p.tilt+=side*.099*w;
+    squeeze(p,.069*dip);
+    pair(p,.253,-.363,.932,w);
+    smile(p,.99*dip,.218);
+  }
 }
 
 function beckon(p,state) {
@@ -954,6 +1000,7 @@ export class Animator {
         squeeze(p,.09*bell(t,.151,.117)-.032*w+.025*ph*w);
         p.mouth+=.301*w;p.blush+=.23*w;
         p.feet[j][1]+=.087*w*(.59+.4*ph);
+        if(a.greeting)familiarHello(p,a);
         if(a.home){
           // A little hop, point up at the button, then tuck both paws under
           // the chin. Keep the raised paw outside the silhouette of the face.
@@ -1038,6 +1085,10 @@ export class Animator {
           p.feet[i][3]+=sides[i]*wiggle*(.187*kick+.113);
         }
         p.tongue=.26*wiggle;p.blush+=.47*wiggle+.113*shy;
+        if(d?.favourite){
+          p.blush+=.252*wiggle;
+          if(d.pad)p.toes={i:side>0?1:0,phase:rhythm,amount:wiggle};
+        }
         break;
       }
       case 'tickle':case 'cuddle':case 'press':{
@@ -1068,6 +1119,13 @@ export class Animator {
           p.turn+=.122*lookX;p.tilt-=.14*lookX;p.pitch-=.107;
           p.mouth=.171+.081*breath;p.arch=-1;
           pair(p,.194,-.261,.95,.8);
+        }
+        if(name==='cuddle'&&state.touch?.favourite){
+          const melt=ramp(.055,.432,t),nestle=.5+.5*sin(t*5.7);
+          p.blush+=.321*melt;p.cheek+=.026*melt;
+          p.tilt-=state.touch.side*melt*(.084+.054*nestle);
+          p.mouth=mix(p.mouth,.178+.082*nestle,melt);
+          pair(p,.194,-.187-.071*nestle,.983,melt);
         }
         if(playful){
           const index=state.touch.side>0?1:0;
@@ -1581,6 +1639,10 @@ export class Animator {
     for(let i=0;i<3;i++){
       const target=follow+(i-1)*(q.height-1)*.43+.03*sin(t0*3.245+i*.518)*slow;
       let wiggle=i===this.manners.horn?this.manners.flick:0;
+      if(name==='hi'&&a.greeting==='horn'){
+        const time=t-i*.084;
+        wiggle+=.187*rise(time,.86,1.08,1.334,1.602)*sin(20.3*time);
+      }
       if(state.tingle){
         const d=abs(i-state.tingle.horn),wave=t0-state.tingle.start-.055*d;
         wiggle=rise(wave,0,.089,.336,.766)*sin(wave*33.1)*(calm?.043:.174)/(1+d);

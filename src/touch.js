@@ -3,6 +3,15 @@ import {projectPoint} from './rig.js';
 import {hornsOf,hornRoot,hornAngle} from './looks.js';
 import {radiusAt,bellyX,bellyZ} from './feet.js';
 
+// Pads take precedence if a stroke travels from the tummy down to a toe.
+// Both cheeks form one spot, but each foot has its own tickle memory.
+export function petSpot(d){
+  if(d.pad)return d.side<0?'left':'right';
+  if(d.shivering||d.horn>=0)return 'horn';
+  if(d.cheek||d.pinch)return 'cheek';
+  return d.head?'head':'belly';
+}
+
 // All distances are measured on the live pose so aiming still works as
 // Crest leans, jumps, walks forward or wears a different accessory.
 function local(g,x,y){
@@ -51,7 +60,7 @@ export function rubHorns(g,d,movement){
   }
   if(!g.tingle||g.clock-g.tingle.start>.942){
     const previous=g.tingle;
-    g.tingle={start:g.clock,horn:i,side:i-1||d.side};
+    g.tingle={start:g.clock,horn:i,side:i-1||d.side,favourite:d.favourite};
     if(!previous||g.clock-previous.start>1.82)g.sound.clip('peep',.132,rand(1.11,1.336));
     g.sound.clip(Math.random()<.54?'trill':'chirrup',.157,rand(1.071,1.214),'fx',.174);
     g.animator.jiggle(g.calm?.26:.67);g.buzz(0);
@@ -78,6 +87,7 @@ export function pinch(g,x,y,id){
   if(g.touch===d){g.touch=null;g.begin('idle')}
   const span=hypot(d.px-x,d.py-y);
   g.response={id:d.id,time:g.clock,side:d.side,px:(x+d.px)*.5,py:(y+d.py)*.5,
+    hello:d.hello,favourite:d.favourite,
     pinch:{fingers:[{id:d.id,x:d.px,y:d.py},{id,x,y}],span,power:0,target:.346,peak:.346},
     laughAt:0};
   g.attend();g.buzz(0);
@@ -113,7 +123,10 @@ export function letGo(g,cancel,id){
     const laugh=g.laugh(min(.847,p.peak*.854),.274);
     d.laughAt=g.clock+laugh.seconds;
   }
-  if(p.peak>.54)g.award(2,m=>m.cuddles++);
+  if(p.peak>.54){
+    g.rememberTouch(d,true);
+    g.award(2,m=>m.cuddles++);
+  }
   g.feelings.notice('boop');
   return true;
 }

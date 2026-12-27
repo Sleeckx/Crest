@@ -372,15 +372,16 @@ export class Sound {
     flow.g.gain.setTargetAtTime(.345+.111*speed+.032*splash,t,.065);
     flow.src.playbackRate.setTargetAtTime(.954+.048*speed+.039*splash,t,.111);
   }
-  pet(energy,head){
+  pet(energy,head,favourite=false){
     const purr=this.loops.get('purr');
     if(!purr||this.pause)return;
     const now=this.ctx.currentTime;
     if(now-(purr.changed??-1)<.045)return;
     purr.changed=now;
-    const pace=(head?.966:1.027)+.19*energy+.026*Math.sin(now*3.1);
+    const pace=(head?.966:1.027)+.19*energy+.026*Math.sin(now*3.1)
+      +(favourite?-.042+.029*Math.sin(now*7.3):0);
     purr.src.playbackRate.setTargetAtTime(pace,now,.126);
-    purr.g.gain.setTargetAtTime(.42+.187*energy,now,.093);
+    purr.g.gain.setTargetAtTime(.42+.187*energy+(favourite?.049:0),now,.093);
   }
   songTime(){
     const request=this.desired.get('music'),track=this.loops.get(this.song);
