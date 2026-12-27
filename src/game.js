@@ -18,7 +18,7 @@ import {idleTune,startHum,humCues} from './humming.js';
 import {Continuity,reactionSounds} from './continuity.js';
 import {prankLengths,prankSounds,TapRhythm} from './mischief.js';
 import {propLengths,propSounds,heldProp} from './prank-props.js';
-import {tripOffset,soloPlay,selectedToy} from './companion.js';
+import {tripOffset,soloPlay,companionToy,selectedToy,bubblePops} from './companion.js';
 import {solveRig,projectPoint,pointOn} from './rig.js';
 import {PI,TAU,sin,cos,min,max,hypot,clamp,mix,ease,ramp,rand,pick,abs,damp} from './math.js';
 import {tricks,treats,bond,milestones,playmate,favourite} from './memory.js';
@@ -754,10 +754,11 @@ export class Game {
       }else {
         if(at(.514)||at(2.919))s.puff(.073,964,.316);
         if(at(1.231))s.say('pu',.19,1.153);
-        if(at(2.286)||at(4.691)){
+        if(bubblePops.some(at)){
           s.bubble(rand(.215,.32));
-          this.fx.spawn('ring',x+toy.x,toy.y,1,.787);
-          this.fx.spawn('twinkle',x+toy.x,toy.y,5,.641);
+          const bubble=companionToy(this);
+          this.fx.spawn('film',bubble.x,bubble.y,1,bubble.size*.5);
+          this.fx.spawn('twinkle',bubble.x,bubble.y,5,.641);
         }
       }
       if(at(4.91))this.laugh(.31,.157);

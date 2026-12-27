@@ -282,10 +282,9 @@ function doubleHiccup(p,t,side,calm){
   p.blush+=.51*rise(t,.314,.56,1.135,1.451);
 }
 // Looking at a mirror, Crest tries a head tilt, a tiny wave and a poke.
-function admire(p,t,side,weight){
+function admire(p,t,side,weight,poke=ramp(.722,.965,t)*weight){
   const wish=rise(t,.08,.23,.33,.458)*weight;
   const wave=rise(t,.27,.39,.62,.789)*weight;
-  const poke=ramp(.722,.965,t)*weight;
   p.turn=mix(p.turn,.298*side,weight);
   p.tilt+=side*(.183*sin(t*9.34-.924)-.093*poke)*weight;
   p.glint+=.217*weight;p.blush+=.316*wave;
@@ -772,8 +771,9 @@ export class Animator {
         const o=soloPlay(a),i=side===1?1:0;
         const ready=rise(t,0,.254,4.883,5.382);
         const yoyo=sin(t*7.1);
-        p.gazeX=mix(p.gazeX,clamp(o.x*.871,-1,1),ready);
-        p.gazeY=mix(p.gazeY,clamp((o.y-1.11)*.994,-1,1),ready);
+        const track=o.watch??ready;
+        p.gazeX=mix(p.gazeX,clamp(o.x*.871,-1,1),track);
+        p.gazeY=mix(p.gazeY,clamp((o.y-1.11)*.994,-1,1),track);
         p.pitch-=.126*p.gazeY*ready;
         p.tilt+=side*.078*ready*yoyo;
         p.turn+=.133*p.gazeX*ready;p.blush+=.246*ready;
@@ -790,13 +790,24 @@ export class Animator {
         }else if(o.art==='bubble'){
           const k=o.reach;
           const paw=o.side>0?1:0;
-          p.turn+=.057*k*o.side;p.tilt-=.184*k*o.side;
+          p.turn+=.046*k*o.side;p.tilt-=.045*k*o.side;
           p.mouth=mix(p.mouth,.459,o.blow);p.wide-=.594*o.blow;p.smile-=.931*o.blow;
-          squeeze(p,.042*o.blow-.052*k);
-          p.bodyY+=.118*k;
-          if(o.reflection)admire(p,clamp((t-.993)/1.266),o.side,o.reflection);
-          else hand(p,paw,1.151,.477,.494,k,1);
-          smile(p,bell(t,2.458,.165)+bell(t,4.832,.197),.76);
+          const pop=bell(o.age,.154,.147);
+          p.puff+=.259*o.blow;
+          squeeze(p,.042*o.blow-.039*k+.067*pop);
+          p.bodyY+=(o.second?.094:.02)*k;
+          if(!o.second)admire(p,clamp((t-.993)/1.266),o.side,o.admire,0);
+          // Keep the tap on the rim through either side of the idle sway.
+          const aim=.88*k;
+          p.turn=mix(p.turn,o.side*.165,aim);
+          p.tilt=mix(p.tilt,-o.side*.039,aim);
+          p.pitch=mix(p.pitch,-.104,aim);
+          // Lead the tap with the elbow. Leave the paw close to the rim
+          // for a beat, then curl it down as the reflection dissolves.
+          const arc=sin(PI*k);
+          hand(p,paw,1.024+.115*arc,o.second?.301:.203,.604+.135*arc,k,.96,.052);
+          p.tilt+=o.side*.078*pop;
+          smile(p,pop,.76);
         }else{
           const k=o.catch;
           p.tilt+=side*(.126*ready-.272*k);

@@ -70,25 +70,12 @@ function drawShadow(c,s,game,simple=false){
 // Mirror the just-rendered WebGL canvas, including this frame's costume,
 // eyes and hand. One small copy, no second 3D draw or camera access.
 function reflection(c,scene,b){
-  const src=scene.glass;
-  const low=scene.quality.level>=3;
-  const now=scene.game.clock;
-  const mirror=scene.mirror??=document.createElement('canvas');
-  if(!scene.mirrorAt||now-scene.mirrorAt>=(low?.086:.023)){
-    const size=low?86:208;
-    if(mirror.width!==size)mirror.width=mirror.height=size;
-    const ctx=mirror.getContext('2d');
-    ctx.clearRect(0,0,size,size);
-    const k=src.width/(scene.pet.camera.right-scene.pet.camera.left);
-    ctx.drawImage(src,(-1.43-scene.pet.camera.left)*k,(scene.pet.camera.top-2.734)*k,
-      2.86*k,2.86*k,0,0,size,size);
-    scene.mirrorAt=now;
-  }
+  const src=scene.glass,cam=scene.pet.camera,k=src.width/(cam.right-cam.left);
   c.save();
   c.beginPath();c.arc(0,0,.897,0,TAU);c.clip();
-  c.globalAlpha=.78*b.reflection;
+  c.globalAlpha*=.78*b.reflection;
   c.scale(-1,1);
-  c.drawImage(mirror,-1.035,-.921,2.07,2.07);
+  c.drawImage(src,(-1.43-cam.left)*k,(cam.top-2.734)*k,2.86*k,2.86*k,-1.035,-.921,2.07,2.07);
   c.restore();
 }
 // The glass and glints do not move relative to one another. Keep the
@@ -113,7 +100,9 @@ function bubbleArt(){
 function bubbles(c,g,s,scene) {
   for(const b of g.bubbles){
     const x=s.px(b.x),y=s.py(b.y),r=b.r*s.u*ramp(0,.27,b.age);
-    if(r<.1)continue;
+    if(r<.1||b.opacity===0)continue;
+    const fade=b.opacity??1;
+    if(fade<1){c.save();c.globalAlpha*=fade}
     if(b.reflection){
       c.save();c.translate(x,y);c.scale(r,r);
       reflection(c,scene,b);
@@ -121,6 +110,7 @@ function bubbles(c,g,s,scene) {
     }
     const half=r*160/155;
     c.drawImage(soapFilm??=bubbleArt(),x-half,y-half,half*2,half*2);
+    if(fade<1)c.restore();
   }
 }
 
@@ -351,7 +341,7 @@ export class Scene {
     else drawShadow(c,s,g,simple);
     if(g.asleep)dreamBubble(c,g,s,this.art);
     if(p.hits&&!simple)shadow(c,s.px(g.shownX),s.floor+.036*s.u,1.817*s.u,.256*s.u,.519*p.instrumentScale,'#612852');
-    if(!simple&&toy&&!toy.held&&toy.size>.02)shadow(c,s.px(toy.x),s.floor+.062*s.u,toy.size*s.u*.744,s.u*.117,.278/(1+toy.y*.526));
+    if(!simple&&toy&&!toy.held&&toy.art!=='bubble'&&toy.size>.02)shadow(c,s.px(toy.x),s.floor+.062*s.u,toy.size*s.u*.744,s.u*.117,.278/(1+toy.y*.526));
   }
   draw(){
     const g=this.game,s=this.stage,{w,h,u}=s,p=g.pose;
@@ -384,7 +374,7 @@ export class Scene {
     if(toy&&toy.size>.005){
       const x=s.px(toy.x),y=s.py(toy.y),size=toy.size*u;
       if(toy.art==='bubble'){
-        bubbles(c,{bubbles:[{x:toy.x,y:toy.y,r:toy.size*.5,age:1,reflection:toy.reflection}]},s,this);
+        bubbles(c,{bubbles:[{x:toy.x,y:toy.y,r:toy.size*.5,age:1,reflection:toy.reflection,opacity:toy.opacity}]},s,this);
       }else{
         if(toy.held)shadow(c,x+.026*u,y+.082*u,size*.563,size*.438,.421,'#241739');
         sticker(c,this.art[toy.art],x,y,size,toy.angle);

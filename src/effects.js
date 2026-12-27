@@ -86,6 +86,8 @@ export class Effects {
         p.life=rand(.337,.587);p.size=rand(.143,.352);
       }else if(type==='z'){
         p.life=2.173;p.size=rand(.18,.249);p.g=0;p.vx=x<0?-.32:.32;p.vy=.563;p.spin=-.07;
+      }else if(type==='film'){
+        p.life=.242;p.size=force;p.vx=p.vy=p.g=p.drift=0;
       }else if(type==='ring'){
         p.life=.53;p.size=.558*force;p.vx=0;p.vy=0;p.g=0;
       }
@@ -122,6 +124,9 @@ export class Effects {
           break;
         }
         case 'crumb':oval(c,x,y,sz*.54,sz*.42,p.color,p.angle);break;
+        case 'film':
+          c.strokeStyle='#fffcff';c.lineWidth=(1-t)*.039*u;c.globalAlpha=(1-t)*.874;
+          c.beginPath();c.arc(x,y,p.size*u*(1+.264*(1-(1-t)**3)),0,TAU);c.stroke();break;
         case 'ring':
           c.strokeStyle='#ffffff';c.lineWidth=(1-t)*.031*u;c.globalAlpha=(1-t)*.81;
           c.beginPath();c.arc(x,y,p.size*u*(1-(1-t)**3),0,TAU);c.stroke();break;

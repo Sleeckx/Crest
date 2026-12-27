@@ -67,8 +67,14 @@ const waitForDownload=async()=>{
   const timeout=AbortSignal.timeout(35000);
   await Promise.race([served.promise,new Promise((_,reject)=>timeout.onabort=()=>reject(Error('Update download never started')))]);
 };
-async function launch(){
+async function launch(standalone=false){
   const page=await ctx.newPage();
+  // Keep the installed-window and browser paths in one real storage and
+  // service-worker scope. Only the display mode is simulated here.
+  if(standalone)await page.addInitScript(()=>{
+    const media=window.matchMedia.bind(window);
+    window.matchMedia=q=>media(q==='(display-mode: standalone)'?'all':q==='(display-mode: browser)'?'not all':q);
+  });
   await watchOffers(page);
   await page.addInitScript(()=>{
     // Keep this trace across reloads. A stale release might only be
@@ -104,7 +110,7 @@ async function assertSilent(page){
   assert.ok(await page.locator('#reloadCrest').isHidden());
   assert.ok(await page.locator('#homeQuick').isHidden());
 }
-async function verified(page){
+async function verified(page,candies=24){
   await page.locator('meta[name=crest-release][content="'+release.revision+'"]').waitFor({state:'attached'});
   await ready(page);await waitForInstall(page);
   const cachedDigest=await page.evaluate(async()=>{
@@ -116,7 +122,7 @@ async function verified(page){
   assert.equal(await count(page),2);
   await assertSilent(page);
   assert.equal(await page.textContent('#name'),'Fofinho');
-  assert.equal(await page.textContent('#candies'),'24');
+  assert.equal(await page.textContent('#candies'),String(candies));
 }
 const active=page=>page.evaluate(()=>window.offerUI?.game.name);
 try {
@@ -169,19 +175,36 @@ try {
   await ctx.setOffline(true);
   page=await launch();await ready(page);
   assert.equal(await revision(page),'b'.repeat(20));
+  const app=await launch(true);await ready(app);
+  assert.equal(await revision(app),await revision(page));
+  assert.ok(await app.evaluate(()=>matchMedia('(display-mode: standalone)').matches));
+  assert.ok(await page.evaluate(()=>matchMedia('(display-mode: browser)').matches));
+  const before=await memory(page);
   await page.tap('#fab');await page.tap('[data-do=play]');await page.tap('[data-choice=bubbles]');
   await page.waitForSelector('body.playing');
-  const before=await memory(page);
+  // Earn progress independently in the second window and let it become
+  // idle. The active game should see its snack and remain uninterrupted.
+  await app.tap('#fab');await app.tap('[data-do=feed]');await app.tap('[data-choice=cookie]');
+  const candies=before.candies+1;
+  for(const tab of [app,page])await tab.waitForFunction(n=>Number(document.querySelector('#candies').textContent)===n,candies);
+  await app.waitForFunction(()=>window.offerUI.game.name==='idle'&&!window.offerUI.game.action.pending);
   publish('c');
   await ctx.setOffline(false);
   await waitForDownload();
   assert.ok(await page.isVisible('body.playing'));
-  hold.resolve();await waitForInstall(page);
+  hold.resolve();await waitForInstall(page);await verified(app,candies);
+  assert.deepEqual((await timeline(app)).filter(([, ,e])=>e==='ready'),[[1,'b','ready'],[2,'c','ready']]);
+  assert.ok(await page.isVisible('body.playing'));
   await page.waitForFunction(()=>Number(document.querySelector('#playScore').textContent)>0);
   const score=Number(await page.textContent('#playScore'));
   await page.waitForFunction(n=>Number(document.querySelector('#playScore').textContent)>n,score);
-  const progress=await memory(page);
-  assert.ok(progress.bubbles>before.bubbles&&progress.stars>before.stars);
+  const {progress,points}=await page.evaluate(key=>({
+    progress:JSON.parse(localStorage.getItem(key)),points:window.offerUI.game.score
+  }),key);
+  assert.equal(progress.bubbles,before.bubbles+points);
+  assert.equal(progress.candies,candies);assert.equal(progress.snack,'cookie');
+  assert.ok(progress.stars>=before.stars+3+points,'both the cookie and every bubble earned stars');
+  await app.waitForFunction(n=>window.offerUI.m.bubbles>=n,progress.bubbles);
   assert.equal(await revision(page),'b'.repeat(20));
   assert.equal(await count(page),1);
   assert.equal(await active(page),'watch');
@@ -193,6 +216,7 @@ try {
   await page.tap('[data-do=settings]');
   await page.waitForSelector('#language:visible');
   await page.selectOption('#language','nl');
+  await app.waitForFunction(()=>document.documentElement.lang==='nl');
   await page.waitForFunction(()=>window.offerUI.game.action.time>1.3);
   assert.equal(await active(page),'idle');
   assert.equal(await revision(page),'b'.repeat(20));
@@ -200,13 +224,17 @@ try {
   await assertSilent(page);
   await page.tap('#dialog .dismiss');
   if(await page.getAttribute('#fab','aria-expanded')==='true')await page.tap('#fab');
-  await verified(page);
+  await verified(page,candies);
   const updated=await memory(page);
   assert.ok(updated.bubbles>=progress.bubbles&&updated.stars>=progress.stars);
+  assert.equal(updated.candies,candies);assert.equal(updated.snack,'cookie');
+  await app.waitForFunction(n=>window.offerUI.m.bubbles===n,updated.bubbles);
+  assert.equal(await count(app),2);
+  await assertSilent(app);await app.close();
   assert.equal(updated.lang,'nl');assert.equal(await page.getAttribute('html','lang'),'nl');
   assert.equal(updated.music,false);
   assert.deepEqual((await timeline(page)).filter(([, ,e])=>e==='ready'),[[1,'b','ready'],[2,'c','ready']]);
-  console.log('C installed during Bubbles and waited through Settings. One silent idle reload retained play and changes.');
+  console.log('C reached the idle app first and waited through Bubbles and Settings in the browser. Both saves survived.');
   await ctx.setOffline(true);
   await page.close();page=await launch();await ready(page);
   assert.equal(await revision(page),release.revision);
@@ -249,7 +277,7 @@ try {
   await ctx.setOffline(true);
   await page.close();page=await launch();await ready(page);
   assert.equal(await revision(page),'c'.repeat(20));
-  assert.equal(await page.textContent('#candies'),'24');
+  assert.equal(await page.textContent('#candies'),String(candies));
   await page.waitForSelector('#welcome:visible');
   await assertSilent(page);
   assert.ok((await timeline(page)).some(([, ,e])=>e==='welcome'));

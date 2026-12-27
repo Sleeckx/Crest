@@ -423,6 +423,14 @@ export class UI {
       return tile(id,art,true);
     }).join('');
     if(key==='tricks')choices.querySelector('[data-choice=phone]').setAttribute('aria-label',tr('Call a friend'));
+    const r=this.game.relationship;
+    const favourite=key==='feed'?r.favouriteTreat:key==='sing'?r.favouriteSong:key==='play'?r.favouriteGame:null;
+    if(favourite){
+      const tile=choices.querySelector('[data-choice="'+favourite+'"]');
+      tile.classList.add('favourite');
+      tile.setAttribute('aria-description',tr('My favorite!'));
+      tile.insertAdjacentHTML('beforeend','<i class="favouriteMark" aria-hidden="true">'+icon('heart')+'</i>');
+    }
     if(key==='dance'&&this.audio.guitars.rock.chart)
       choices.querySelector('[data-choice=rock] span').textContent=this.audio.guitars.rock.chart.title;
     this.resize();

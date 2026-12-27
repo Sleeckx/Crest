@@ -371,6 +371,13 @@ body.selecting #tray{z-index:2}
 .song[aria-pressed=true]::before{content:"";position:absolute;z-index:1;top:2px;right:2px;width:10px;height:6px;border:solid white;border-width:0 0 2px 2px;transform:rotate(-45deg)}
 #tray{bottom:calc(var(--bottom) + clamp(14px,3vh,35px))}
 #choices .tile{border-radius:24%}
+.favouriteMark{
+  position:absolute;display:grid;place-items:center;top:-3px;left:-3px;
+  width:clamp(17px,24%,25px);aspect-ratio:1;border:2px solid #fffaf0;border-radius:50%;
+  background:linear-gradient(150deg,#ff96ae,#e94272);box-shadow:0 2px 3px #8f38522b;
+  pointer-events:none;transform:rotate(-13deg);color:white;
+}
+#choices .favouriteMark svg{width:64%;height:auto;fill:currentColor;stroke-width:1.55}
 #tray[data-tray="play"] .tile{min-height:64px}
 @media (max-width:350px) and (orientation:portrait){
   #guide{font-size:12.5px}

@@ -68,7 +68,8 @@
 - [x] Reserve all forward movement for the one-time paw menu lesson and test across every activity.
 - [x] Check and download updates before showing the garden on startup.
 - [x] Apply verified updates silently at idle, preserving current play, preferences and offline access.
-- [ ] Check automatic updates against interrupted touches, calls, multiple windows and failed saves.
+- [x] Check automatic updates against interrupted touches, calls, multiple windows and failed saves.
+- [x] Smooth the idle reflection bubble from the first puff through both pops and paw recoveries.
 - [x] Fix missed selfie controls after dragging with the phone turned sideways.
 
 ## Earlier updates

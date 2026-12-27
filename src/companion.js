@@ -1,5 +1,6 @@
 import {gameArt} from './play.js';
 import {projectPoint,solveRig} from './rig.js';
+import {mouthPoint} from './mouth.js';
 import {sin,cos,hypot,PI,min,max,mix,rise,ramp,clamp,bell} from './math.js';
 
 // Side trip for a favorite toy. The endpoint is beyond the edge by one body
@@ -18,6 +19,28 @@ export function tripOffset(a,s) {
 }
 
 function up(v) {return 4*v*(1-v)}
+export const bubblePops=[2.286,4.691];
+// The bubble bursts in a few frames. The paw, eyes and shoulders take
+// longer to settle, independently of whether the film is still visible.
+function blowBubble(t,dir){
+  const second=t>=2.873,side=second?-dir:dir;
+  const age=t-bubblePops[Number(second)];
+  const blow=rise(age,-1.818,-1.614,-1.278,-.875);
+  const drift=ramp(-1.682,second?-.51:-.907,age);
+  const lift=ramp(-1.545,second?-.638:-.772,age);
+  const float=sin(5.93*age)*lift;
+  const reach=rise(age,-.463,.037,.089,.568);
+  const watch=rise(age,-1.717,-1.067,.096,.543);
+  const size=(second?.646:1.074)*ramp(-1.749,-.918,age);
+  const pop=ramp(-.044,.097,age);
+  return {art:'bubble',game:'bubbles',side,angle:0,age,blow,reach,watch,second,
+    x:side*(mix(.046,second?1.238:1.18,drift)+.026*float),
+    y:.937+(second?.951:1.074)*lift+.044*float-.064*reach,
+    size:size*(1+.074*pop),opacity:1-pop,
+    attach:1-ramp(-1.676,-1.219,age),
+    reflection:second?0:rise(age,-1.207,-.871,-.026,.082),
+    admire:second?0:rise(age,-1.207,-.871,.087,.525)};
+}
 export function soloPlay(a){
   const t=a.time,dir=a.side;
   if(a.prop==='ball'){
@@ -27,21 +50,7 @@ export function soloPlay(a){
       x:dir*(1.042+.266*h),y:.59+(1.246+.371*cos(Math.floor(k)*2.09))*h,
       kick:rise(t,.306,.451,4.882,5.19)*Math.pow(1-h,2),angle:dir*t*2.88};
   }
-  if(a.prop==='bubbles'){
-    const k=clamp((t-.468)/2.405,0,2),f=k%1,h=ramp(.06,.738,f);
-    const side=dir*(k<1?1:-1);
-    if(k<1){
-      const lift=ramp(.102,.399,f),poke=ramp(.637,.742,f);
-      return {art:'bubble',game:'bubbles',side,angle:0,
-        x:side*mix(.04,1.224,ramp(.045,.357,f)),y:.936+.986*lift-.112*poke,
-        size:1.115*rise(f,.021,.365,.743,.77),reflection:rise(f,.254,.381,.743,.77),
-        blow:rise(f,0,.076,.246,.38),reach:poke};
-    }
-    return {art:'bubble',game:'bubbles',side,
-      x:side*mix(.006,1.263,h),y:.956+h*.939+.176*sin(f*PI),
-      size:k<2?.646*rise(f,.026,.354,.731,.771):0,
-      reach:rise(f,.436,.736,.754,.902),blow:rise(f,0,.076,.246,.38),angle:0};
-  }
+  if(a.prop==='bubbles')return blowBubble(t,dir);
   const k=clamp((t-.475)/1.413,0,3),v=k%1,h=up(v);
   return {art:'star',game:'bounce',size:.561*rise(t,.102,.456,4.938,5.433),
     x:dir*mix(.881,1.31,h),y:.905+(1.72+.163*sin(k*PI))*h,
@@ -52,7 +61,17 @@ export function companionToy(g) {
   const a=g.action;
   if(a.name==='solo'){
     const o=soloPlay(a);
-    o.x+=g.shownX;o.y+=g.pose.air;return o;
+    o.x+=g.shownX;o.y+=g.pose.air;
+    if(o.art==='bubble'){
+      const gap=o.size*.51+.032;
+      o.x=clamp(o.x,gap-g.stage.half,g.stage.half-gap);
+      if(o.attach&&o.size){
+        const lip=mouthPoint(g);
+        o.x=mix(o.x,lip.x+o.side*o.size*.39,o.attach);
+        o.y=mix(o.y,lip.y+o.size*.22,o.attach);
+      }
+    }
+    return o;
   }
   if(a.name!=='fetch'&&a.name!=='invite')return null;
   const pickup=a.name==='fetch',t=a.time;
@@ -72,5 +91,5 @@ export function companionToy(g) {
 
 export function selectedToy(g,x,y) {
   const o=companionToy(g);
-  return o&&o.size>.12&&hypot(x-o.x,y-o.y)<max(o.size*.465,25/g.stage.u)?o.game:null;
+  return o&&(o.opacity??1)>.25&&o.size>.12&&hypot(x-o.x,y-o.y)<max(o.size*.465,25/g.stage.u)?o.game:null;
 }
