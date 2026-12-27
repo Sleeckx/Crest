@@ -563,7 +563,6 @@ function beckon(p,state) {
   const forward=ramp(.22,.91,time),back=ramp(3.025,3.8,time);
   const out=rise(time,.026,.29,.813,1.176),returning=rise(time,2.77,3.064,3.722,4.047);
   const walk=out+returning;
-  p.near=(forward-back)*(state.calm?.21:1);
   if(walk>.001){
     const stride=(forward+back)*TAU;
     stand(p,walk,stride,.88*walk);
@@ -645,7 +644,7 @@ function tuckIn(p,a,dream,cuddle,twitch){
     f[3]=mix(f[3],-sides[i]*.32+(i===near?side*.088*twitch:0),pull);
   }
 }
-const scalarKeys=['pinch','puff','plush','collect','snug','slip','scoop','resting','near','stance','height','width','bodyY','turn','tilt','pitch','open','arch','wink','gazeX','gazeY','glint','blush','cheek','mouth','smile','pout','sad','tear','wide','tongue','air','spin','bend','beat'];
+const scalarKeys=['pinch','puff','plush','collect','snug','slip','scoop','resting','stance','height','width','bodyY','turn','tilt','pitch','open','arch','wink','gazeX','gazeY','glint','blush','cheek','mouth','smile','pout','sad','tear','wide','tongue','air','spin','bend','beat'];
 export function blend(a,b,t){
   if(t>=1)return b;
   const out={...b,toy:b.toy||a.toy,toySide:b.toySide||a.toySide};
@@ -1577,6 +1576,12 @@ export class Animator {
       }
       q.plumes[i]=clamp(this.fringe[i].step(target,dt,15+i*2,.375)+wiggle,-.478,.478);
     }
+    // Only the once-per-save paw lesson can move the garden anchor.
+    // Resolve this AFTER blending: a touch that interrupts those footsteps
+    // must not inherit their scale or travel during the next action.
+    const lesson=state.pawTime;
+    q.near=name==='idle'&&lesson>=0&&lesson<4.05
+      ?(ramp(.22,.91,lesson)-ramp(3.025,3.8,lesson))*(calm?.166:1):0;
     const localAir=q.air;q.air+=state.air;
     if(q.hits&&q.air>0){
       // The kit stays on the floor when a song starts during a jump.
