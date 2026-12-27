@@ -49,7 +49,7 @@
 - [x] Stumble on a syllable and try it again.
 - [x] Ask a question, pause for an answer and react differently to different touches.
 - [x] Hum a little of a favourite original song while entertaining himself.
-- [ ] Make six new syllables from the same three recordings, matching Crest’s pitch, volume and rhythm.
+- [x] Make six new syllables from the same three recordings, matching Crest’s pitch, volume and rhythm.
 - [ ] Add 50 more spontaneous lines, including 13 more question-and-answer pairs for calls. Keep these out of the phrasebook.
 - [ ] Verify playback, lip timing, interruption and variation offline.
 
@@ -69,7 +69,7 @@
 - [x] Check and download updates before showing the garden on startup.
 - [x] Apply verified updates silently at idle, preserving current play, preferences and offline access.
 - [ ] Check automatic updates against interrupted touches, calls, multiple windows and failed saves.
-- [ ] Fix missed selfie controls after dragging with the phone turned sideways.
+- [x] Fix missed selfie controls after dragging with the phone turned sideways.
 
 ## Earlier updates
 

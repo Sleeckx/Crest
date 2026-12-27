@@ -113,8 +113,17 @@ try{
     await state('live');
     await p.waitForFunction(n=>{
       const s=__crest.ui.selfie;
-      return s.faces.length===n&&s.detector&&!s.scanning&&isFinite(s.lastScan)&&performance.now()-s.appeared>790;
+      // Sensor, video dimensions and detector can change on separate
+      // frames. Check placement once the preview has eased to the new spot.
+      const {spot:p,target:q}=s;
+      return s.faces.length===n&&s.detector&&!s.scanning&&isFinite(s.lastScan)&&!s.dirty&&
+        Math.hypot(p.x-q.x,p.y-q.y,p.size-q.size)<.002;
     },source?n:0);
+    assert.ok(await p.evaluate(()=>{
+      const s=__crest.ui.selfie;
+      return s.video.srcObject===s.stream&&s.stream.getAudioTracks().length===0&&
+        !document.querySelector('#visitorPicture video').srcObject;
+    }));
   };
   const inside=async()=>{
     const issues=await p.evaluate(()=>{
@@ -144,7 +153,10 @@ try{
     await safe();
     const s=await info();
     assert.ok(!s.photo&&!s.faces.length&&!s.state&&!s.spot);
-    assert.ok(await p.evaluate(()=>!document.querySelector('video')&&!__crest.ui.page));
+    // Together owns a separate, permanent receiver. The selfie element
+    // should be gone, and the receiver must never have the camera stream.
+    assert.ok(await p.evaluate(()=>!__crest.ui.page&&!__crest.ui.selfie.video&&
+      [...document.querySelectorAll('video')].every(v=>v.closest('#visitorPicture')&&!v.srcObject)));
   };
   const open=()=>p.tap('[data-do=selfie]');
   await photo();
@@ -312,25 +324,50 @@ try{
   await checkWide('native');
   await orient(393,854,0,'portrait');await inside();
   assert.ok(await p.evaluate(()=>__crest.ui.selfie.photo.width===1200));
+  await p.evaluate(()=>{
+    window.actions=[];
+    document.querySelector('#cameraControls').addEventListener('click',e=>{
+      actions.push(e.target.closest('button').dataset.camera);
+    });
+  });
   for(const side of [1,-1]){
     await tap('retake');await waitFaces(2);
     await hold(side);await landscape(side,'locked-'+side);
     const box=await p.locator('#photoStage').boundingBox();
     const point=f=>({x:box.x+box.width*.5,y:box.y+box.height*(.5+side*f),id:1});
-    const a=await info();
-    await touch('touchStart',point(0));await touch('touchMove',point(.13));await touch('touchEnd');
-    await p.waitForFunction(()=>!__crest.ui.selfie.pointers.size&&!__crest.ui.selfie.dirty);
-    const b=await info();
-    assert.ok(b.manual&&b.spot.x>a.spot.x+.075);
-    await tap('auto');
-    await p.waitForFunction(()=>{
-      const s=__crest.ui.selfie;
-      return !s.manual&&Math.abs(s.spot.x-s.target.x)<.004;
-    });
+    const drag=async()=>{
+      const a=await info();
+      await touch('touchStart',point(0));await touch('touchMove',point(.13));await touch('touchEnd');
+      await p.waitForFunction(()=>!__crest.ui.selfie.pointers.size&&!__crest.ui.selfie.dirty);
+      const b=await info();
+      assert.ok(b.manual&&b.spot.x>a.spot.x+.075);
+      assert.equal(await p.getAttribute(button('auto'),'aria-pressed'),'false');
+    };
+    // Chrome sometimes omits a click on the next tap after a drag. Neither
+    // a dropped tap nor a duplicate activation should pass this check.
+    await p.evaluate(()=>actions.length=0);
+    await drag();await tap('auto');
+    assert.equal(await p.getAttribute(button('auto'),'aria-pressed'),'true');
+    await waitFaces(2);await clear(2);
+    await drag();await tap('timer');
+    assert.ok((await info()).timer);
+    await tap('timer');
+    assert.ok(!(await info()).timer);
+    // Swipes and canceled taps must leave manual framing intact.
+    const r=await p.locator(button('auto')).boundingBox();
+    const auto={x:r.x+r.width/2,y:r.y+r.height/2,id:1};
+    await touch('touchStart',auto);await touch('touchCancel');
+    await touch('touchStart',auto);await touch('touchMove',point(0));await touch('touchEnd');
+    assert.ok((await info()).manual);
+    await p.locator(button('auto')).focus();await p.keyboard.press('Enter');
+    assert.ok(!(await info()).manual);
+    await waitFaces(2);await clear(2);
+    assert.deepEqual(await p.evaluate(()=>actions),['auto','timer','timer','auto']);
     await checkWide('locked-'+side);
     await hold(0);await inside();
   }
   await close();
+  assert.ok(await p.evaluate(()=>ask.every(c=>c.audio===false&&c.video.facingMode.ideal==='user')));
   assert.equal(await p.getAttribute('#dialog','data-turn'),null);
   assert.equal(await p.getAttribute('#dialog','data-wide'),null);
   console.log('Both landscape directions, camera lag, portrait lock, touch, face placement and exported pixels passed');

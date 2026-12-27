@@ -12,6 +12,36 @@ const paused='Camera paused. Tap to start again.';
 const hint='Drag to move · Pinch to resize';
 const stop=stream=>stream?.getTracks().forEach(track=>track.stop());
 
+// Chrome can drop the compatibility click immediately after dragging
+// the camera preview. Activate once on a completed, in-bounds touch and
+// leave mouse, keyboard and accessibility activation on the native button.
+function bindCameraTaps(controls,stage){
+  let press=null;
+  const cancel=()=>{press=null};
+  const matches=finger=>press&&finger.identifier===press.id&&hypot(finger.clientX-press.x,finger.clientY-press.y)<=14;
+  // A second finger can land in the preview during a pinch.
+  stage.addEventListener('touchstart',cancel,{passive:true});
+  controls.addEventListener('touchstart',e=>{
+    const button=e.target.closest('button');
+    const finger=e.touches[0];
+    press=e.touches.length===1&&button&&!button.disabled
+      ?{button,id:finger.identifier,x:finger.clientX,y:finger.clientY}:null;
+  },{passive:true});
+  controls.addEventListener('touchmove',e=>{
+    if(e.touches.length!==1||!matches(e.touches[0]))cancel();
+  },{passive:true});
+  controls.addEventListener('touchcancel',cancel);
+  controls.addEventListener('touchend',e=>{
+    const finger=e.changedTouches[0],button=matches(finger)&&press.button;
+    cancel();
+    if(!e.cancelable||!e.target.closest('button'))return;
+    e.preventDefault();
+    if(!button||e.touches.length||button.disabled)return;
+    const end=document.elementFromPoint(finger.clientX,finger.clientY);
+    if(end?.closest('button')===button)button.click();
+  },{passive:false});
+}
+
 function message(error){
   if(['NotAllowedError','SecurityError'].includes(error?.name))return blocked;
   if(error?.name==='NotFoundError')return 'No camera found on this device.';
@@ -74,6 +104,7 @@ export class Selfie{
     this.count=this.$('#countdown');
     this.view=new SelfieView(ui.scene,this.$('#photoPet'));
     this.view.swatches(root.querySelectorAll('[data-pose] canvas'));
+    bindCameraTaps(this.$('#cameraControls'),this.stage);
     this.stage.addEventListener('pointerdown',e=>this.down(e));
     this.stage.addEventListener('pointermove',e=>this.move(e));
     for(const ev of ['pointerup','pointercancel','lostpointercapture']){
