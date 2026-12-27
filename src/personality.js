@@ -131,6 +131,7 @@ export class Personality {
     if(idle){
       const b=this.bored;
       Object.assign(weights,{look:.48,sway:.36,wink:.24,proud:.17,
+        scratch:.291,inspect:.32+.29*b,nodOff:1.04*y+.47*this.fatigue+.19*b,
         fidget:b*1.09,search:b*1.27});
     }
     const name=this.choose(weights);

@@ -816,6 +816,9 @@ export class Game {
     // Let brief, playful sounds accompany the gesture. Idle movements stay
     // mostly silent, including when the pet is waiting for attention.
     const level=a.quiet?.39:1;
+    if(n==='scratch'&&(at(.645)||at(.916)||at(1.184)||at(1.438)))s.clip('ruffle',.048,rand(1.36,1.63));
+    if(n==='inspect'&&at(.665))s.say('mru',.112,1.076);
+    if(n==='nodOff'&&at(1.578)){s.clip('peep',.138,1.16);this.animator.jiggle(.496)}
     if(n==='sniffle'){
       if(at(.208)||at(.432))s.puff(.047*level,2012,.109);
       if(at(.831))s.say('achoo',.34*level,1.173);

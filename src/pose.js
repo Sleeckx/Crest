@@ -7,6 +7,7 @@ import {bellyPoint} from './rig.js';
 import {restingHeight} from './feet.js';
 import {sneezePop} from './bath.js';
 import {duckTap} from './duck.js';
+import {Mannerisms,mannerPose,mannerLengths} from './mannerisms.js';
 const sides=[-1,1];
 export const apparentSize=pose=>1+.115*pose.near;
 export function neutral() {
@@ -23,6 +24,7 @@ export function neutral() {
 
 // Times are local to each beat, independent of display refresh rate.
 export const lengths = {
+  ...mannerLengths,
   hi:2.08,wave:2.05,stretch:3.26,cheer:2.3,beg:2.67,peekaboo:2.97,sneeze:2.63,
   spin:1.55,roll:Infinity,dizzy:2.501,jump:1.06,boop:1.14,tickle:1.65,press:Infinity,cuddle:Infinity,tickling:Infinity,
   lift:Infinity,fall:Infinity,land:1.04,approach:Infinity,eat:1.83,
@@ -649,6 +651,7 @@ export class Animator {
     this.current=neutral();this.from=this.current;
     this.previousId=-1;this.blink=-1;this.nextBlink=rand(1.75,3.8);
     this.xLook=new Spring();this.yLook=new Spring();
+    this.manners=new Mannerisms();
     this.fringe=[new Spring(),new Spring(),new Spring()];
     this.bored=0;
   }
@@ -665,16 +668,18 @@ export class Animator {
     const gaze=state.focus;
     const focusWeight=gaze?.weight||0;
     const slow=(calm?.4:1)*(1-.19*bored);
-    const sway=sin(t0*2.08+.54)*slow,breath=sin(t0*3.28-.9)*slow;
+    const sway=sin(t0*2.08+.54)*slow;
     const p=neutral();
     const glance=sin(t0*1.21)*.17+sin(t0*.63)*.28+sin(t0*.85)*.31*bored;
-    const lookX=this.xLook.step(mix(glance+.42*tiltX,gaze?.x||0,focusWeight),dt,17,.85);
-    const lookY=this.yLook.step(mix(.13*cos(t0*1.37)-tiltY*.36-.13*bored,gaze?.y||0,focusWeight),dt,16,.91);
+    const lookX=this.xLook.step(mix(glance+.42*tiltX,gaze?.x||0,focusWeight),dt,25,.89);
+    const lookY=this.yLook.step(mix(.13*cos(t0*1.37)-tiltY*.36-.13*bored,gaze?.y||0,focusWeight),dt,24,.92);
+    this.manners.step(state,lookX,lookY,dt);
+    const {headX,headY}=this.manners,breath=this.manners.breath*slow;
     p.gazeX=lookX;p.gazeY=lookY;
     p.glint=1+sin(t0*4.82)*.054+sin(t0*3.3)*.035;
-    p.turn=lookX*.235+tiltX*.1;
-    p.pitch=-lookY*.16+breath*.017;
-    p.tilt=sway*.043-.063*lookX-.15*tiltX;
+    p.turn=headX*.235+tiltX*.1;
+    p.pitch=-headY*.16+breath*.017;
+    p.tilt=sway*.043-.063*headX-.15*tiltX;
     p.bend=-.045*tiltX;
     if(name==='idle'&&state.slide){
       const slide=state.slide.offset;
@@ -705,7 +710,7 @@ export class Animator {
       p.mouth=mix(p.mouth,.835,reunion);
     }
     for(let i=0;i<2;i++){
-      p.hands[i][1]+=.024*cos(t0*3.28+.58+i*.36)*slow;
+      p.hands[i][1]+=.024*cos(this.manners.phase+1.48+i*.36)*slow;
       p.feet[i][3]+=.071*sin(t0*2.6+i*1.5)*slow;
     }
     if(t0>this.nextBlink) {
@@ -716,6 +721,12 @@ export class Animator {
     const duration=a.finishAt??lengths[name]??Infinity;
     const base=calm||t>duration-.19?structuredPose(p):null;
     switch(name) {
+      case 'idle':
+        this.manners.shift(p,state);
+        break;
+      case 'scratch':case 'inspect':case 'nodOff':
+        mannerPose(p,a,hand,pair,smile,squeeze,surprise);
+        break;
       case 'dizzy':{
         const wobble=rise(t,0,.097,.402,1.261);
         const rock=side*sin(15.7*t-2.85*t*t)*wobble;
@@ -1031,8 +1042,9 @@ export class Animator {
         p.tongue=.58*bell(t,.55,.213);p.mouth+=.12*p.wink;
         break;
       case 'look':
-        p.tilt+=side*.222*rise(t,0,.491,1.74,2.26);
-        surprise(p,.83*rise(t,.1,.51,1.13,1.58));p.turn+=side*.139*sin(t*PI);
+        p.gazeX=mix(p.gazeX,side*.87,rise(t,0,.177,1.26,1.694));
+        p.tilt+=side*.222*rise(t,.125,.578,1.74,2.26);
+        surprise(p,.83*rise(t,.1,.51,1.13,1.58));p.turn+=side*.194*rise(t,.156,.634,1.34,2.099);
         hand(p,side>0?1:0,.454,-.2,.852,rise(t,.38,.82,1.9,2.31));
         break;
       case 'sway':{
@@ -1333,6 +1345,7 @@ export class Animator {
       case 'toes':case 'fidget':{
         const slow=name==='fidget',w=rise(t,.045,.413,lengths[name]-.568,lengths[name]-.13);
         const rhythm=sin(t*(slow?5.39:10.472))*side;
+        if(!slow)p.toes={i:side>0?1:0,amount:w,phase:t*16};
         for(let i=0;i<2;i++){
           const r=rhythm*sides[i];
           p.feet[i][1]+=w*max(0,r)*(slow?.083:.176);
@@ -1584,7 +1597,7 @@ export class Animator {
       p.smile=mix(p.smile,.951*speech.wide,.524);
       p.bodyY+=.028*speech.level;
     }
-    if(name!=='yawn'&&name!=='nap'&&!state.tingle)p.open*=1-blink;
+    if(name!=='yawn'&&name!=='nap'&&name!=='nodOff'&&!state.tingle)p.open*=1-blink;
     // Sample a bit of the outgoing pose to keep interrupts continuous.
     const transition=name==='land'?.042:name==='eat'?.09:name==='fall'?.076:name==='cuddle'||name==='tickling'?.086:name==='nap'?.34:name==='wake'?.594:.156;
     if(this.previousId!==id){this.previousId=id;this.from=this.current}
@@ -1618,7 +1631,7 @@ export class Animator {
     const follow=(q.tilt-this.current.tilt)*-3.68+(q.height-this.current.height)*.67;
     for(let i=0;i<3;i++){
       const target=follow+(i-1)*(q.height-1)*.43+.03*sin(t0*3.245+i*.518)*slow-tiltX*.087;
-      let wiggle=0;
+      let wiggle=i===this.manners.horn?this.manners.flick:0;
       if(state.tingle){
         const d=abs(i-state.tingle.horn),wave=t0-state.tingle.start-.055*d;
         wiggle=rise(wave,0,.089,.336,.766)*sin(wave*33.1)*(calm?.043:.174)/(1+d);

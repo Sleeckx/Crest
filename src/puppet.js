@@ -230,6 +230,7 @@ export class Puppet {
     const horn=tint('hornColor',toy('vanilla','CREST',.82,.38));
     const arm=tint('coat',toy('lagoon','LIMB'));
     this.padMaterial=tint('padColor',toy('rose','PAD',.51,.61));
+    this.toes=sides.map(s=>tint('padColor',toy('rose','PAD TOES',.51,.61,s)));
     this.prints=new Map();
     this.crest=[-1,0,1].map(s=>{
       const g=group(this.body,s*.358,s?.638:.756,-.092);
@@ -345,11 +346,21 @@ export class Puppet {
         const toe=ball(pad,mat,j*.102,.119-.027*Math.abs(j),.235-.006*Math.abs(j),.034,.036,.027);
         if(small)toe.geometry=small;
       }
-      this.prints.set(key,batchRigid(pad).children[0].geometry);
+      // Tag the four pieces in merge order. The three beans follow the
+      // central emblem, even when Three expands an indexed mesh.
+      const indexed=pad.children.every(m=>m.geometry.index);
+      const tags=[];
+      for(const [id,m] of pad.children.entries()){
+        const geo=m.geometry,n=indexed?geo.attributes.position.count:(geo.index||geo.attributes.position).count;
+        for(let i=0;i<n;i++)tags.push(id);
+      }
+      const printGeometry=batchRigid(pad).children[0].geometry;
+      printGeometry.setAttribute('toe',new T.Uint8BufferAttribute(tags,1));
+      this.prints.set(key,printGeometry);
     }
     const shape=this.prints.get(key);
     for(const group of [...this.soles,...this.mitts]){
-      if(!group.children.length)attach(group,new T.Mesh(shape,this.padMaterial));
+      if(!group.children.length)attach(group,new T.Mesh(shape,this.toes[this.soles.indexOf(group)]??this.padMaterial));
       const mesh=group.children[0];
       mesh.geometry=shape;
       if(this.mitts.includes(group)){
@@ -393,6 +404,11 @@ export class Puppet {
       ft.matrixWorldNeedsUpdate=true;
       // The soft pads roll underneath as the feet take the body's weight.
       const sole=this.soles[i];
+      const wiggle=this.toes[i].uniforms.wiggle.value;
+      if(p.toes?.i===i){
+        const {phase,amount}=p.toes,f=.018*amount;
+        wiggle.set(f*sin(phase-.95),f*sin(phase),f*sin(phase+.95));
+      }else wiggle.set(0,0,0);
       sole.visible=p.stance<.644;
       sole.position.z=-.109*clamp((p.stance-.15)/.48);
       if(contacts)joint(4+i,tmp.copy(ft.position).applyMatrix4(this.root.matrixWorld),height+.031);

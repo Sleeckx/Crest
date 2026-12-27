@@ -88,13 +88,32 @@ const squish = /* glsl */ `
     }
   #endif
 `;
+// Each toe belongs to the same batched print. Curl the individual pads
+// along the rounded sole so they stay in contact without extra draw calls.
+const beans = /* glsl */ `
+  #ifdef TOES
+    attribute float toe;
+    uniform vec3 wiggle;
+    void curl(inout vec3 pos){
+      if(toe>0.){
+        float shift=toe<1.5?wiggle.x:toe<2.5?wiggle.y:wiggle.z;
+        pos.y+=shift;
+        pos.z-=shift*.43;
+      }
+    }
+  #endif
+`;
 const vertex = /* glsl */ `
+  ${beans}
   ${plushHeel}
   ${squish}
   varying vec3 vN, vP, vWorld;
   varying vec2 vUV;
   void main() {
     vec3 pos=position,norm=normal;
+    #ifdef TOES
+      curl(pos);
+    #endif
     #ifdef BODY
       dimples(pos,norm);
     #endif
@@ -207,6 +226,7 @@ const smile = /* glsl */ `
 // For small screens, calculate the broad pools of coloured light once per
 // vertex. Keep the face, glints and blush sharp at the final pixel resolution.
 const lightVertex = /* glsl */ `
+  ${beans}
   ${plushHeel}
   ${squish}
   ${heelLight}
@@ -231,6 +251,9 @@ const lightVertex = /* glsl */ `
       float glaze=glossColor.a*1.25;
     #endif
     vec3 pos=position,norm=normal;
+    #ifdef TOES
+      curl(pos);
+    #endif
     #ifdef BODY
       dimples(pos,norm);
     #endif
@@ -470,6 +493,7 @@ export function materials() {
       side:kind.includes('FLAKE')?T.DoubleSide:T.FrontSide
     });
     if(mat.defines.FOOT)mat.uniforms.heel={value:new T.Vector3()};
+    if(mat.defines.TOES)mat.uniforms.wiggle={value:new T.Vector3()};
     setLighting(mat);
     shared.set(key,mat);
     return mat;

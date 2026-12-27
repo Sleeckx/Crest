@@ -12,13 +12,13 @@
 
 ## Little signs of life
 
-- [ ] Look first, then turn his head towards what caught his eye.
-- [ ] Vary his breathing with excitement, exertion and relaxation.
-- [ ] Let individual horns twitch from time to time.
-- [ ] Shift his weight while sitting.
-- [ ] Scratch a little itch.
-- [ ] Inspect his paws and wiggle his toes.
-- [ ] Catch himself nodding off and sit up with a start.
+- [x] Look first, then turn his head towards what caught his eye.
+- [x] Vary his breathing with excitement, exertion and relaxation.
+- [x] Let individual horns twitch from time to time.
+- [x] Shift his weight while sitting.
+- [x] Scratch a little itch.
+- [x] Inspect his paws and wiggle his toes.
+- [x] Catch himself nodding off and sit up with a start.
 - [x] Puff his cheeks on the exhale after a laughing fit.
 
 ## A growing relationship
