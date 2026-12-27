@@ -43,12 +43,15 @@
 
 ## Alien conversation
 
-- [x] Lean close to whisper something important.
+- [x] Cup a paw and dip the head to whisper something important while staying planted.
 - [x] Tell a story with increasingly dramatic gestures.
 - [x] Interrupt himself with a fit of giggles.
 - [x] Stumble on a syllable and try it again.
 - [x] Ask a question, pause for an answer and react differently to different touches.
 - [x] Hum a little of a favourite original song while entertaining himself.
+- [ ] Make six new syllables from the same three recordings, matching Crest’s pitch, volume and rhythm.
+- [ ] Add 50 more spontaneous lines, including 13 more question-and-answer pairs for calls. Keep these out of the phrasebook.
+- [ ] Verify playback, lip timing, interruption and variation offline.
 
 ## Dreams and waking up
 
@@ -57,6 +60,16 @@
 - [x] Giggle and kick gently in his sleep.
 - [x] Wake up puzzled, recognise the player and beam.
 - [x] Mumble a sleepy alien greeting.
+
+## Movement and updates
+
+- [x] Remove tilt, sideways drift and dizzy reactions. Keep held giggles and selfie rotation.
+- [x] Keep the feet and shadow planted during purrs, phone calls, whispers and questions.
+- [ ] Reserve all forward movement for the one-time paw menu lesson and test across every activity.
+- [x] Check and download updates before showing the garden on startup.
+- [x] Apply verified updates silently at idle, preserving current play, preferences and offline access.
+- [ ] Check automatic updates against interrupted touches, calls, multiple windows and failed saves.
+- [ ] Fix missed selfie controls after dragging with the phone turned sideways.
 
 ## Earlier updates
 
