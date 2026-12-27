@@ -22,7 +22,7 @@
     "check:five": "node tools/build.mjs --test && node tests/high-five.mjs",
     "check:tickles": "node tools/build.mjs --test && node tests/tickles.mjs",
     "check:sing": "node tools/build.mjs --test && node tests/sing.mjs",
-    "check:graphics": "node tools/build.mjs --test && node tests/levels.mjs",
+    "check:graphics": "node tools/build.mjs --test && node tests/levels.mjs && node tests/body-light.mjs",
     "check:performance": "node tools/build.mjs --test && node tests/phone-performance.mjs",
     "check:outfit": "node tools/build.mjs --test && node tests/outfit.mjs && node tests/christmas.mjs",
     "check:treats": "node tools/build.mjs --test && node tests/treats.mjs",

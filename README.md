@@ -118,7 +118,7 @@ Use Node.js 24 and run `npm ci`, then `npm test`. The unbundled game lives in `s
 - `npm run pages` also builds the installable version under `build/pages/`.
 - After building, set `CHROME` to a recent Chrome for Testing executable. Run `npm run check:pwa` to test the phone layout, cache, offline play and HTML download. Run `npm run check:install` for a full install and offline restart with an isolated Chrome profile. Both use a temporary local server by default.
 - `npm run check:selfie` tests the camera with simulated input, animated poses, two-finger gestures, the timer, saving, denied access and camera shutdown. See [the detector notes](tools/vision/README.md) to add the optional two-face fixture or rebuild the model. `npm run check:pwa` also saves a selfie offline using Chrome’s simulated camera.
-- `npm run check:graphics` compares 16 facial expressions and checks instruments, hats and full-detail photos while switching graphics levels.
+- `npm run check:graphics` compares 16 facial expressions, measures belly shading on every coat and checks instruments, hats and full-detail photos while switching graphics levels.
 - `npm run check:gestures` verifies Peekaboo, cheek squeezes, horn rubs, lifts and simulated sensors in phone-size Chrome.
 - `npm run check:bath` washes, styles and rinses with touch input in all three languages, including tool toggles, local foam, simultaneous tickles and stopping the water sound on release, cancellation or opening the camera.
 - `npm run check:five` taps the rendered paw after a win at both edges of a small phone screen and checks the follow-up.

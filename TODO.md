@@ -73,6 +73,7 @@
 
 - [x] Remove tilt, sideways drift and dizzy reactions. Keep held giggles and selfie rotation.
 - [x] Keep the feet and shadow planted during purrs, phone calls, whispers and questions.
+- [x] Soften the dark band on the belly and check all coat colours across the lighting settings.
 - [x] Reserve all forward movement for the one-time paw menu lesson and test across every activity.
 - [x] Check and download updates before showing the garden on startup.
 - [x] Apply verified updates silently at idle, preserving current play, preferences and offline access.

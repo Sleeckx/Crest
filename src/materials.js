@@ -271,7 +271,7 @@ const lightVertex = /* glsl */ `
     float ao=.63*under;
     #ifdef BODY
       float hand=min(distance(world,joints[0].xyz),distance(world,joints[1].xyz));
-      ao+=.58*(1.-smoothstep(.099,.45,hand));
+      ao+=.381*(1.-smoothstep(.105,.351,hand));
       vLocal=position;vLight=nd;
     #endif
     #ifdef CREST
@@ -358,13 +358,15 @@ const surface = /* glsl */ `
     color=mix(color,shine,smoothstep(.66,1.08,nd)*.45);
     float ao=0.;
     #ifdef BODY
-      float arm=max(shade(0,.27),shade(1,.27));
-      if(simple)ao=arm*.64;
+      // Keep contact close to the fleece. In a seated pose the arms,
+      // cheeks and feet overlap in projection but share the same light.
+      float arm=max(shade(0,.173),shade(1,.173));
+      if(simple)ao=arm*.428;
       else {
-        arm=max(arm,max(shade(2,.31),shade(3,.31)));
-        float foot=max(shade(4,.3),shade(5,.3));
-        float eye=max(shade(6,.18),shade(7,.18));
-        ao=clamp(.81*arm+.67*foot+.31*eye,0.,.86);
+        arm=max(arm,max(shade(2,.192),shade(3,.192)));
+        float foot=max(shade(4,.195),shade(5,.195));
+        float eye=max(shade(6,.141),shade(7,.141));
+        ao=max(.449*arm,max(.388*foot,.201*eye));
       }
       ao+=.22*smoothstep(.885,1.06,vP.y)*(1.-smoothstep(.12,.52,abs(vP.z)));
       color=cheeks(color,vP,shine,blush,nd,noise);
