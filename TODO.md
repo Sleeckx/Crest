@@ -1,5 +1,65 @@
 # Crest’s to-do list
 
+## Emotional continuity
+
+- [ ] Let giggles trail off into breathless little puffs, then sometimes offer the same foot with a hopeful “Ki-pu?” and respond to acceptance or silence.
+- [ ] Anticipate another tickle after a few playful touches.
+- [ ] Nudge back towards the last touch for another stroke.
+- [ ] Puff out his cheeks, tremble and try to hold in a laugh before it escapes.
+- [ ] Hide and peek through his paws after doing something silly.
+- [ ] Check in after a surprising tumble, then laugh it off.
+- [ ] Get so excited that he briefly loses his train of thought.
+
+## Little signs of life
+
+- [ ] Look first, then turn his head towards what caught his eye.
+- [ ] Vary his breathing with excitement, exertion and relaxation.
+- [ ] Let individual horns twitch from time to time.
+- [ ] Shift his weight while sitting.
+- [ ] Scratch a little itch.
+- [ ] Inspect his paws and wiggle his toes.
+- [ ] Catch himself nodding off and sit up with a start.
+- [ ] Puff his cheeks on the exhale after a laughing fit.
+
+## A growing relationship
+
+- [ ] Learn a favourite spot to be petted.
+- [ ] Recognise a familiar greeting and anticipate it on a later visit.
+- [ ] Develop a personal favourite treat.
+- [ ] Remember a particularly fun activity and try to recreate it.
+- [ ] Develop little habits unique to this Crest.
+- [ ] Grow more comfortable and affectionate with the player over time.
+
+## Playful mischief
+
+- [ ] Pretend to sleep while secretly watching.
+- [ ] Hide a candy behind his back and try to look innocent.
+- [ ] Try tickling his own feet.
+- [ ] Blow a kiss and shyly hide.
+- [ ] Offer the foot that was just tickled for another round.
+- [ ] Try balancing his favourite toy on his head.
+- [ ] Startle himself with a hiccup.
+- [ ] Copy the rhythm of the player’s taps with his paws.
+
+## Alien conversation
+
+- [ ] Lean close to whisper something important.
+- [ ] Tell a story with increasingly dramatic gestures.
+- [ ] Interrupt himself with a fit of giggles.
+- [ ] Stumble on a syllable and try it again.
+- [ ] Ask a question, pause for an answer and react differently to different touches.
+- [ ] Hum a little of a favourite original song while entertaining himself.
+
+## Dreams and waking up
+
+- [ ] Dream about what he and the player did that day.
+- [ ] Reach sleepily for a slipping plush.
+- [ ] Giggle and kick gently in his sleep.
+- [ ] Wake up puzzled, recognise the player and beam.
+- [ ] Mumble a sleepy alien greeting.
+
+## Earlier updates
+
 - [x] Pair two phones through Crest Together on ChatGPT Sites, with an expiring QR or typed code, a four-character check and host approval. No player accounts required.
 - [x] Use native WebRTC for direct calls and switch to encrypted HTTPS through the Site if a network blocks the call or the direct connection drops.
 - [x] Play Star Relay in the call with alternating throws and catches, changing wind, shared hearts, team upgrades and rematches.
