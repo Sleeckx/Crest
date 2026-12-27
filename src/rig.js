@@ -26,8 +26,11 @@ export function forearm(p,i) {
   const clearance=p.hat==='phones'?1.457:p.hat==='plain'?1.21:1.346;
   const raised=ramp(.015,.429,b[1])*ramp(.718,1.032,abs(b[0]));
   b[0]=s*mix(abs(b[0]),max(clearance,abs(b[0])),raised);
-  if(p.hat==='glasses'&&b[2]>.838&&abs(b[0])<.77)
-    b[2]+=.142*ramp(-.397,-.081,b[1])*(1-ramp(1.11,1.284,b[2]));
+  // Ease in the extra depth just before the paw passes the frame.
+  // The plush reach crosses both edges of this clearance zone.
+  if(p.hat==='glasses'&&b[2]>.778&&abs(b[0])<.83)
+    b[2]+=.142*ramp(-.397,-.081,b[1])*(1-ramp(1.11,1.284,b[2]))*
+      ramp(.778,.838,b[2])*(1-ramp(.77,.83,abs(b[0])));
   // Keep the paws clear of headwear and limit vertical extension. When
   // reaching in front of the belly the elbow follows the paw inwards.
   const across=b[0]-a[0];
@@ -208,11 +211,11 @@ export function solveRig(p) {
     if(shift>0){
       // When the elbow needs room, bend at the wrist. Translating the whole
       // forearm would lift the paw over the eye on the low side of a lean.
-      const desired=arm.b[1],inner=1-ramp(.64,.89,abs(arm.b[0]));
+      const desired=arm.b[1],limit=max(desired,-.221),inner=1-ramp(.64,.89,abs(arm.b[0]));
       raise(p,arm.a,shift);raise(p,arm.b,shift);
-      if(inner>0&&desired<.06&&arm.b[1]>-.23){
+      if(inner>0&&desired<.06&&arm.b[1]>limit){
         const height=arm.b[1];
-        arm.b[1]=mix(height,max(desired,-.221),inner);
+        arm.b[1]=mix(height,limit,inner);
         arm.c[1]+=(height-arm.b[1])*.467;
         const remain=footClearance(p,arm,i,20);
         if(remain>0){

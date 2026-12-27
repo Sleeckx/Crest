@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {garden} from './garden-fixture.mjs';
-import {bellyPoint,solveRig} from '../src/rig.js';
+import {bellyPoint,footClearance,solveRig} from '../src/rig.js';
 
 // Inspect the rendered head in floor coordinates, not just individual
 // angles. A sudden turn is most apparent on the face and both paws.
@@ -36,6 +36,29 @@ for(const calm of [false,true])for(const side of [-1,1]){
       }
       assert.ok(turned&&g.pose.plush===1&&g.pose.collect===1);
       assert.ok(Math.abs(g.pose.friend.x)<.25);
+    }
+  });
+}
+
+for(const hat of ['plain','glasses']){
+  test('the wrists pass the feet and cheeks continuously before picking up the plush, '+hat,()=>{
+    for(const side of [-1,1]){
+      const {g,step,frame}=garden({hz:600,settings:{hat}});
+      g.begin('nap',{side});
+      step(1.09);
+      let prev=markers(solveRig(g.pose));
+      while(g.action.time<1.88){
+        frame();
+        const p=solveRig(g.pose),points=markers(p);
+        // The slow settling motion at the toes becomes a faster reach
+        // past the frames. Check depth as well as screen position.
+        const limit=g.action.time<1.43?.005:.018;
+        for(const [i,arm] of p.arms.entries()){
+          assert.ok(distance(points[2+i],prev[2+i])<limit,'paw '+i+' jumped at '+g.action.time);
+          assert.ok(footClearance(p,arm,i,32)<.009);
+        }
+        prev=points;
+      }
     }
   });
 }
