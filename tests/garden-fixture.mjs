@@ -39,6 +39,7 @@ export function garden({hz=60,settings={},width=360,height=768}={}){
 export function checkPose(p){
   const q=solveRig(p);
   for(const [key,v] of Object.entries(q))if(typeof v==='number')assert.ok(Number.isFinite(v),key);
+  if(q.flower)for(const [key,v] of Object.entries(q.flower))assert.ok(Number.isFinite(v),'flower '+key);
   assert.ok(q.height>.55&&q.width>.55&&q.puff>=0&&q.puff<=1);
   for(const [i,arm] of q.arms.entries()){
     for(const v of [arm.a,arm.b,arm.c,q.feet[i]])assert.ok(v.every(Number.isFinite));

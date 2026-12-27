@@ -139,6 +139,7 @@ export class Personality {
         playAsleep:.146+.251*h+.119*b,selfTickle:.181+.54*f+.149*j+.109*b,
         hideSweet:.175+.41*s+.163*j,perchToy:.186+.372*b+.157*h,
         butterfly:.245+.27*a+.153*b,
+        present:.146+.374*h+.162*j,
         fidget:b*1.09,search:b*1.27});
     }
     if(relationship){

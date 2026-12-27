@@ -161,7 +161,7 @@ export function solveRig(p) {
       // then sweeps forward again before both elbows curl to hug it.
       const fetch=p.plush&&p.toySide===side;
       const front=fetch?1-ramp(.195,1,p.plush)*(1-ramp(.327,.52,p.collect)):1-ramp(.912,1.169,abs(b[0]));
-      const tuck=p.belowFrames*(1-wrap)*front;
+      const tuck=p.belowFrames*(1-wrap)*front*(p.gift?ramp(.46,.817,b[2]):1);
       a[0]=mix(a[0],side*.897,tuck);
       a[1]=mix(a[1],-.147,tuck);
       a[2]=mix(a[2],.443,tuck);
@@ -174,11 +174,11 @@ export function solveRig(p) {
       c[1]=mix(c[1],-.027,tuck);
       c[2]=mix(c[2],.307-.19*ramp(.439,.808,abs(b[0])),tuck);
     }
-    if(p.prop&&p.hat==='phones'){
+    if((p.prop||p.gift)&&p.hat==='phones'){
       // Duck beneath the ear cup when reaching around the hip, then
       // roll the shoulder forward on the underhand throw.
       const under=ramp(.741,1.093,abs(arm.b[0])),front=ramp(.26,.677,arm.b[2]);
-      arm.a[1]=mix(arm.a[1],-.398+.069*front,under);
+      arm.a[1]=mix(arm.a[1],-.398+.069*front-(p.gift?.038:0),under);
       arm.a[2]+=.176*front*under;
       arm.c[1]-=.092*(1-front)*under;
       arm.c[2]+=.044*under*front;

@@ -1,11 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {garden} from './garden-fixture.mjs';
+import {garden,checkPose} from './garden-fixture.mjs';
 import {lengths} from '../src/pose.js';
 import {games} from '../src/play.js';
 import {playlists} from '../src/jam.js';
 
 function planted(g){
+  checkPose(g.pose);
   assert.equal(g.pose.near,0,g.name);
   assert.equal(g.petScale,1,g.name);
   assert.equal(g.pathY,0,g.name);

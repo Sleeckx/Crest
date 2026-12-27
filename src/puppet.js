@@ -34,6 +34,26 @@ export function phoneReceiver(parent,toy){
   return paintedPiece(g,toy);
 }
 
+// The same little flower travels from the hidden paw to the player's
+// finger and the temple. Fold the stem away as the flower is tucked in.
+function daisy(parent,toy){
+  const petals=group(parent);
+  const white=toy('white','',.24,.86),gold=toy('lemon','',.25,1.08),green=toy('leaf','',.376,.56);
+  for(let i=0;i<7;i++){
+    const a=TAU*i/7;
+    const petal=ball(petals,white,.138*sin(a),.138*cos(a),0,.072,.126,.055);
+    petal.rotation.set(.138,0,-a,'ZXY');
+  }
+  ball(petals,gold,0,0,.052,.113,.113,.085);
+  for(const s of [-1,1])smallBall(petals,green,s*.141,-.169,-.027,.049,.112,.037).rotation.z=-s*.85;
+  paintedPiece(petals,toy);
+  const stem=group(petals);
+  const curve=new T.QuadraticBezierCurve3(new T.Vector3(0,0,-.013),
+    new T.Vector3(-.041,-.242,0),new T.Vector3(.025,-.534,.016));
+  attach(stem,new T.Mesh(new T.TubeGeometry(curve,10,.024,7,false),green));
+  return {petals,stem};
+}
+
 // Twist the stripes from the centre of a spherical sweet. Each crimped
 // wrapper flares out from a small knot, like the treat in the food tray.
 function peppermint(parent,toy){
@@ -527,6 +547,17 @@ export class Puppet {
     }
     if(this.friend)this.friend.visible=false;
     if(this.sweet)this.sweet.visible=false;
+    if(this.daisy)this.daisy.petals.visible=false;
+    if(p.flower?.scale>.002){
+      const {petals,stem}=this.daisy??=daisy(this.root,this.materials.toy);
+      const f=p.flower;
+      petals.visible=true;
+      petals.position.set(f.x,f.y,f.z);
+      petals.rotation.set(f.pitch,f.turn,f.tilt,'YXZ');
+      petals.scale.setScalar(f.scale);
+      stem.visible=f.stem>.006;
+      stem.scale.y=f.stem;
+    }
     if(p.prop||p.plush>.005&&p.toy){
       const {x,y,z,scale,tilt,who}=p.prop?heldProp(p):{...p.friend,scale:1.106*p.plush,who:p.toy};
       if(scale>.003){

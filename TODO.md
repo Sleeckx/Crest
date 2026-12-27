@@ -11,7 +11,7 @@
 - [x] Get so excited that he briefly loses his train of thought.
 - [x] Offer a high five after a win. Wait for a tap on the raised paw, celebrate the contact and ease back into play if it goes unanswered.
 - [x] Let a butterfly land on Crest’s nose, step onto a fingertip and fly away as Crest sneezes.
-- [ ] Offer a flower hidden behind Crest’s back. Let the player take it and give it back for Crest to wear.
+- [x] Offer a flower hidden behind Crest’s back. Let the player take it and give it back for Crest to wear.
 - [x] Goodnight for two. Offer the plush for a kiss, kiss it in return and settle down with it.
 
 ## Little signs of life

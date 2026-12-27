@@ -73,6 +73,38 @@ try{
     await touch('touchEnd');await run(162);
     assert.deepEqual(await p.evaluate(()=>[__crest.game.name,__crest.game.treats.length,__crest.game.touch]),['idle',0,null]);
     console.log(width,height,'butterfly touched, carried and released at quality',level);
+    const now=await p.evaluate(()=>{
+      const {game:g}=__crest;
+      g.begin('idle');g.nextEmote=g.nextAsk=g.nextChat=1e6;
+      window.run(19);
+      return g.clock;
+    });
+    await tap(charms({clock:now,calm,stage:s}).heart);
+    assert.equal(await action(),'present');
+    await run(82);
+    const paw=await p.evaluate(()=>{
+      const {game:g,scene:s,stage}=__crest;
+      const {x,y}=s.pet.project(g.action.side>0?1:0);
+      if(s.pet.daisy.petals.position.z>0)throw Error('gift was not hidden');
+      return [stage.px(x+g.shownX),stage.py(y)];
+    });
+    await p.touchscreen.tap(...paw);await run(63);
+    const flower=await p.evaluate(()=>{
+      const {game:g,scene:s,stage}=__crest;
+      const {x,y,z}=s.pet.daisy.petals.position;
+      if(z<.817||!s.pet.daisy.stem.visible)throw Error('no offered flower at '+g.action.time);
+      return [stage.px(x+g.shownX),stage.py(y)];
+    });
+    await touch('touchStart',...flower);
+    await touch('touchMove',s.px(-.57),s.py(1.43));await run(21);
+    assert.equal(await p.evaluate(()=>__crest.game.action.hand?.moved),true);
+    await touch('touchEnd');await run(156);
+    assert.deepEqual(await p.evaluate(()=>{
+      const {game:g,scene:s}=__crest;
+      const {stem,petals}=s.pet.daisy;
+      return [g.name,g.x,!!g.blossom,petals.visible,stem.visible,petals.position.y>1.3,g.treats.length,g.touch];
+    }),['idle',0,true,true,false,true,0,null]);
+    console.log(width,height,'flower offered and returned from a real touch on the 3D paw at quality',level);
     await p.close();
   }
   assert.deepEqual(errors,[]);

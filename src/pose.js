@@ -16,8 +16,9 @@ import {offerPlush} from './goodnight.js';
 import {propLengths,propPose} from './prank-props.js';
 import {fiveLengths,fivePose} from './high-five.js';
 import {butterflyLength,butterflyPose} from './butterfly.js';
+import {presentLength,presentPose} from './present.js';
 const sides=[-1,1];
-const freePaws=new Set(['idle','hi','kiss','snuggle','wink','inspect','sway','scratch','fidget','cuddle','press','boop','tickling','tickle','proud','leanIn','nodOff','yawn','nap','wake','highFive','fiveHit']);
+const freePaws=new Set(['idle','hi','kiss','snuggle','wink','inspect','sway','scratch','fidget','cuddle','press','boop','tickling','tickle','proud','leanIn','nodOff','yawn','nap','wake','highFive','fiveHit','present','butterfly']);
 export const apparentSize=pose=>1+.115*pose.near;
 export function neutral() {
   return {
@@ -38,6 +39,7 @@ export const lengths = {
   ...propLengths,
   ...fiveLengths,
   butterfly:butterflyLength,
+  present:presentLength,
   hi:2.08,wave:2.05,stretch:3.26,cheer:2.3,beg:2.67,peekaboo:2.97,sneeze:2.63,
   spin:1.55,jump:1.06,boop:1.14,tickle:1.65,press:Infinity,cuddle:Infinity,tickling:Infinity,
   lift:Infinity,fall:Infinity,land:1.04,approach:Infinity,eat:1.83,
@@ -795,6 +797,9 @@ export class Animator {
         break;
       case 'butterfly':
         butterflyPose(p,a,state,pair,smile,squeeze,surprise);
+        break;
+      case 'present':
+        presentPose(p,a,hand,smile,squeeze,surprise);
         break;
       case 'highFive':case 'fiveHit':
         fivePose(p,a,calm,hand,smile,squeeze,arc);
