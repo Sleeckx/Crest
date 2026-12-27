@@ -1,10 +1,12 @@
 import {Conversation} from './conversation.js';
 import {bell,clamp,cos,mix,pick,ramp,rand,rise,sin} from './math.js';
 
+const checkInSeconds=20;
+
 // Keep the exchange on the game's clock. Pausing Chrome pauses both sides
 // of the conversation. There are no timers left behind after a hang-up.
 export class PhoneCall {
-  constructor(side,guest,topics){
+  constructor(side,guest,topics,checkIn=false){
     this.guest=guest;
     this.side=side;
     this.conversation=new Conversation(topics);
@@ -16,11 +18,20 @@ export class PhoneCall {
     this.tone='curious';
     this.gesture='wave';
     this.level=0;
+    this.checkIn=checkIn;
+    this.farewells=0;
   }
   speak(game,t){
     const friend=this.turn%2===0;
     const opening=this.turn<2;
-    const line=this.conversation.next(this.turn,this.guest);
+    // At a natural break reserve about three seconds for two goodbyes.
+    // There's often still room for a chuckle, but a new question needs
+    // enough time for a whole reply. Never cut a speaker off mid-line.
+    const remaining=checkInSeconds-t,conversation=this.conversation;
+    const parting=this.checkIn&&conversation.pending===null&&
+      (this.farewells>0||remaining<(conversation.reaction?3.48:4.85));
+    const line=parting?conversation.farewell():conversation.next(this.turn,this.guest);
+    if(line.role==='goodbye')this.farewells++;
     const laugh=line.tone==='laugh';
     if(laugh){
       const clip=game.laughter.choose(.52);
@@ -29,7 +40,10 @@ export class PhoneCall {
       game.fx.spawn('heart',game.shownX-this.side*.88,1.64,1,.6);
     }
     const tone=line.tone;
-    if(friend){
+    if(this.farewells){
+      this.gesture=friend?'listen':'wave';
+      game.fx.spawn('heart',game.shownX-this.side*.88,1.64,1,.54);
+    }else if(friend){
       this.gesture=laugh?'giggle':tone==='secret'?'listen':tone==='curious'?'wonder':'nod';
     }else{
       this.gesture=opening?'wave':laugh?'giggle':tone==='curious'?'wonder':
@@ -46,7 +60,7 @@ export class PhoneCall {
     const question=line.role==='question';
     const breath=question?rand(.23,.48):opening?.31:friend?rand(.38,.77):rand(.56,1.08);
     const space=!question&&this.turn>5&&this.turn%7===0?rand(.85,1.74):0;
-    const rest=breath+space;
+    const rest=parting?.365:breath+space;
     this.next=t+this.length+rest;
     this.turn++;
     const turn=this.turn;
@@ -65,7 +79,15 @@ export class PhoneCall {
   step(game,t,at){
     if(at(.279))game.sound.clip('ruffle',.074,1.2);
     if(at(.73)||at(1.13))game.sound.dial?.(t>1);
-    if(t>=this.next)this.speak(game,t);
+    if(t>=this.next){
+      if(this.farewells===2){
+        // Leave via the regular receiver animation. This is still idle
+        // time, so don't simulate a player touch or reset the nap clock.
+        game.begin('idle');
+        return;
+      }
+      this.speak(game,t);
+    }
     const speech=game.sound.mouth?.();
     const age=t-this.started;
     const envelope=rise(age,0,.068,this.length-.078,this.length);
@@ -142,6 +164,12 @@ export function phonePose(p,a,hand,smile,squeeze,calm,room){
   p.mouth=mix(.207,.112+.781*c.level*Number(talk),act)+.346*answered+.061*sin(t*3.64);
   p.wide=mix(.926,c.wide||1,talk?act:0);
   p.blush+=.202*tilt+.227*whisper;
+  if(c.farewells){
+    const bye=rise(elapsed,.048,.282,c.length-.025,c.length+.283);
+    p.blush+=.25*bye;
+    p.open*=1-bye;
+    p.mouth+=.157*bye;
+  }
   squeeze(p,.079*pickup-.046*ear+.029*beat+.041*bounce-.034*answered);
   smile(p,Math.max(giggle,rise(t,1.92,2.088,2.236,2.435)),.62+.224*c.level);
   // A low pickup arcs out and back towards the cheek. The receiver is

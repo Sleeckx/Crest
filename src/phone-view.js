@@ -143,7 +143,8 @@ function caller(c,time,call,bye,calm,hangupAge){
   const opening=ramp(1.46,1.88,time);
   const guest=call.guest,{style,coat,pace}=guest;
   const nod=calm?0:friend?.06*speaking:.068*sin(age*6.41*pace);
-  const happy=bye||call.tone==='laugh'||call.turn===1&&age>.65;
+  const farewell=call.farewells&&friend?ramp(0,.248,age)*(1-ramp(call.length,call.length+.318,age)):0;
+  const happy=bye||farewell>.46||call.tone==='laugh'||call.turn===1&&age>.65;
   const blink=(time*pace)%3.39;
   const closed=happy||blink<.094;
   const sway=calm?0:sin(time*2.841*pace);
@@ -187,7 +188,7 @@ function caller(c,time,call,bye,calm,hangupAge){
   // Face Crest with the receiver. Only the free paw waves or gestures.
   const lower=calm?0:1-ramp(1.49,1.91,time)+ramp(.085,.44,hangupAge);
   holdReceiver(c,coat,-call.side,clamp(lower),sway);
-  const wave=Math.max(1-ramp(2.49,2.84,time),ramp(0,.14,hangupAge));
+  const wave=Math.max(1-ramp(2.49,2.84,time),farewell,ramp(0,.14,hangupAge));
   const hello=calm?0:mix(.067*sway,sin(time*17*pace)*.45,wave);
   const shy=style==='bunny';
   const flap=style==='fin'&&!calm?8*sway:0;

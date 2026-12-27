@@ -47,6 +47,17 @@ export class Conversation {
     this.topics=topics;
     this.untilLaugh=pick([1,2,2,3]);
   }
+  farewell(){
+    // Echo the other end's last word with a soft, falling “lu”.
+    const reply=!!this.bye;
+    if(!reply)this.bye=pick(['bi lu','mi lu','li bi lu','mri lu']);
+    const words=reply?pick(['lu bi lu','lu mru','lu li lu']):this.bye;
+    const line=inflect(words,'notice');
+    const last=line.parts.at(-1);
+    last.pitch*=reply?.901:.955;
+    last.gain*=.917;
+    return {...line,role:'goodbye'};
+  }
   next(turn,guest){
     if(turn===0)return inflect(pick(guest.hello),'delight');
     if(turn===1&&Math.random()<.48)return inflect(pick(['mi lu bi','mi ma','rri mi bi']),'delight');

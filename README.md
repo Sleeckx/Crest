@@ -70,7 +70,9 @@ Tap the bubbles along the rim to pop them. With your tools put away, you can als
 
 Sometimes Crest glances around, says something in a little alien voice and waits for you. Watch the eyes, listen to the tone, and try tapping back.
 
-Tap **Paw → Tricks → Call** to phone a friend. Pip, Mimi, Bibi, Luma, Poppy and Nox each have a different voice and greeting. Crest calls all six in random order before calling anyone again, even if you close and reopen the game. Once you’ve played with Crest, a call can also start on its own after about a minute in the garden. Listen for 20 little questions and replies that the friends save for phone calls. Each question ends on a rising “pu?” and the reply echoes part of it.
+Tap **Paw → Tricks → Call** to phone a friend. Calls you start keep going until you interrupt. Pip, Mimi, Bibi, Luma, Poppy and Nox each have a different voice and greeting. Crest calls all six in random order before calling anyone again, even if you close and reopen the game.
+
+After about a minute of quiet garden time, Crest might call a friend for a chat lasting around 20 seconds. Listen for a rising “pu?” and a reply that echoes the question. Then they wave, say goodbye in their own language and hang up. Crest can carry on playing or settle down for a nap.
 
 The friends keep chatting even if you shake the phone or turn it upside down. Pet or tickle Crest, tap the friend, or use the red phone to hang up. This is a pretend call that works offline without contacts, a camera or a microphone.
 

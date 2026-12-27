@@ -84,7 +84,8 @@
 - [x] Add 20 paired alien questions and replies for calls only, with both friends asking questions.
 
 - [x] Let Crest phone a visible, animated friend when bored or from the Call tile in Tricks.
-- [x] Keep both kinds of call going until interrupted, hang up and react to the same touch.
+- [x] Keep menu calls going until interrupted, hang up and react to the same touch.
+- [x] Keep idle calls around 20 seconds. Let both friends finish their conversation, say goodbye and wave before hanging up.
 
 - [x] Play Adios and The Pretender from Dance, with a gentle sway through the quiet intro and a stronger nod for the riff.
 - [x] Watch the fretboard, lean back into a guitar solo and grin when the player joins in.

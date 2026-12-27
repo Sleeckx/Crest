@@ -140,7 +140,7 @@ test('cards flip, give a hint about a seen card, and collect each pair once',()=
   }
 });
 test('requests use the idle window, respect an open panel, and vary their games',()=>{
-  const {g,step,until,tap}=create();
+  const {g,step,until}=create();
   g.events.panel=()=>true;step(43);assert.equal(g.name,'idle');
   g.events.panel=()=>false;
   g.feelings.random=seeded(10);
@@ -154,7 +154,10 @@ test('requests use the idle window, respect an open panel, and vary their games'
   }
   assert.equal(new Set(wishes).size,games.length);
   until(()=>g.name==='phone',80);assert.ok(g.action.auto);
-  step(121);assert.equal(g.name,'phone');tap(g.shownX,1.14);
+  const checkIn=g.action.call;
+  until(()=>!g.onCall,26);
+  assert.equal(checkIn.farewells,2);
+  assert.equal(g.hangup.call,checkIn);
   until(()=>g.asleep,122);assert.equal(g.feelings.alone,0);
 });
 test('Crest and the friend take turns for as long as the player wants, even across a pause',()=>{

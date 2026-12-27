@@ -30,9 +30,9 @@ try {
   await page.evaluate(()=>{
     const {audio:a,game:g}=__crest;
     const say=a.say.bind(a),hang=a.hangUp.bind(a),dial=a.dial.bind(a);
-    window.testCall={heard:[],ends:0,rings:0,mouth:[0,0]};
+    window.testCall={heard:[],ends:0,rings:0,mouth:[0,0],bye:[0,0]};
     a.dial=(...args)=>{testCall.rings++;return dial(...args)};
-    a.hangUp=()=>{testCall.ends++;hang()};
+    a.hangUp=()=>{testCall.ends++;testCall.endedAt=a.ctx.currentTime;hang()};
     a.say=async(...args)=>{
       const v=await say(...args);
       if(v?.name==='phone'){
@@ -48,7 +48,10 @@ try {
       const c=g.action.call;
       if(c&&c.level>.06&&a.voice?.name==='phone'){
         const i=Number(a.voice.remote);
-        if(c.speaker===(i?'friend':'crest'))testCall.mouth[i]++;
+        if(c.speaker===(i?'friend':'crest')){
+          testCall.mouth[i]++;
+          if(c.farewells)testCall.bye[i]++;
+        }
       }
     };
   });
@@ -114,10 +117,33 @@ try {
   assert.ok(!await page.locator('#hangUp').isVisible());
   console.log('Rotation kept the call going. The red phone ended it exactly once.');
 
+  // Allow the game to complete a whole check-in on the real audio clock.
+  await page.setViewportSize({width:390,height:840});
+  await page.evaluate(()=>{
+    const {game:g,ui}=__crest;
+    ui.controls(false);g.begin('idle');g.feelings.rest();g.feelings.away(59);
+    g.nextAsk=g.nextChat=g.nextEmote=g.feelings.playtime=Infinity;
+    g.nextPhone=g.quietAfter=0;testCall.heard=[];
+  });
+  await page.waitForFunction(()=>__crest.game.action.call?.farewells===1,null,{timeout:56000});
+  const fourth=await page.evaluate(()=>__crest.game.action.call.guest.name);
+  await shot('goodbye');
+  await page.waitForFunction(()=>testCall.ends===4&&!__crest.game.hangup&&!__crest.scene.pet.receiver.visible);
+  const check=await page.evaluate(()=>testCall);
+  const exchanges=check.heard.filter(line=>line.role);
+  assert.deepEqual(exchanges.slice(-4).map(line=>line.role),['question','answer','goodbye','goodbye']);
+  assert.ok(exchanges.filter(line=>line.role==='answer').length>=2);
+  assert.ok(check.bye.every(n=>n>1));
+  assert.ok(check.heard.at(-1).remote!==check.heard.at(-2).remote);
+  assert.ok(check.endedAt>=check.heard.at(-1).end);
+  assert.equal(await page.locator('#hangUp').isVisible(),false);
+  console.log('Both goodbye lines finished before the automatic hangup.',check.heard.length,'turns in',
+    (check.endedAt-check.heard[0].start).toFixed(2),'seconds after pickup.');
+
   await page.reload();await page.waitForFunction(()=>window.__crest);
-  assert.equal(await page.evaluate(()=>__crest.game.memory.called),[first,second,third].join(' '));
-  const names=[first,second,third];
-  for(let i=3;i<7;i++){
+  assert.equal(await page.evaluate(()=>__crest.game.memory.called),[first,second,third,fourth].join(' '));
+  const names=[first,second,third,fourth];
+  for(let i=4;i<7;i++){
     await open();await page.tap(tile);
     await page.waitForFunction(()=>__crest.game.action.call?.turn>=1);
     const guest=await page.evaluate(()=>__crest.game.action.call.guest.name);

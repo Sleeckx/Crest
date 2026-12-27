@@ -183,7 +183,7 @@ export class Game {
     if(name==='phone'){
       this.hangup=null;
       a.side=params.side??(abs(this.x)>.126?-Math.sign(this.x):pick([-1,1]));
-      a.call=new PhoneCall(a.side,chooseFriend(this.memory),this.topics);
+      a.call=new PhoneCall(a.side,chooseFriend(this.memory),this.topics,!!a.auto);
       this.save();
       this.sound.hush?.();
     }
