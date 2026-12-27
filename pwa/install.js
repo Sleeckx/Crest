@@ -1,3 +1,4 @@
+import {Releases} from './updates.js';
 import {Invitations} from './invitations.js';
 
 // This block runs in the hosted game only. Register permission events before
@@ -78,81 +79,24 @@ if (window.isSecureContext && /^https?:$/.test(location.protocol) && window.top 
     }catch{return false}
   }
   const revision=document.querySelector('meta[name=crest-release]').content;
-  let update='',checking=false,hiddenAt=0,candidate=null;
-  // A returning player can start playing from cache immediately. Keep the
-  // opening thought bubble free until Chrome finishes the release check.
-  function watchDownload(worker){
-    if(!worker||candidate===worker)return;
-    candidate=worker;
-    function inspect(){
-      if(candidate!==worker||worker.state==='redundant'||worker.state==='activated'){
-        worker.removeEventListener('statechange',inspect);
-        if(candidate!==worker)return;
-        if(worker.state==='redundant')candidate=null;
-        else checkRelease(); // hold until the new controller reports its version
-      }
-    }
-    worker.addEventListener('statechange',inspect);
-    inspect();
-  }
-  function checkRelease(){
-    workers.controller?.postMessage({type:'crest:check'});
-  }
-  workers?.addEventListener('controllerchange',checkRelease);
-  workers?.addEventListener('message',event=>{
-    if(event.source!==workers.controller||event.data?.type!=='crest:release')return;
-    const next=event.data.revision;
-    if(!next)return;
-    if(candidate===event.source)candidate=null;
-    const available=next===revision?'':next;
-    if(update===available)return;
-    update=available;
-    invitations.release(update);
-    view?.refresh();
-  });
-  async function prepare(){
-    if(checking)return;
-    checking=true;
-    try {
-      const previous=await workers.getRegistration(base);
-      if(previous?.scope===base&&previous.active){
-        setStatus('ready');
-        checkRelease();
-        // The game starts from the local cache while Chrome checks sw.js.
-        // An offline launch still has the last verified game.
-        if(navigator.onLine){
-          if(!previous.installing&&!previous.waiting)await previous.update();
-          watchDownload(previous.installing||previous.waiting);
-          checkRelease();
-        }
-        return;
-      }
-      const reg=await workers.register('./sw.js',{scope:'./',updateViaCache:'none'});
-      if(!reg.active&&reg.installing){
-        const worker=reg.installing;
-        worker.addEventListener('statechange',()=>{
-          if(worker.state==='redundant'&&!reg.active)setStatus('retry');
-        });
-      }
-      const ready=await workers.ready;
-      if(ready.scope===base)setStatus('ready');
-    }catch{
-      if(offline!=='ready')setStatus('retry');
-    }finally{checking=false}
-  }
-  window.addEventListener('online',()=>{view?.refresh();prepare()});
-  window.addEventListener('offline',()=>view?.refresh());
-  // Start the check in the head, before parsing the embedded game and sounds.
-  prepare();
+  let hiddenAt=0,lastInput=-Infinity;
+  const fingers=new Set();
+  const updates=new Releases({workers,base,revision,status:setStatus,refresh:()=>view?.refresh(),
+    reload:()=>location.reload(),online:()=>navigator.onLine});
+  window.addEventListener('online',()=>{view?.refresh();updates.check()});
+  window.addEventListener('offline',()=>{updates.start();view?.refresh()});
+  window.addEventListener('pointerdown',e=>fingers.add(e.pointerId),true);
+  for(const name of ['pointerup','pointercancel','keydown'])window.addEventListener(name,e=>{
+    fingers.delete(e.pointerId);
+    lastInput=performance.now();
+  },true);
+  window.addEventListener('blur',()=>fingers.clear());
   document.addEventListener('visibilitychange',()=>{
-    if(document.hidden){hiddenAt=Date.now();return}
-    if(hiddenAt&&Date.now()-hiddenAt>15000){
-      // Android can reuse the previous window when the home icon is tapped.
-      prepare();
-    }
+    if(document.hidden){hiddenAt=Date.now();fingers.clear();return}
+    if(hiddenAt&&Date.now()-hiddenAt>15000)updates.check();
     hiddenAt=0;
   });
-  setInterval(()=>{if(!document.hidden&&!update&&navigator.onLine)prepare()},3*60*1000);
+  setInterval(()=>{if(!document.hidden&&navigator.onLine)updates.check()},3*60*1000);
   window.addEventListener('beforeinstallprompt', event=>{
     event.preventDefault();
     deferred=event;
@@ -170,7 +114,7 @@ if (window.isSecureContext && /^https?:$/.test(location.protocol) && window.top 
     installed=true;
     save('installed');
     view?.refresh();
-    if(fresh&&!update)view?.celebrate();
+    if(fresh&&!updates.pending)view?.celebrate();
   }
   window.addEventListener('appinstalled',celebrate);
   window.addEventListener('storage',e=>{
@@ -229,7 +173,7 @@ if (window.isSecureContext && /^https?:$/.test(location.protocol) && window.top 
     finally { button.disabled=false }
   }
 
-  window.crestInstall={connect(ui,tr,icon){
+  window.crestInstall={launch:updates.launch,connect(ui,tr,icon){
     const game=ui.game;
     const scene=document.getElementById('world');
     const bubble=document.createElement('section');
@@ -243,65 +187,49 @@ if (window.isSecureContext && /^https?:$/.test(location.protocol) && window.top 
     scene.insertBefore(bubble,document.getElementById('tray'));
     const later=bubble.querySelector('.homeLater'),yes=bubble.querySelector('.homeYes'),how=bubble.querySelector('small');
     const help='Open Chrome’s ⋮ menu, tap Add to Home screen, then Install.';
-    const updateQuestion='I found an update! Try it with me?';
-    const isUpdate=()=>bubble.dataset.kind==='update';
     const paw=document.getElementById('fab');
     const quick=document.createElement('button');
     quick.id='homeQuick';
     quick.hidden=true;
     document.getElementById('dockWrap').append(quick);
-    quick.addEventListener('click',()=>update?reload():install());
+    quick.addEventListener('click',install);
     let until=0,encoreAt=0,question='';
     const canInstall=()=>!installed&&navigator.onLine;
-    const checkingLaunch=()=>!update&&!!workers?.controller&&navigator.onLine&&
-      (checking||!!candidate)&&game.clock<30;
-    const reserved=()=>!bubble.hidden||checkingLaunch();
+    const reserved=()=>!bubble.hidden||!!updates.pending;
     function postponeInstall(notify=true){
       // Later follows the player across a page refresh, not for a whole week.
-      if(!isUpdate()&&!bubble.hidden)hide(true);
-      else invitations.postpone('install',game.clock,true);
+      if(!bubble.hidden)hide(true);
+      else invitations.postpone(game.clock,true);
       if(!installed&&notify)save(Date.now()+90000);
-    }
-    function reload(){
-      if(!update)return;
-      ui.updateMemory();
-      location.reload();
     }
     function hide(later=false){
       if(bubble.hidden)return;
-      if(!isUpdate()||update===bubble.dataset.release)invitations.postpone(bubble.dataset.kind,game.clock,later);
+      invitations.postpone(game.clock,later);
       bubble.hidden=true;
       game.nextEmote=Math.min(game.nextEmote,game.clock+3);
       game.sound.hush();
       if(bubble.contains(document.activeElement))document.getElementById('touch').focus({preventScroll:true});
     }
-    function dismiss(){
-      if(isUpdate())hide(true);
-      else postponeInstall();
-    }
+    const dismiss=()=>postponeInstall();
     later.addEventListener('click',dismiss);
-    yes.addEventListener('click',()=>isUpdate()?reload():install());
+    yes.addEventListener('click',install);
     window.addEventListener('keydown',event=>{ if(event.key==='Escape'&&!bubble.hidden){event.preventDefault();dismiss()} });
     window.addEventListener('pointerdown',event=>{
       if(!bubble.hidden&&!bubble.contains(event.target))hide();
     },{capture:true,passive:true});
 
     function refresh(){
-      const showInstall=!update&&canInstall();
-      const available=!!update||showInstall;
-      const action=tr(update?'Reload':'Install');
-      document.body.classList.toggle('updateWaiting',!!update);
+      const available=!updates.pending&&canInstall();
+      const action=tr('Install');
       document.body.classList.toggle('homeAvailable',available);
       quick.hidden=!available;
       quick.disabled=prompting;
       if(available){
-        quick.innerHTML=icon(update?'reload':'download')+'<span>'+tr(update?'Reload':'Install Crest')+'</span>'+icon('arrow');
-        quick.setAttribute('aria-label',update?tr('Update ready')+' · '+action:tr('Install Crest'));
-        paw.setAttribute('aria-description',tr(update?'Update ready':'Install Crest'));
+        quick.innerHTML=icon('download')+'<span>'+tr('Install Crest')+'</span>'+icon('arrow');
+        quick.setAttribute('aria-label',tr('Install Crest'));
+        paw.setAttribute('aria-description',tr('Install Crest'));
       }else paw.removeAttribute('aria-description');
-      if(!bubble.hidden&&(isUpdate()?bubble.dataset.release!==update:!showInstall))hide();
-      const reloadButton=document.getElementById('reloadCrest');
-      if(reloadButton)reloadButton.hidden=!update;
+      if(!bubble.hidden&&!available)hide();
       const holder=document.getElementById('getCrest');
       if(holder){
         holder.querySelector('img').src=iconSrc;
@@ -317,8 +245,8 @@ if (window.isSecureContext && /^https?:$/.test(location.protocol) && window.top 
       if(!bubble.hidden){
         bubble.querySelector('b').textContent=tr(question);
         later.textContent=tr('Later');
-        yes.innerHTML=icon(isUpdate()?'reload':'download')+'<span>'+action+'</span>';
-        if(deferred||isUpdate()){how.hidden=true;yes.hidden=false}
+        yes.innerHTML=icon('download')+'<span>'+action+'</span>';
+        if(deferred){how.hidden=true;yes.hidden=false}
         else if(!how.hidden)how.textContent=tr(help);
       }
     }
@@ -330,9 +258,6 @@ if (window.isSecureContext && /^https?:$/.test(location.protocol) && window.top 
         '<div id="installGuide" role="status" hidden></div>');
       content.querySelector('.fine').insertAdjacentHTML('beforebegin','<button class="line" id="saveCrest"><span class="glyph">'+icon('download')+
         '</span><span class="label">'+tr('Download HTML')+'<small>'+tr('One file to play offline')+'</small></span></button>');
-      content.insertAdjacentHTML('afterbegin','<button class="line" id="reloadCrest" hidden><span class="glyph">'+icon('reload')+
-        '</span><span class="label"><b>'+tr('Update ready')+'</b><small>'+tr('Reload to play the new version')+'</small></span><span class="arrow">'+icon('arrow')+'</span></button>');
-      content.querySelector('#reloadCrest').addEventListener('click',reload);
       content.querySelector('#getCrest').addEventListener('click',install);
       content.querySelector('#saveCrest').addEventListener('click',event=>download(event.currentTarget,tr));
       refresh();
@@ -343,7 +268,7 @@ if (window.isSecureContext && /^https?:$/.test(location.protocol) && window.top 
         guide.textContent=tr(help);
         guide.hidden=false;
       } else {
-        if(update)return;
+        if(updates.pending)return;
         if(ui.showing)ui.controls(false);
         if(game.name!=='idle'&&!game.busy&&!game.performing&&!game.asleep)game.begin('idle');
         bubble.dataset.kind='install';
@@ -378,14 +303,18 @@ if (window.isSecureContext && /^https?:$/.test(location.protocol) && window.top 
       invitations.greet(game.clock,remaining>0&&remaining<=90?remaining:0);
     }
     function ask(again){
-      const fresh=isUpdate();
       if(!game.calm){
-        game.begin('hi',{auto:true,side:game.x>.16?-1:1,home:true,update:fresh});
-        game.fx.spawn(fresh?'twinkle':'heart',game.x,1.92,again?3:6,.81);
+        game.begin('hi',{auto:true,side:game.x>.16?-1:1,home:true});
+        game.fx.spawn('heart',game.x,1.92,again?3:6,.81);
       }
-      game.sound.say(fresh?'update':'home',again?.33:.39,again?1.09:1.027,.18);
+      game.sound.say('home',again?.33:.39,again?1.09:1.027,.18);
     }
     function step(){
+      if(updates.pending){
+        const now=performance.now();
+        if(!document.hidden&&document.body.dataset.ready&&!prompting&&!fingers.size&&now-lastInput>=200)updates.step(ui,now);
+        return;
+      }
       if(ui.together?.live){hide();return}
       if(!bubble.hidden){
         if(game.name==='idle')game.nextEmote=Math.max(game.nextEmote,until+.1);
@@ -399,29 +328,17 @@ if (window.isSecureContext && /^https?:$/.test(location.protocol) && window.top 
         }
         return;
       }
-      if(checkingLaunch()){
-        if(game.inviting&&game.name==='idle')game.nextEmote=Math.max(game.nextEmote,game.clock+2);
-        return;
-      }
-      const kind=invitations.due(game.clock,!installed);
-      const fresh=kind==='update';
-      // A verified update gets the opening wave, ahead of the touch hint
-      // and the paw lesson. Never displace a player's activity or a menu.
-      const greeting=fresh&&game.name==='hi'&&game.action.auto;
-      if(!kind||(!fresh&&!navigator.onLine)||prompting||document.hidden||ui.showing||ui.open||game.touch||game.gameActive||
-        (game.name!=='idle'&&!greeting)||game.action.pending||game.treats.length||game.air||game.responding||game.feelings.tired||
-        (!fresh&&(game.pawTime>=0||game.action.time<.44))||!ui.tip.hidden||
+      if(!invitations.due(game.clock,canInstall())||prompting||document.hidden||ui.showing||ui.open||game.touch||game.gameActive||
+        game.name!=='idle'||game.action.pending||game.treats.length||game.air||game.responding||game.feelings.tired||
+        game.pawTime>=0||game.action.time<.44||!ui.tip.hidden||
         !document.body.dataset.ready||game.stage.h<430||game.stage.h<game.stage.w)return;
-      if(fresh){game.pawTime=-1;game.introTime=0}
-      const repeat=invitations.asked(kind)>1;
-      question=fresh?(repeat?'My update is ready! Reload with me?':updateQuestion):
-        (repeat?'Take me home! Can we play offline?':'Can I live on your phone?');
-      bubble.querySelector('img').src=fresh?ui.scene.art.tricks.src:iconSrc;
+      const repeat=invitations.asked()>1;
+      question=repeat?'Take me home! Can we play offline?':'Can I live on your phone?';
+      bubble.querySelector('img').src=iconSrc;
       how.hidden=true;yes.hidden=false;
-      bubble.dataset.kind=kind;
-      bubble.dataset.release=update;
+      bubble.dataset.kind='install';
       bubble.hidden=false;
-      until=game.clock+(fresh?24:18);
+      until=game.clock+18;
       encoreAt=game.clock+7;
       ask(false);
       refresh();

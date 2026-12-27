@@ -1,5 +1,5 @@
 // Serve a series of real, separately verified game releases on one origin.
-import {watchOffers,advanceOffer} from './offer-clock.mjs';
+import {watchOffers} from './offer-clock.mjs';
 import {chromium} from 'playwright';
 import {readFile,readdir,mkdir} from 'node:fs/promises';
 import {createServer} from 'node:http';
@@ -47,14 +47,14 @@ const ctx=await browser.newContext({hasTouch:true,isMobile:true,viewport:{width:
 ctx.setDefaultTimeout(40000);
 const key='crest.memories.v1';
 const revision=page=>page.locator('meta[name=crest-release]').getAttribute('content');
-const cached=async page=>page.evaluate(async()=>await caches.keys());
+const cached=page=>page.evaluate(async()=>(await caches.keys()).filter(k=>k.startsWith('crest:')));
 const ready=page=>page.locator('body[data-ready=true]').waitFor();
 const waitForInstall=async page=>{
   await page.evaluate(async id=>{
     const timeout=AbortSignal.timeout(35000);
     while(!timeout.aborted){
       const reg=await navigator.serviceWorker.getRegistration();
-      const names=await caches.keys();
+      const names=(await caches.keys()).filter(k=>k.startsWith('crest:'));
       if(reg?.active?.state==='activated'&&!reg.installing&&!reg.waiting&&
         navigator.serviceWorker.controller===reg.active&&names.length===1&&names[0].endsWith(id)&&
         await (await caches.open(names[0])).match('./index.html'))return;
@@ -71,20 +71,54 @@ async function launch(){
   const page=await ctx.newPage();
   await watchOffers(page);
   await page.addInitScript(()=>{
-    window.opening=[];
+    // Keep this trace across reloads. A stale release might only be
+    // playable for a single frame while a new worker takes control.
+    const visits=Number(sessionStorage.getItem('test.loads'))+1;
+    sessionStorage.setItem('test.loads',String(visits));
+    const trace=JSON.parse(sessionStorage.getItem('test.trace')||'[]');
+    const record=event=>{
+      const revision=document.querySelector('meta[name=crest-release]')?.content;
+      trace.push([visits,revision?.slice(0,1),event]);
+      sessionStorage.setItem('test.trace',JSON.stringify(trace));
+    };
     new MutationObserver(records=>{
-      for(const {target} of records){
-        if(!target.hidden&&['welcome','takeHome','pawTrail'].includes(target.id))
-          opening.push(target.id==='takeHome'?target.dataset.kind:target.id);
+      for(const {target,attributeName} of records){
+        if(attributeName==='data-ready'&&target===document.body&&target.dataset.ready==='true')record('ready');
+        if(attributeName==='hidden'&&target.id==='boot'&&target.hidden)record('uncovered');
+        if(attributeName==='hidden'&&!target.hidden&&['welcome','takeHome','pawTrail'].includes(target.id))
+          record(target.id==='takeHome'?target.dataset.kind:target.id);
       }
-    }).observe(document,{subtree:true,attributes:true,attributeFilter:['hidden']});
+    }).observe(document,{subtree:true,attributes:true,attributeFilter:['hidden','data-ready']});
   });
   page.on('pageerror',e=>errors.push(String(e.message)));
-  await page.addInitScript(()=>sessionStorage.setItem('test.loads',String(1+Number(sessionStorage.getItem('test.loads')))));
   await page.goto(url,{waitUntil:'commit'});
   return page;
 }
 const count=page=>page.evaluate(()=>+sessionStorage.getItem('test.loads'));
+const timeline=page=>page.evaluate(()=>JSON.parse(sessionStorage.getItem('test.trace')||'[]'));
+const memory=page=>page.evaluate(key=>JSON.parse(localStorage.getItem(key)),key);
+async function assertSilent(page){
+  const trace=await timeline(page);
+  assert.ok(!trace.some(([, ,event])=>event==='update'),JSON.stringify(trace));
+  assert.ok(await page.locator('#takeHome[data-kind=update]').isHidden());
+  assert.ok(await page.locator('#reloadCrest').isHidden());
+  assert.ok(await page.locator('#homeQuick').isHidden());
+}
+async function verified(page){
+  await page.locator('meta[name=crest-release][content="'+release.revision+'"]').waitFor({state:'attached'});
+  await ready(page);await waitForInstall(page);
+  const cachedDigest=await page.evaluate(async()=>{
+    const response=await caches.match('./index.html');
+    return 'sha256-'+new Uint8Array(await crypto.subtle.digest('SHA-256',await response.arrayBuffer())).toBase64();
+  });
+  assert.equal(cachedDigest,digest(release['index.html']));
+  assert.equal(await revision(page),release.revision);
+  assert.equal(await count(page),2);
+  await assertSilent(page);
+  assert.equal(await page.textContent('#name'),'Fofinho');
+  assert.equal(await page.textContent('#candies'),'24');
+}
+const active=page=>page.evaluate(()=>window.offerUI?.game.name);
 try {
   publish('a');hold.resolve();
   let page=await launch();
@@ -104,84 +138,81 @@ try {
   assert.equal(await page.textContent('#candies'),'24');
   assert.equal(await page.evaluate(key=>JSON.parse(localStorage.getItem(key)).lang,key),'pt-PT');
   await page.waitForSelector('#welcome:visible');
-  assert.equal(await page.evaluate(()=>opening[0]),'welcome');
+  assert.ok((await timeline(page)).some(([, ,e])=>e==='welcome'));
   console.log('Same release, touch hint shown. Previous save and Portuguese preference retained.');
   await page.close();
 
   publish('b');
-  page=await launch();await ready(page);await waitForDownload();
+  page=await launch();
+  await waitForDownload();
+  await page.waitForSelector('#boot',{state:'attached'});
+  assert.ok(await page.locator('#boot').isVisible());
   assert.equal(await revision(page),'a'.repeat(20));
-  // Let the normal hand-and-heart cue and the paw lesson both come due
-  // while the candidate is still downloading into its own cache.
-  await page.waitForFunction(()=>window.offerUI.game.clock>5.8);
-  assert.deepEqual(await page.evaluate(()=>opening),[]);
-  assert.equal(await page.evaluate(()=>offerUI.game.introTime),0);
-  assert.ok(await page.isEnabled('#fab'));
-  hold.resolve();
-  await waitForInstall(page);
-  await page.waitForSelector('#takeHome[data-kind=update]:visible');
-  assert.equal(await revision(page),'a'.repeat(20));
+  // Go past the short check deadline, but keep the verified download
+  // pending. The old garden must never be shown in this launch.
+  await page.waitForTimeout(3600);
+  assert.ok(await page.locator('#boot').isVisible());
+  assert.equal(await page.locator('body[data-ready=true]').count(),0);
+  assert.deepEqual(await timeline(page),[]);
   assert.equal(await count(page),1);
-  assert.deepEqual(await page.evaluate(()=>opening),['update']);
-  assert.ok(await page.evaluate(()=>offerUI.game.action.update&&offerUI.game.pawTime===-1));
-  assert.equal(await page.textContent('#homeQuestion'),'Encontrei uma atualização! Experimentamos?');
-  assert.equal(await page.textContent('.homeYes'),'Recarregar');
-  await page.waitForTimeout(665);
-  await page.screenshot({path:'check-results/update-pt.png'});
-  await page.tap('#fab');
-  assert.equal(await page.textContent('#homeQuick span'),'Recarregar');
-  assert.equal(await page.getAttribute('#fab','aria-description'),'Atualização pronta');
-  await page.waitForTimeout(360);
-  await page.screenshot({path:'check-results/update-quick.png'});
-  await page.tap('#fab');
-  assert.equal((await advanceOffer(page,9)).showing,false);
-  const reminder=await advanceOffer(page,12);
-  assert.ok(reminder.showing&&reminder.update&&reminder.gesture);
-  assert.equal(reminder.spoken,'update');
-  assert.equal(reminder.label,'A minha atualização está pronta! Recarregamos?');
-  await page.tap('.homeYes');
-  await page.waitForSelector('meta[name=crest-release][content="'+release.revision+'"]',{state:'attached'});
-  await ready(page);await waitForInstall(page);
-  assert.equal(await count(page),2);
-  assert.ok(await page.locator('#homeQuick').isHidden());
-  assert.equal(await page.getAttribute('#fab','aria-description'),null);
-  assert.equal(await page.textContent('#name'),'Fofinho');
-  assert.equal(await page.textContent('#candies'),'24');
-  console.log('Launch found a new release. Crest offered it to an installed user in pt-PT. One tap reloaded.');
+  hold.resolve();
+  await verified(page);
+  const started=await timeline(page);
+  assert.ok(started.every(([load,tag])=>load===2&&tag==='b'),JSON.stringify(started));
+  assert.equal(started.filter(([, ,event])=>event==='ready').length,1);
+  assert.equal(await page.getAttribute('html','lang'),'pt-PT');
+  console.log('Only verified release B reached the garden during startup. No stale play frame or update offer.');
   await page.close();
 
-  publish('c');
-  page=await launch();await ready(page);await waitForDownload();
+  // Enter a game on B before publishing C. A network reconnect should
+  // trigger a real update without interrupting the player's current turn.
+  await ctx.setOffline(true);
+  page=await launch();await ready(page);
+  assert.equal(await revision(page),'b'.repeat(20));
   await page.tap('#fab');await page.tap('[data-do=play]');await page.tap('[data-choice=bubbles]');
   await page.waitForSelector('body.playing');
+  const before=await memory(page);
+  publish('c');
+  await ctx.setOffline(false);
+  await waitForDownload();
+  assert.ok(await page.isVisible('body.playing'));
   hold.resolve();await waitForInstall(page);
   await page.waitForFunction(()=>Number(document.querySelector('#playScore').textContent)>0);
+  const score=Number(await page.textContent('#playScore'));
+  await page.waitForFunction(n=>Number(document.querySelector('#playScore').textContent)>n,score);
+  const progress=await memory(page);
+  assert.ok(progress.bubbles>before.bubbles&&progress.stars>before.stars);
   assert.equal(await revision(page),'b'.repeat(20));
   assert.equal(await count(page),1);
-  assert.ok(await page.locator('#takeHome').isHidden());
-  console.log('Bubbles continued without interruption while the next release installed.');
+  assert.equal(await active(page),'watch');
+  await assertSilent(page);
+
   await page.tap('[data-do=finish]');
-  if(await page.getAttribute('#fab','aria-expanded')==='true')await page.tap('#fab');
-  await page.waitForSelector('#takeHome[data-kind=update]:visible');
-  await page.tap('.homeLater');
-  assert.equal((await advanceOffer(page,40)).showing,false);
-  assert.ok((await advanceOffer(page,21)).showing);
-  assert.equal(await page.getAttribute('#takeHome','data-kind'),'update');
-  await page.tap('.homeLater');
-  assert.equal(await count(page),1);
-  await page.tap('#fab');await page.tap('[data-do=settings]');
-  await page.waitForSelector('#reloadCrest:visible');
-  assert.equal(await page.textContent('#reloadCrest b'),'Atualização pronta');
+  // Ending a game opens the controls. Settings should also be safe
+  // even though the simulation is back to idle behind the panel.
+  await page.tap('[data-do=settings]');
+  await page.waitForSelector('#language:visible');
   await page.selectOption('#language','nl');
-  assert.equal(await page.textContent('#reloadCrest b'),'Update klaar');
-  await page.selectOption('#language','en');
-  assert.equal(await page.textContent('#reloadCrest b'),'Update ready');
-  await page.screenshot({path:'check-results/update-settings.png'});
-  console.log('Repeated after tap-away and Later. Reload available in the paw menu and Settings in all three languages.');
+  await page.waitForFunction(()=>window.offerUI.game.action.time>1.3);
+  assert.equal(await active(page),'idle');
+  assert.equal(await revision(page),'b'.repeat(20));
+  assert.equal(await count(page),1);
+  await assertSilent(page);
+  await page.tap('#dialog .dismiss');
+  if(await page.getAttribute('#fab','aria-expanded')==='true')await page.tap('#fab');
+  await verified(page);
+  const updated=await memory(page);
+  assert.ok(updated.bubbles>=progress.bubbles&&updated.stars>=progress.stars);
+  assert.equal(updated.lang,'nl');assert.equal(await page.getAttribute('html','lang'),'nl');
+  assert.equal(updated.music,false);
+  assert.deepEqual((await timeline(page)).filter(([, ,e])=>e==='ready'),[[1,'b','ready'],[2,'c','ready']]);
+  console.log('C installed during Bubbles and waited through Settings. One silent idle reload retained play and changes.');
   await ctx.setOffline(true);
   await page.close();page=await launch();await ready(page);
   assert.equal(await revision(page),release.revision);
-  assert.ok(await page.locator('#takeHome').isHidden());
+  assert.equal(await page.evaluate(()=>navigator.onLine),false);
+  await assertSilent(page);
+  assert.equal((await memory(page)).bubbles,updated.bubbles);
   assert.equal(await page.textContent('#name'),'Fofinho');
   assert.equal(await count(page),1);
   console.log('Updated release and progress available offline.');
@@ -202,12 +233,27 @@ try {
   await waitForDownload();hold.resolve();
   assert.equal(await page.evaluate(()=>Promise.race([window.attempt,new Promise(resolve=>setTimeout(()=>resolve('timeout'),30000))])),'redundant');
   assert.deepEqual(await cached(page),previous);
+  await assertSilent(page);
+  assert.equal(await count(page),1);
+  assert.equal(await revision(page),'c'.repeat(20));
+  // Rejection while the boot screen is held must also let go of the
+  // launch gate, even though no replacement worker takes control.
+  await page.close();
+  publish('e',true);page=await launch();await waitForDownload();
+  await page.waitForSelector('#boot:visible');
+  hold.resolve();await ready(page);
+  assert.equal(await revision(page),'c'.repeat(20));
+  assert.equal(await count(page),1);
+  await assertSilent(page);
+  assert.deepEqual(await cached(page),previous);
   await ctx.setOffline(true);
   await page.close();page=await launch();await ready(page);
   assert.equal(await revision(page),'c'.repeat(20));
   assert.equal(await page.textContent('#candies'),'24');
   await page.waitForSelector('#welcome:visible');
-  assert.equal(await page.evaluate(()=>opening[0]),'welcome');
+  await assertSilent(page);
+  assert.ok((await timeline(page)).some(([, ,e])=>e==='welcome'));
+  assert.equal((await memory(page)).bubbles,updated.bubbles);
   console.log('Damaged update rejected. Last complete release still launches offline with the hand-and-heart cue.');
   assert.deepEqual(errors,[]);
   console.log('Network requests',requests.filter(r=>r[1]==='index.html').map(r=>r[0]));

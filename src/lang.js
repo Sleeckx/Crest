@@ -82,14 +82,9 @@ Choose a gift for both Crests|Kies een cadeau voor beide Crests|Escolhe um prese
 Your friend is choosing a gift…|Je vriendje kiest een cadeau…|O teu amigo está a escolher um presente…
 Can I live on your phone?|Mag ik op je telefoon wonen?|Posso viver no teu telemóvel?
 Take me home! Can we play offline?|Neem me mee! Spelen we offline?|Leva-me contigo! Jogamos sem Internet?
-My update is ready! Reload with me?|Mijn update is klaar! Samen herladen?|A minha atualização está pronta! Recarregamos?
 Install Crest|Crest installeren|Instalar o Crest
 Install|Installeren|Instalar
 Later|Later|Mais tarde
-I found an update! Try it with me?|Ik heb een update! Samen proberen?|Encontrei uma atualização! Experimentamos?
-Update ready|Update klaar|Atualização pronta
-Reload|Herladen|Recarregar
-Reload to play the new version|Herlaad om de nieuwe versie te spelen|Recarrega para jogares a nova versão
 Crest is installed|Crest is geïnstalleerd|O Crest está instalado
 Ready offline|Offline beschikbaar|Pronto para jogar sem Internet
 Saving for offline play…|Opslaan voor offline spelen…|A guardar para jogares sem Internet…

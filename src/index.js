@@ -19,9 +19,12 @@ window.crestInsets=(l,t,r,b)=>{
   reflow();
 };
 async function init(){
-  const m=readMemory(),stage=new Stage(),audio=new Sound(m.music);
+  const m=readMemory();
   selectLanguage(m.lang);
   $('#bootMsg').textContent=tr('Waking up Crest…');$('#lost').textContent=tr('Restoring the 3D scene…');
+  // Never start the old garden or write to the save during a launch update.
+  if(window.crestInstall)await window.crestInstall.launch;
+  const stage=new Stage(),audio=new Sound(m.music);
   const awake=new ScreenAwake(m,()=>ui?.refreshAwake());
   const art=await loadToys(),fx=new Effects(stage,art);
   let ui;
