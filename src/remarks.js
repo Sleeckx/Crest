@@ -1,6 +1,6 @@
 import {inflect} from './chirp.js';
 import {Lines} from './tales.js';
-import {bell,clamp,max,mix,rise,sin} from './math.js';
+import {bell,clamp,max,mix,ramp,rise,sin} from './math.js';
 
 // Reuse the same little language as the phone calls, without adding a
 // translation, caption or new command. Every thought has a natural exit.
@@ -132,7 +132,7 @@ export function replyPose(p,a,hand,pair,smile,squeeze){
   }
 }
 
-export function remarkPose(p,a,calm,hand,pair,smile,squeeze,surprise){
+export function remarkPose(p,a,state,hand,pair,smile,squeeze,surprise){
   const {thought,side,time:t,finishAt:end}=a,i=side===1?1:0;
   const hushed=thought==='whisper',asking=thought==='question',story=thought==='story';
   const focus=rise(t,.012,.305,end-.668,end-.067);
@@ -155,7 +155,7 @@ export function remarkPose(p,a,calm,hand,pair,smile,squeeze,surprise){
     // Let the face lean in above the planted feet. A change to "near"
     // here would move the entire pet and its contact shadow.
     p.turn-=side*.093*close;
-    p.pitch+=(calm?.062:.149)*close;
+    p.pitch+=(state.calm?.062:.149)*close;
     p.bend+=side*.058*close;
     hand(p,i,.354,p.hat==='glasses'?-.26:-.173,.999,close,0,.033);
     hand(p,1-i,.398,-.329,.911,close);
@@ -182,7 +182,15 @@ export function remarkPose(p,a,calm,hand,pair,smile,squeeze,surprise){
     pair(p,.215,-.263,.981,inhale);
     p.pitch-=.073*inhale;p.glint+=.259*inhale;p.open+=.081*inhale;
     pair(p,.693,-.201,.923,open,.67);
-    pair(p,1.082+.052*sway,.339+.069*sway,.541,big,1);
+    // At the edge, show the nearer paw to the player instead of reaching
+    // around the headphones. Keep the wide sweep on the other side.
+    const {shownX,stage}=state;
+    for(let j=0;j<2;j++){
+      const room=stage.half-(j?1:-1)*shownX;
+      const tuck=1-ramp(1.48,1.81,room);
+      hand(p,j,mix(1.082+.052*sway,.862+.027*sway,tuck),
+        mix(.339+.069*sway,.187+.027*sway,tuck),.541+.265*tuck,big,1);
+    }
     p.gazeY+=.476*open+.124*big;p.pitch+=.115*spring-.086*big;
     p.turn+=side*.083*sweep;p.tilt+=side*(.088*sweep-.147*open+.075*big*sway);
     squeeze(p,.087*spring-.059*big-.051*inhale);

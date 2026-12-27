@@ -885,7 +885,7 @@ export class Animator {
         phonePose(p,a,hand,smile,squeeze,calm,state.stage.half+side*state.shownX);
         break;
       case 'chat':
-        remarkPose(p,a,calm,hand,pair,smile,squeeze,surprise);
+        remarkPose(p,a,state,hand,pair,smile,squeeze,surprise);
         break;
       case 'hum':
         humPose(p,a,hand,smile,squeeze);

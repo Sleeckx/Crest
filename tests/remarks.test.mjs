@@ -4,6 +4,7 @@ import {seeded} from '../src/math.js';
 import {garden,checkPose} from './garden-fixture.mjs';
 import {inflect,laughs} from '../src/chirp.js';
 import {planRemark,replyTo} from '../src/remarks.js';
+import {armRadius,projectPoint,solveRig} from '../src/rig.js';
 
 const lines={
   whisper:['lu rri pi mru','secret'],question:['ki lu pi pu','curious'],
@@ -109,6 +110,23 @@ test('a story grows from one gesture to two wide raised paws at its climax',()=>
   step(1.09);assert.ok(reach()>2&&g.pose.hands.every(v=>v[1]>.238));
   const [intro,end]=calls(events);
   assert.ok(end[2]>intro[2]);assert.equal(end[1].parts[0].name,intro[1].parts[0].name);
+});
+test('a story beside either edge keeps both paws in frame without sliding Crest',()=>{
+  for(const edge of [-1,1])for(const offset of [1,.75,.5,.25])for(const hat of ['plain','glasses','phones']){
+    const {g,s,frame}=garden({hz:30,settings:{hat},width:360,height:740});
+    const x=g.x=edge*offset*s.limit;
+    const a=turn(g,'story',-edge);
+    for(let i=0;i<Math.floor(a.finishAt*30);i++){
+      frame();
+      assert.equal(g.shownX,x);assert.equal(g.petScale,1);assert.equal(g.pathY,0);
+      const p=solveRig(g.pose);
+      for(const arm of p.arms){
+        const paw=projectPoint(p,...arm.b);
+        assert.ok(Math.abs(x+paw.x)+armRadius(p,arm,1)<s.half-.02,
+          hat+' paw cut off at '+a.time+'s with x='+x);
+      }
+    }
+  }
 });
 test('a laugh cuts off the phrase, shakes the cheeks and leaves one heart',()=>{
   const {g,step,events}=garden();const a=turn(g,'giggles');step(a.laughAt+.13);
