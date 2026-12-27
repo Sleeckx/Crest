@@ -51,7 +51,7 @@ export class Continuity {
           return 'encore';
         }
         if(strong&&this.chance('burst',now,.26+.32*m.tickle,12))return 'holdLaugh';
-      }else if(last.held>.58&&this.chance('nudge',now,.23+.42*m.trust,9)){
+      }else if(last.held>.58&&this.chance('nudge',now,.23+.42*m.trust+.193*(g.relationship?.trust??0),9)){
         return 'leanIn';
       }
     }

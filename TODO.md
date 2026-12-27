@@ -27,8 +27,8 @@
 - [x] Recognise a familiar greeting and anticipate it on a later visit.
 - [x] Develop a personal favourite treat.
 - [x] Remember a particularly fun activity and try to recreate it.
-- [ ] Develop little habits unique to this Crest.
-- [ ] Grow more comfortable and affectionate with the player over time.
+- [x] Develop little habits unique to this Crest.
+- [x] Grow more comfortable and affectionate with the player over time.
 
 ## Playful mischief
 
@@ -52,6 +52,7 @@
 - [x] Make six new syllables from the same three recordings, matching Crest’s pitch, volume and rhythm.
 - [x] Add 50 more spontaneous lines, including 13 more question-and-answer pairs for calls. Keep these out of the phrasebook.
 - [x] Verify playback, lip timing, interruption and variation offline.
+- [ ] Smooth the joins between syllables in spoken sentences, keeping pauses, question intonation and lip timing.
 
 ## Dreams and waking up
 
@@ -61,6 +62,7 @@
 - [x] Wake up puzzled, recognise the player and beam.
 - [x] Mumble a sleepy alien greeting.
 - [x] Smooth the transition into sleep, including the yawn, settling down and picking up the toy.
+- [ ] Keep the sleepy paws clear of the glasses on the way to the plush.
 
 ## Movement and updates
 

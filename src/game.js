@@ -173,6 +173,7 @@ export class Game {
       const spot=this.relationship.greeting;
       a.greeting=spot==='horn'&&hornsOf(this.memory)==='smooth'?'head':spot;
     }
+    if(name==='hi'||name==='kiss'||name==='snuggle')a.comfort=this.relationship.trust;
     if(name==='invite')a.favourite=a.wish===this.relationship.favouriteGame;
     if(name==='eat')a.favourite=a.treat.kind===this.relationship.favouriteTreat;
     if(name==='chat')planRemark(this,a);
@@ -848,8 +849,9 @@ export class Game {
       if(at(.565))burst('heart',1.58,2,.556);
     }
     if(n==='snuggle'){
-      if(at(.602))s.say('love',.261*level,.99);
+      if(at(.602))s.say('love',.261*level,1.027-.082*a.comfort);
       if(at(1.185))this.fx.spawn('heart',x+.532*a.side,1.663,1,.42);
+      if(a.comfort>.56&&at(1.861))this.fx.spawn('heart',x-.478*a.side,1.594,1,.39);
     }
     if(n==='yawn'){
       if(at(.468))s.say('yawn',.231,rand(.91,1.02));
@@ -903,7 +905,7 @@ export class Game {
       else if(a.pad||a.first)s.say(a.pad?'ki':'hello',.345,a.first?1.013:1.101);
       else this.laugh(.39,.323);
     }
-    if(n==='wink'&&at(.364))this.fx.spawn('twinkle',x-.554,1.25,4,.455);
+    if(n==='wink'&&at(.364))this.fx.spawn('twinkle',x+.554*(a.habit?a.side:-1),1.25,4,.455);
     if(n==='proud'&&at(.451)){this.laugh(.32,.273*level);burst('heart',1.701,2,.731)}
     if(this.performing)this.jam.step(t,t-old);
     if(n==='eat'){
@@ -1035,7 +1037,7 @@ export class Game {
         const next=!panel&&!rushed&&this.continuity.follow(this,a);
         if(next)this.begin(next,{auto:true,personal:true,side:a.side,stroke:a.stroke});
         else{
-          const pending=rushed?'hiccup':!this.calm&&!a.auto&&!panel?this.feelings.pick(this.clock):null;
+          const pending=rushed?'hiccup':!this.calm&&!a.auto&&!panel?this.feelings.pick(this.clock,false,this.relationship):null;
           this.begin('idle',{pending,rushed,gap:max(rand(.054,.263),this.tastingUntil-this.clock),side:a.side});
         }
       }
@@ -1071,8 +1073,10 @@ export class Game {
         this.begin('skip',{duration:.406+.351*abs(this.x),init:this.x,treat:{target:0}});
       }else{
         const tune=idleTune(this);
-        const name=tune?'hum':this.feelings.pick(this.clock,true)||'look';
-        this.begin(name,{side:pick([-1,1]),auto:true,quiet:true,tune});
+        const name=tune?'hum':this.feelings.pick(this.clock,true,this.relationship)||'look';
+        const habit=name===this.relationship.habit;
+        const side=habit?this.relationship.side:pick([-1,1]);
+        this.begin(name,{side,auto:true,quiet:true,tune,habit});
       }
     }
     this.x=this.stage.safe(this.x);

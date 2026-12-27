@@ -148,6 +148,23 @@ export function solveRig(p) {
   }
   for(let i=0;i<2;i++){
     const arm=forearm(p,i);
+    if(p.belowFrames&&p.hat==='glasses'&&!p.phone&&!p.targets&&!p.prop&&!p.paddle&&!p.plush&&!p.mic){
+      // Round the outside of the frame with the elbow before bringing
+      // the paw across the front of the cheek. Keep high waves free.
+      const {a,b,c}=arm,side=i?1:-1;
+      const tuck=p.belowFrames*(1-ramp(.912,1.169,abs(b[0])));
+      a[0]=mix(a[0],side*.897,tuck);
+      a[1]=mix(a[1],-.147,tuck);
+      a[2]=mix(a[2],.443,tuck);
+      // Foreshorten the far arm through a turn, keeping the paw print
+      // visible when Crest holds it up for a look.
+      b[0]=mix(b[0],side*max(.352-.162*side*p.turn,abs(b[0])),tuck);
+      b[1]=mix(b[1],min(b[1],-.296+.132*p.paws[i]),tuck);
+      b[2]=mix(b[2],max(b[2],1.193),tuck);
+      c[0]=mix(c[0],side*(.314-.234*abs(b[0])),tuck);
+      c[1]=mix(c[1],-.027,tuck);
+      c[2]=mix(c[2],.307-.19*ramp(.439,.808,abs(b[0])),tuck);
+    }
     if(p.prop&&p.hat==='phones'){
       // Duck beneath the ear cup when reaching around the hip, then
       // roll the shoulder forward on the underhand throw.

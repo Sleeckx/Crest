@@ -38,6 +38,10 @@ Turning your phone leaves Crest and the toys in place. In Fireflies, tap a firef
 
 Tap the garden to toss a treat, or pick a favourite from **Paw → Feed**. Crest has ten ways to react after a snack, from happy little hums to giggles and a bouncing “Ki-ma!” Listen for different bites when you switch treats. Feed Crest three treats in quick succession and watch the second hiccup catch your pet by surprise. In **Cravings**, tap a plate or drag a snack to Crest. The treat moves to the lips and follows each bite. Tap Crest for a reminder of the order.
 
+Try greeting Crest the same way on two visits. Next time you might see a foot offered for a tickle or a little wiggle of the horns. Crest remembers favourite petting spots, too. A heart in **Feed**, **Play** or **Sing** marks a recent favourite. These preferences can change as you try new things together.
+
+Each saved Crest has a little habit. Watch which eye winks, which paw gets inspected or which toes wiggle. As you spend time playing and cuddling, Crest gets more likely to blow a kiss or ask for another stroke. Look for an extra squeeze midway through a hug.
+
 ## Take a selfie with Crest
 
 Tap **Paw → Camera → Selfie**. In a game, use the camera at the top. Choose **Snapshot** for a picture of the garden or the current activity. Taking a snapshot uses only the game drawing.
@@ -76,7 +80,9 @@ After about a minute of quiet garden time, Crest might call a friend for a chat 
 
 The friends keep chatting even if you shake the phone or turn it upside down. Pet or tickle Crest, tap the friend, or use the red phone to hang up. This is a pretend call that works offline without contacts, a camera or a microphone.
 
-After about a minute and a half of quiet garden time without a call, Crest settles down for a nap. Time in another app or behind a menu doesn’t count. Running, jumping and catching toys make Crest sleepy faster. Crest props up heavy eyelids with both paws, jolts awake twice and finally dozes off. Watch Crest reach behind a hip, tuck a plush under its chin and fall asleep sitting up. The games you choose most decide which plush comes to bed. Water and firefly games favour the duck, jumping and matching games favour the bunny, and the others favour the bear. Watch for a tiny dream about the last game and a happy stretch after 17 to 24 seconds. Tap to wake Crest early. Choosing **Nap** yourself lets Crest sleep until you wake your pet. A nap resets tiredness, boredom and the timing of play requests. You keep your friendship, stickers and scores.
+After about a minute and a half of quiet garden time without a call, Crest settles down for a nap. Time in another app or behind a menu doesn’t count. Running, jumping and catching toys make Crest sleepy faster. Crest props up heavy eyelids with both paws, jolts awake twice and finally dozes off. Watch Crest reach behind a hip, tuck a plush under its chin and fall asleep sitting up. The games you choose most decide which plush comes to bed. Water and firefly games favour the duck, jumping and matching games favour the bunny, and the others favour the bear.
+
+Look for dreams about things you did together today, a sleepy grab for a slipping plush and a tiny giggle. After 17 to 24 seconds, Crest wakes up and looks around for you. Tap to wake Crest early. Choosing **Nap** yourself lets Crest sleep until you wake your pet. A nap resets tiredness, boredom and the timing of play requests. You keep your friendship, stickers and scores.
 
 The big sun behind Crest sets as a nap begins or you start **Fireflies**. A crescent moon rises over the candy hills. Wake Crest or finish the game to watch the sunrise. You can even tap halfway through sunset to turn it around. With **Reduced motion** on, the sun and moon fade in place.
 
@@ -114,6 +120,7 @@ Use Node.js 24 and run `npm ci`, then `npm test`. The unbundled game lives in `s
 - `npm run check:gestures` verifies Peekaboo, cheek squeezes, horn rubs, lifts and simulated sensors in phone-size Chrome.
 - `npm run check:bath` washes, styles and rinses with touch input in all three languages, including tool toggles, local foam, simultaneous tickles and stopping the water sound on release, cancellation or opening the camera.
 - `npm run check:phone` checks the Call tile in three languages, shuffled friends across a reload, both sides of the conversation, rotation, hang-ups and touch reactions in offline Chrome.
+- `npm run check:companion` checks the reflection and bubble pops, favourite touches, learned greetings and favourite menu choices in offline Chrome.
 - `npm run check:together` pairs two isolated mobile Chrome contexts using the public Crest Together service and a local game build. It checks native WebRTC, QR and code entry, audio, rotation, a full match and cleanup. Only the test gardens and their sounds and game events are shared. This check needs internet.
 - `CREST_TEST_SITE=blocked npm run check:together` forces the encrypted HTTPS route. Use `CREST_TEST_SITE=handover` to interrupt a direct call, `CREST_TEST_SKIP=1` to drop every nineteenth exchange or `CREST_TEST_FILE=1` to pair a local HTML host with a browser guest. Connection overrides are confined to the test build.
 - `npm run check:contact` tests petting and playing at the same time, spontaneous chatter and snack placement against the rendered lips in Chrome.

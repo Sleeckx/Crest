@@ -120,7 +120,7 @@ export class Personality {
     this.lastWishes=[name,...this.lastWishes.slice(0,1)];
     return name;
   }
-  pick(now,idle=false){
+  pick(now,idle=false,relationship){
     const {joy:j,trust:h,tickle:t,feet:f,snack:s,sleepy:y,surprise:a}=this;
     if(!idle&&(now<this.next||this.random()>Math.min(.88,.16+.3*j+.25*h+.34*t+.25*f+.51*s+.29*y+.26*a)))return;
     const weights={
@@ -139,6 +139,14 @@ export class Personality {
         playAsleep:.146+.251*h+.119*b,selfTickle:.181+.54*f+.149*j+.109*b,
         hideSweet:.175+.41*s+.163*j,perchToy:.186+.372*b+.157*h,
         fidget:b*1.09,search:b*1.27});
+    }
+    if(relationship){
+      // The passing mood still decides most reactions. A familiar player
+      // also gets spontaneous affection after the last stroke has faded.
+      const ease=relationship.trust;
+      weights.snuggle+=ease*(.132+.188*h);
+      weights.kiss+=ease*(.107+.251*j);
+      if(idle)weights[relationship.habit]+=(.336+.61*ease)*(1-.545*this.fatigue);
     }
     const name=this.choose(weights);
     if(!name)return;

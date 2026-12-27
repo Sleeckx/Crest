@@ -14,10 +14,11 @@ import {prankLengths,prankPose} from './mischief.js';
 import {sleepingMotion,wakingMotion} from './dreams.js';
 import {propLengths,propPose} from './prank-props.js';
 const sides=[-1,1];
+const freePaws=new Set(['idle','hi','kiss','snuggle','wink','inspect','sway','scratch','fidget','cuddle','press','boop','tickling','tickle','proud','leanIn']);
 export const apparentSize=pose=>1+.115*pose.near;
 export function neutral() {
   return {
-    near:0,height:1,width:1,bodyY:.977,turn:0,tilt:0,pitch:0,
+    near:0,belowFrames:0,height:1,width:1,bodyY:.977,turn:0,tilt:0,pitch:0,
     open:1,arch:1,wink:0,gazeX:0,gazeY:0,glint:1,blush:.62,pinch:0,cheek:0,puff:0,
     mouth:.51,smile:1,wide:1,tongue:0,pout:0,sad:0,tear:0,air:0,stance:0,spin:0,
     plumes:[0,0,0],bend:0,feet:sides.map(s=>[s*.858,.258,.679,-s*.28,0]),
@@ -694,7 +695,7 @@ function tuckIn(p,a,dream,cuddle,twitch){
     f[3]=mix(f[3],-sides[i]*.32+(i===near?side*.088*twitch:0),pull);
   }
 }
-const scalarKeys=['pinch','puff','plush','collect','snug','slip','scoop','resting','stance','height','width','bodyY','turn','tilt','pitch','open','arch','wink','gazeX','gazeY','glint','blush','cheek','mouth','smile','pout','sad','tear','wide','tongue','air','spin','bend','beat'];
+const scalarKeys=['belowFrames','pinch','puff','plush','collect','snug','slip','scoop','resting','stance','height','width','bodyY','turn','tilt','pitch','open','arch','wink','gazeX','gazeY','glint','blush','cheek','mouth','smile','pout','sad','tear','wide','tongue','air','spin','bend','beat'];
 export function blend(a,b,t){
   if(t>=1)return b;
   const out={...b,toy:b.toy||a.toy,toySide:b.toySide||a.toySide};
@@ -766,6 +767,7 @@ export class Animator {
     }
     const blink=rise(t0-this.blink,0,.067,.099,.206);
     const duration=a.finishAt??lengths[name]??Infinity;
+    p.belowFrames=Number(p.hat==='glasses'&&freePaws.has(name)&&state.pawTime<0);
     const base=calm||t>duration-.19?structuredPose(p):null;
     switch(name) {
       case 'idle':
@@ -1021,6 +1023,11 @@ export class Animator {
         squeeze(p,.09*bell(t,.151,.117)-.032*w+.025*ph*w);
         p.mouth+=.301*w;p.blush+=.23*w;
         p.feet[j][1]+=.087*w*(.59+.4*ph);
+        if(name==='hi'&&!a.home){
+          const welcome=w*a.comfort;
+          p.glint+=.233*welcome;p.blush+=.211*welcome;
+          hand(p,1-j,.19,-.273+.028*ph,.985,welcome);
+        }
         if(a.greeting)familiarHello(p,a);
         if(a.home){
           // A little hop, point up at the button, then tuck both paws under
@@ -1040,10 +1047,14 @@ export class Animator {
         }
         break;
       }
-      case 'wink':
-        p.wink=rise(t,.21,.286,.68,.754);p.tilt+=.16*bell(t,.528,.34);
-        p.tongue=.58*bell(t,.55,.213);p.mouth+=.12*p.wink;
+      case 'wink':{
+        const eye=a.habit?side:-1;
+        const wink=rise(t,.21,.286,.68,.754);
+        p.wink=-eye*wink;p.tilt-=eye*.16*bell(t,.528,.34);
+        p.tongue=.58*bell(t,.55,.213);p.mouth+=.12*wink;
+        if(a.habit)hand(p,side>0?1:0,.51,-.22,.959,rise(t,.129,.361,.627,.973));
         break;
+      }
       case 'look':
         p.gazeX=mix(p.gazeX,side*.87,rise(t,0,.177,1.26,1.694));
         p.tilt+=side*.222*rise(t,.125,.578,1.74,2.26);
@@ -1051,9 +1062,10 @@ export class Animator {
         hand(p,side>0?1:0,.454,-.2,.852,rise(t,.38,.82,1.9,2.31));
         break;
       case 'sway':{
-        const q=sin(t*5.2)*rise(t,.05,.38,2.159,2.63);
+        const q=sin(t*5.2)*rise(t,.05,.38,2.159,2.63)*(a.habit?side:1);
         p.tilt+=.142*q;
         p.feet[0][1]+=.13*max(0,q);p.feet[1][1]+=.13*max(0,-q);
+        if(a.habit)pair(p,.212,-.268+.036*q,.96,rise(t,.209,.548,1.968,2.406));
         smile(p,rise(t,.4,.7,1.95,2.33),.17);p.bend+=.058*q;
         break;
       }
@@ -1324,6 +1336,8 @@ export class Animator {
         p.wide=mix(p.wide,.463,inhale);
         pair(p,.177,-.138,1.025,inhale);
         pair(p,.936,.072,.77,send,1);
+        p.glint+=.339*send*a.comfort;
+        p.blush+=.212*send*a.comfort;
         break;
       }
       case 'hiccup':{
@@ -1362,16 +1376,21 @@ export class Animator {
         p.tilt+=side*w*(.28+.033*nuzzle);p.turn+=side*.091*w;
         squeeze(p,.081*w+.016*nuzzle);
         pair(p,.25,-.268,.969,w);
-        hand(p,side>0?1:0,.464,-.087+.021*nuzzle,.921,w);
+        hand(p,side>0?1:0,.464,-.11+.021*nuzzle,.921,w);
         p.arch=-1;smile(p,rise(t,.216,.447,1.968,2.457),.108+.046*nuzzle);
         p.pitch-=.05*w;
         p.feet[side>0?0:1][3]+=.148*nuzzle;
+        const hug=rise(t,1.152,1.469,1.824,2.36)*a.comfort;
+        hand(p,side>0?0:1,.243,-.236,.998,hug);
+        p.tilt+=.059*side*hug;p.blush+=.382*hug;
+        p.cheek+=.024*hug;squeeze(p,.037*hug);
+        if(p.hat==='glasses')p.tilt*=1-.37*w;
         break;
       }
       case 'toes':case 'fidget':{
         const slow=name==='fidget',w=rise(t,.045,.413,lengths[name]-.568,lengths[name]-.13);
         const rhythm=sin(t*(slow?5.39:10.472))*side;
-        if(!slow)p.toes={i:side>0?1:0,amount:w,phase:t*16};
+        if(!slow||a.habit)p.toes={i:side>0?1:0,amount:w,phase:t*(slow?11:16)};
         for(let i=0;i<2;i++){
           const r=rhythm*sides[i];
           p.feet[i][1]+=w*max(0,r)*(slow?.083:.176);
