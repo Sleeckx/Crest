@@ -19,7 +19,7 @@ export class Mannerisms {
     this.pace=damp(this.pace,pace,1.96,dt);
     this.phase+=dt*this.pace;
     this.breath=sin(this.phase)*(1+.261*this.effort+.082*calm);
-    const free=!g.calm&&g.name==='idle'&&!g.touch&&!g.responding&&!g.tingle&&!g.slide&&g.pawTime<0;
+    const free=!g.calm&&g.name==='idle'&&!g.touch&&!g.responding&&!g.tingle&&g.pawTime<0;
     if(free&&t>=this.nextFlick){
       const shape=hornsOf(g.memory);
       this.nextFlick=t+rand(5.1,13.8);
@@ -33,7 +33,7 @@ export class Mannerisms {
     this.flick=free&&age<.52?(.137*bell(age,.094,.049)-.076*bell(age,.211,.066)+.029*bell(age,.336,.081)):0;
   }
   shift(p,g){
-    if(g.calm||g.slide||g.pawTime>=0||g.touch||g.responding||g.tingle)return;
+    if(g.calm||g.pawTime>=0||g.touch||g.responding||g.tingle||Math.abs(g.tiltX)>.18)return;
     const t=g.action.time;
     const lean=rise(t,.71,1.77,3.223,4.561)*sin(g.clock*.651);
     p.bend+=.073*lean;p.tilt-=.058*lean;

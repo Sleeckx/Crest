@@ -14,7 +14,7 @@ import {Personality} from './personality.js';
 import {Continuity,reactionSounds} from './continuity.js';
 import {tripOffset,soloPlay,selectedToy} from './companion.js';
 import {solveRig,projectPoint,pointOn} from './rig.js';
-import {PI,TAU,sin,cos,min,max,hypot,clamp,mix,ease,ramp,rand,pick,abs,damp,Spring} from './math.js';
+import {PI,TAU,sin,cos,min,max,hypot,clamp,mix,ease,ramp,rand,pick,abs,damp} from './math.js';
 import {tricks,treats,bond,milestones,playmate,favourite} from './memory.js';
 
 export class Game {
@@ -27,7 +27,7 @@ export class Game {
     this.continuity=new Continuity();
     if(memory.lastSeen>0&&!memory.calm)this.feelings.reunion=.85;
     this.tiltX=this.tiltY=this.vx=this.vy=this.rubs=this.flourish=this.night=0;
-    this.inverted=false;this.slide=null;
+    this.inverted=false;
     this.dim=0;this.tint=[0,0,0];this.stride=0;this.speed=0;this.facing=1;
     this.inviting=false;this.introTime=0;this.pawTime=-1;this.pawWait=0;this.showPaw=false;this.firstTap=true;this.jam=null;
     this.treats=[];this.tastingUntil=0;this.mode='home';this.bubbles=[];this.ball=null;this.score=0;
@@ -602,36 +602,14 @@ export class Game {
        this.touch||this.responding||this.air||this.peek.waiting.size||this.events.panel?.()||
        this.events.railOpen?.()||this.name==='fetch'||this.name==='invite')return;
     if(this.name!=='idle'&&!this.action.auto)return;
-    const side=this.slide?.offset.x||x;
     this.attend();
-    this.slide=null;
-    this.begin('roll',{side:side<0?-1:1,auto:true});
+    this.begin('roll',{side:x<0?-1:1,auto:true});
   }
-  balance(dt){
-    if(this.name==='roll'){
-      const a=this.action;
-      if((!this.inverted||!this.memory.motion)&&a.time>.64)a.riseAt??=a.time;
-      if(a.riseAt!==undefined&&a.time-a.riseAt>.667)this.begin('idle');
-      return;
-    }
-    const free=this.memory.motion&&!this.air&&!this.touch&&!this.responding&&!this.events.panel?.()&&
-      !this.events.railOpen?.()&&!this.treats.length&&!this.gameActive;
-    if(!free||this.name!=='idle'||this.pawTime>=0){
-      this.slide=null;
-      return;
-    }
-    const x=this.tiltX;
-    const strength=ramp(.182,1,abs(x));
-    if(!this.slide){
-      if(!strength)return;
-      this.slide={base:this.x,offset:new Spring()};
-    }
-    const {base,offset}=this.slide;
-    const target=Math.sign(x)*strength*(this.calm?.109:.373);
-    this.x=this.stage.safe(base+offset.step(target,dt,9.1,.706));
-    if(!strength&&abs(offset.x)<.001&&abs(offset.v)<.009){
-      this.x=this.stage.safe(base);this.slide=null;
-    }
+  balance(){
+    if(this.name!=='roll')return;
+    const a=this.action;
+    if((!this.inverted||!this.memory.motion)&&a.time>.64)a.riseAt??=a.time;
+    if(a.riseAt!==undefined&&a.time-a.riseAt>.667)this.begin('idle');
   }
   shake(strength='strong'){
     // A jostle must never count as a touch that hangs up on a friend.
@@ -950,7 +928,7 @@ export class Game {
     if(this.hangup&&this.clock-this.hangup.at>.652)this.hangup=null;
     if(this.tingle&&this.clock-this.tingle.start>1.133)this.tingle=null;
     this.peek.hold();
-    this.balance(dt);
+    this.balance();
     const panel=!!this.events.panel?.();
     const available=!panel&&!this.responding&&!this.events.controlsVisible?.();
     if(this.inviting&&available&&!this.asleep)this.introTime+=dt;
@@ -1064,7 +1042,7 @@ export class Game {
         this.clock>=this.nextChat&&idleFor>.739&&!this.feelings.tired&&this.clock>this.tastingUntil+.75){
       this.nextChat=this.clock+rand(24,41);
       this.begin('chat',{line:this.chatter.choose(),side:this.x>.15?-1:this.x<-.15?1:pick([-1,1]),auto:true});
-    }else if(a.name==='idle'&&this.clock>this.nextEmote&&!this.calm&&!panel&&!this.responding&&!this.slide){
+    }else if(a.name==='idle'&&this.clock>this.nextEmote&&!this.calm&&!panel&&!this.responding){
       if(abs(this.x)>.253&&idleFor>3.32&&!this.events.railOpen?.()){
         this.facing=-Math.sign(this.x);
         this.begin('skip',{duration:.406+.351*abs(this.x),init:this.x,treat:{target:0}});

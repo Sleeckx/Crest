@@ -79,7 +79,7 @@ const modes={
 };
 const settings=[
   ['music','Music','Background music, dancing and singing','music'],
-  ['motion','Tilt & shake','Tilt to slide or roll the ball. Turn upside down for a back roll. Shake gently for stars and giggles.','tilt'],
+  ['motion','Tilt & shake','Tilt to make Crest lean or roll the ball. Turn upside down for a back roll. Shake gently for stars and giggles.','tilt'],
   ['haptics','Haptics','Tiny taps when you play together','buzz'],
   ['awake','Keep screen awake','Screen stays on while playing','awake'],
   ['light','Hand sensor','Play Peekaboo by covering the sensor. Room light can also soften the sky.','sun'],
@@ -474,7 +474,7 @@ export class UI {
     const option=this.content.querySelector('[data-option="motion"]');
     option.setAttribute('aria-checked',String(this.m.motion&&!option.disabled&&['active','starting','unavailable'].includes(status)));
     option.setAttribute('aria-busy',String(status==='requesting'));
-    const text={ask:'Allow motion to play by tilting.',active:'Hold your phone comfortably, then tap Recenter.',
+    const text={ask:'Allow motion to play by tilting.',active:'Hold still for a moment to centre Crest automatically. You can also tap Recenter.',
       requesting:'Waiting for Chrome to allow motion…',
       starting:'Listening for motion…',denied:'Motion is blocked. Check Chrome’s motion sensor permissions.',unavailable:'No movement detected. Check sensor access.',off:''};
     row.hidden=!this.m.motion||!this.senses.hasMotion||!status||status==='off';

@@ -72,7 +72,11 @@ try {
   await advance(2.42);
   await touch('touchStart',top);
   assert.equal((await advance(.48)).name,'peekaboo');
-  await touch('touchCancel');await advance(1.85);
+  await touch('touchCancel');
+  // Chrome can acknowledge the injected cancel before dispatching it.
+  // Wait for the real handler before advancing the frozen animation clock.
+  await page.waitForFunction(()=>!__crest.game.peek.held,null,{polling:20,timeout:2000});
+  await advance(1.85);
   assert.equal((await advance(.32)).name,'idle');
   assert.equal(await page.evaluate(()=>__crest.game.peek.waiting.size),0);
   const sensor=await page.evaluate(async()=>{
@@ -110,8 +114,10 @@ try {
     tilt(38,0,.2);
   });
   const tilt=(...args)=>page.evaluate(args=>tilt(...args),args);
-  const first=await tilt(38,0,.177),sliding=await tilt(38,31,.74);
-  assert.ok(sliding.x-first.x>.26&&sliding.lean<-.16,JSON.stringify({first,sliding}));await shot('slide');
+  const first=await tilt(38,0,.177),leaning=await tilt(38,31,.74);
+  assert.ok(leaning.x===first.x&&leaning.lean<-.106,JSON.stringify({first,leaning}));await shot('lean');
+  const settled=await tilt(38,31,2.4);
+  assert.equal(settled.x,first.x);assert.ok(Math.abs(settled.tx)<.04);
   assert.equal((await tilt(-68,5,.134)).name,'idle');
   assert.equal((await tilt(-68,5,.981)).name,'roll');
   const roll=await tilt(-64,1,.627);await shot('roll');
@@ -123,7 +129,7 @@ try {
   await touch('touchEnd');
   const up=await tilt(38,0,1.371);
   assert.equal(up.name,'idle');assert.ok(Math.abs(up.pitch)<.13&&Math.abs(up.x-first.x)<.02);
-  console.log('Chrome orientation, slide, roll, ticklish raised pad and recovery passed');
+  console.log('Chrome orientation, steady lean, automatic centring, roll, ticklish raised pad and recovery passed');
   const pulse=amp=>page.evaluate(amp=>{
     const shake=x=>window.dispatchEvent(new DeviceMotionEvent('devicemotion',{
       acceleration:{x,y:0,z:0},rotationRate:{alpha:0,beta:0,gamma:0}

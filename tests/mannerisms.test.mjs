@@ -47,7 +47,7 @@ test('planted shifts redistribute weight without lifting either foot',()=>{
     assert.ok(sign*p.bend>.055&&sign*p.tilt<-.04);
     assert.equal(p.feet[0][1],flat.feet[0][1]);assert.equal(p.feet[1][1],flat.feet[1][1]);
     assert.ok(sign*(p.feet[1][3]-flat.feet[1][3])>.058);
-    for(const block of ['slide','touch','tingle']){
+    for(const block of ['touch','tingle']){
       const q=neutral(),prior=g[block];g[block]={};m.shift(q,g);g[block]=prior;
       assert.deepEqual(q,flat);
     }

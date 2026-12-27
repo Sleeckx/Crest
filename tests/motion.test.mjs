@@ -17,7 +17,7 @@ function setup(width=360,height=740,hz=60){
     for(let i=0;i<Math.round(seconds*hz);i++){
       const time=g.clock*1000;
       m.reading(time,anglesToGravity(beta,gamma,angle),0,0,angle);
-      g.orient(...m.frame(1/hz,time));
+      g.orient(...m.frame(1/hz,time,!g.gameActive));
       g.step(1/hz);
     }
   };
@@ -49,16 +49,16 @@ test('a roll needs a steady downward top edge, independent of screen rotation',(
 });
 
 for(const [w,h,hz] of [[320,568,24],[360,740,60],[412,915,120]]){
-  test('tilt and slide ease back to the same point without drift at '+hz+' fps',()=>{
+  test('a tilt braces with a paw and never moves the garden anchor at '+hz+' fps',()=>{
     const {g,move}=setup(w,h,hz);
     g.x=.06;
     move(.26,45,2);assert.equal(g.x,.06);
     for(const dir of [1,-1,1,-1]){
       move(.17,45,dir*37);
-      const x=g.x;
-      assert.ok(dir*(x-.06)>0&&Math.abs(x-.06)<.31);
+      assert.equal(g.x,.06);
       move(.64,45,dir*37);
-      assert.ok((g.x-.06)*dir>.319&&Math.abs(g.x)<=g.stage.limit);
+      assert.equal(g.x,.06);assert.equal(g.shownX,.06);
+      assert.ok(g.pose.paws[dir<0?0:1]>.43);
       assert.ok(dir*g.pose.tilt<-.12);
       move(1.59);assert.ok(Math.abs(g.x-.06)<.002);
     }
@@ -70,6 +70,59 @@ for(const [w,h,hz] of [[320,568,24],[360,740,60],[412,915,120]]){
     assert.ok(Math.abs(g.x)<.083);
   });
 }
+
+for(const hz of [24,30,60,120]){
+  test('a different grip self-centres after a steady hold at '+hz+' fps',()=>{
+    const {g,m,move}=setup(360,740,hz);
+    g.x=.083;
+    for(const dir of [-1,1,-1]){
+      move(.56,45,dir*29);
+      assert.ok(g.tiltX*dir>.71);
+      for(let i=0;i<32;i++)move(.084,46+.19*Math.sin(i),dir*29+.44*Math.cos(i));
+      assert.ok(Math.abs(g.tiltX)<.012&&Math.abs(g.tiltY)<.012);
+      assert.equal(g.shownX,.083);
+      assert.ok(Math.abs(m.neutral[0]-m.last[0])<.018);
+    }
+  });
+  test('steering a toy holds the tilt until released at '+hz+' fps',()=>{
+    const {g,move}=setup(360,740,hz);
+    g.startGame('ball');move(4.1,45,-29);
+    assert.ok(g.tiltX<-.74);move(1);assert.ok(Math.abs(g.tiltX)<.01);
+    g.endGame();move(3.55,45,29);
+    assert.ok(Math.abs(g.tiltX)<.01);
+  });
+}
+test('a tap during a lean never saves the offset, including on repeated side changes',()=>{
+  const {g,m,move}=setup();
+  g.feelings.pick=()=>null;g.x=-.171;
+  for(let i=0;i<6;i++){
+    const dir=i%2?1:-1;
+    move(.56,45,dir*34);
+    g.down(g.shownX,1.31);move(.082,45,dir*34);g.up(g.shownX,1.31);
+    move(1.43,45,dir*34);m.calibrate();move(.1,45,dir*34);
+    assert.equal(g.x,-.171);assert.equal(g.shownX,-.171);
+    assert.ok(Math.abs(g.tiltX)<.015);
+  }
+});
+test('changing the screen angle or clearing the sensor forgets the old still interval',()=>{
+  const {g,m,move}=setup();
+  move(1.31);assert.ok(m.still>1);
+  m.clear();assert.equal(m.rest,null);assert.equal(m.still,0);
+  move(.44,61,24,90);assert.equal(g.tiltX,0);assert.equal(g.tiltY,0);
+  move(.49,18,24,90);assert.ok(g.tiltX>.93);
+  m.calibrate();move(.22,18,24,90);assert.equal(g.tiltX,0);
+});
+test('a slow continuous turn is not mistaken for a stationary grip',()=>{
+  const {g,move}=setup();
+  for(let gamma=1;gamma<=35;gamma++)move(.1,45,gamma);
+  assert.ok(g.tiltX>.877);
+  move(3.5,45,35);assert.ok(Math.abs(g.tiltX)<.01);
+});
+test('small hand tremors do not turn into repeated lateral steering',()=>{
+  const {g,move}=setup();
+  for(let i=0;i<48;i++)move(.1,45+.7*Math.sin(i),1.2*Math.cos(i));
+  assert.equal(g.tiltX,0);assert.equal(g.tiltY,0);
+});
 
 test('turns do not steal an active finger, a nap, food, a game, a performance or a menu',()=>{
   for(const job of ['pairs','nap','rock','lift','food','menu','off']){

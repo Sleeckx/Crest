@@ -681,17 +681,12 @@ export class Animator {
     p.pitch=-headY*.16+breath*.017;
     p.tilt=sway*.043-.063*headX-.15*tiltX;
     p.bend=-.045*tiltX;
-    if(name==='idle'&&state.slide){
-      const slide=state.slide.offset;
-      p.bend+=.173*slide.x;
-      p.tilt-=.11*slide.x+.045*slide.v;
-      p.gazeX+=.173*slide.v;
-      p.open+=.082*abs(slide.v);
-      for(let i=0;i<2;i++){
-        const catchUp=clamp(sides[i]*slide.v*.76);
-        hand(p,i,.791,-.136,.707,catchUp,.79);
-        p.feet[i][3]+=.167*slide.v;
-      }
+    if(name==='idle'&&!calm&&abs(tiltX)>.18){
+      // Brace on the downhill side without moving the feet or touch origin.
+      const brace=ramp(.18,.93,abs(tiltX));
+      hand(p,tiltX<0?0:1,.863,-.227,.722,.82*brace,.66);
+      p.bend+=.102*tiltX*brace;
+      p.open+=.055*brace;
     }
     p.mouth=.475+.052*sin(t0*2.48+.38);
     p.hat=state.hat;p.look=state.memory;
