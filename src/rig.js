@@ -15,6 +15,9 @@ function raise(p,v,d) {
 }
 
 export const pointOn=(arm,t)=>arm.a.map((v,k)=>mix(v,arm.b[k],t)+arm.c[k]*4*t*(1-t));
+// The mitt print sits on the front of the round paw, past the arm tip.
+export const padDepth=arm=>arm.b[2]+arm.r1-.006;
+export const padScale=(p,i)=>clamp((p.paws[i]-.45)*2.1)*clamp((p.arms[i].b[1]+.307)*8.55);
 export function forearm(p,i) {
   const s=i===0?-1:1, b=p.hands[i].slice();
   const reach=ramp(.71,1.255,abs(b[0]));

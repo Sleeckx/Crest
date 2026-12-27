@@ -13,8 +13,9 @@ import {Mannerisms,mannerPose,mannerLengths} from './mannerisms.js';
 import {prankLengths,prankPose} from './mischief.js';
 import {sleepingMotion,wakingMotion} from './dreams.js';
 import {propLengths,propPose} from './prank-props.js';
+import {fiveLengths,fivePose} from './high-five.js';
 const sides=[-1,1];
-const freePaws=new Set(['idle','hi','kiss','snuggle','wink','inspect','sway','scratch','fidget','cuddle','press','boop','tickling','tickle','proud','leanIn','nodOff','yawn','nap','wake']);
+const freePaws=new Set(['idle','hi','kiss','snuggle','wink','inspect','sway','scratch','fidget','cuddle','press','boop','tickling','tickle','proud','leanIn','nodOff','yawn','nap','wake','highFive','fiveHit']);
 export const apparentSize=pose=>1+.115*pose.near;
 export function neutral() {
   return {
@@ -33,6 +34,7 @@ export const lengths = {
   ...mannerLengths,
   ...prankLengths,
   ...propLengths,
+  ...fiveLengths,
   hi:2.08,wave:2.05,stretch:3.26,cheer:2.3,beg:2.67,peekaboo:2.97,sneeze:2.63,
   spin:1.55,jump:1.06,boop:1.14,tickle:1.65,press:Infinity,cuddle:Infinity,tickling:Infinity,
   lift:Infinity,fall:Infinity,land:1.04,approach:Infinity,eat:1.83,
@@ -787,6 +789,9 @@ export class Animator {
         break;
       case 'hideSweet':case 'perchToy':
         propPose(p,a,hand,pair,smile,squeeze,surprise);
+        break;
+      case 'highFive':case 'fiveHit':
+        fivePose(p,a,calm,hand,smile,squeeze,arc);
         break;
       case 'fetch': {
         const {walk,stride,leaving,returning,stand:w,carry}=trip(t);
@@ -1687,6 +1692,7 @@ export class Animator {
       const resting=q.resting;
       q=blend(base,q,.79);q.spin=0;q.air=air*.31;q.tilt*=.53+.304*resting;q.turn*=.68;q.bend*=.5;
       q.open=p.open;q.wink=p.wink;q.arch=p.arch;
+      if(name==='highFive'||name==='fiveHit')q.paws=p.paws;
       if(name==='nap'||name==='wake'){
         q.plush/=.79;q.collect/=.79;q.resting/=.79;
       }else q.hands=p.hands;

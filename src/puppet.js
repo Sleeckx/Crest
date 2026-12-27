@@ -1,7 +1,7 @@
 import * as T from 'three';
 import {instruments} from './instruments.js';
 import {apparentSize} from './pose.js';
-import {solveRig} from './rig.js';
+import {solveRig,padScale,padDepth} from './rig.js';
 import {heldProp} from './prank-props.js';
 import {mouthShape} from './mouth.js';
 import {footRadii} from './feet.js';
@@ -463,8 +463,8 @@ export class Puppet {
       joint(i,tmp.copy(arm.b).applyMatrix4(matrix),.18);
       if(contacts)joint(2+i,tmp.copy(arm.mid).applyMatrix4(matrix),.164);
       const pad=this.mitts[i];
-      const padSize=clamp((p.paws[i]-.45)*2.1)*clamp((end[1]+.307)*8.55);
-      pad.position.set(end[0],end[1],end[2]+r1-.006);
+      const padSize=padScale(p,i);
+      pad.position.set(end[0],end[1],padDepth(p.arms[i]));
       pad.scale.setScalar(padSize);pad.visible=padSize>.008;pad.rotation.z=-s*.18;
       const eye=this.eyes[i],lid=this.lids[i];
       // A signed wink blends back to zero on the same eye when interrupted.

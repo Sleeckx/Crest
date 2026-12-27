@@ -348,7 +348,9 @@ export class UI {
     if(changed&&mode==='bath')this.bathTool(null);
     $('#playScore').textContent=score;
     if(changed){
-      if(!active)this.controls(true);
+      // The play rail would cover an outstretched paw on a narrow phone.
+      // Leave just the FAB available until the player opens it again.
+      this.controls(!active&&this.game.name!=='highFive');
       $('#gameName').textContent=active?tr(words[mode]):'';
       $('#gameTip button').hidden=mode!=='echo';
       this.playGuide(active?modes[mode][0]:'');

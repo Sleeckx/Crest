@@ -72,6 +72,7 @@ try {
   await page.waitForFunction(()=>!__crest.audio.loops.has('purr'));
   assert.ok(await page.evaluate(()=>!__crest.game.response&&__crest.game.score===1));
   await tap('finish');
+  if(await page.getAttribute('#fab','aria-expanded')==='false')await page.tap('#fab');
   await tap('outfit');
   await page.waitForFunction(()=>__crest.ui.tray==='outfit'&&__crest.stage.mode==='home');
   await event('touchStart',await point(0,.79));

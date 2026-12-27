@@ -16,6 +16,7 @@ import {Relationship} from './relationship.js';
 import {planRemark,remarkCues,replyTo,replyVoice} from './remarks.js';
 import {idleTune,startHum,humCues} from './humming.js';
 import {Continuity,reactionSounds} from './continuity.js';
+import {fiveOffer,fiveCues,tapFive} from './high-five.js';
 import {prankLengths,prankSounds,TapRhythm} from './mischief.js';
 import {propLengths,propSounds,heldProp} from './prank-props.js';
 import {tripOffset,soloPlay,companionToy,selectedToy,bubblePops} from './companion.js';
@@ -120,7 +121,10 @@ export class Game {
       this.pose.hat=this.hat;this.pose.look=this.memory;
     }
     const panel=this.events.panel?.(),greet=!this.calm&&!panel;
-    if(seconds>=12&&!panel)this.relationship.newVisit();
+    if(seconds>=12&&!panel){
+      this.relationship.newVisit();
+      delete this.continuity.cooldown.highFive;
+    }
     this.feelings.reunion=greet?.95:0;
     this.nextAsk=max(this.nextAsk,this.clock+14);
     this.begin(greet?'hi':'idle',{auto:true,returning:true,side:this.x>0?-1:1});
@@ -224,7 +228,7 @@ export class Game {
   act(name,params={}){
     if(!(name in lengths)&&name!=='idle')return;
     this.attend();
-    if(this.gameActive)this.endGame();
+    if(this.gameActive)this.endGame(false);
     if(this.asleep&&name==='nap')name='wake';
     if(this.performing&&this.name===name&&(!params.song||this.jam.song===params.song))name='proud';
     this.release();
@@ -251,7 +255,7 @@ export class Game {
   // A tapped treat follows a ballistic arc. The last part follows the approaching paws.
   drop(x=0,y=3,kind=this.memory.snack){
     this.attend();
-    if(this.gameActive)this.endGame();
+    if(this.gameActive)this.endGame(false);
     if(this.asleep){this.act('nap');return}
     if(this.touch||this.treats.length>=4)return;
     const stage=this.stage,target=stage.safe(x);
@@ -366,6 +370,7 @@ export class Game {
     }
     if(pinch(this,x,y,id))return;
     if(this.touch&&this.name!=='lift'||this.responding&&this.response.pinch)return false;
+    if(!petOnly&&this.name==='highFive'&&!this.responding&&!this.events.panel?.()&&tapFive(this,x,y))return;
     if(!petOnly&&['invite','solo','fetch'].includes(this.name)){
       const game=selectedToy(this,x,y);
       if(game){
@@ -742,6 +747,7 @@ export class Game {
   cues(a,old) {
     const {name:n,time:t}=a,at=v=>old<v&&t>=v,s=this.sound,m=this.memory,x=this.x;
     if(a.personal||a.check||a.recover){
+      fiveCues(this,a,at);
       reactionSounds(this,a,at);
       prankSounds(this,a,at);
       propSounds(this,a,at);
@@ -1028,6 +1034,10 @@ export class Game {
       else if(a.time>=lengths.yawn)this.begin('nap',{auto:true,side:a.side});
     }else if(a.name==='fetch'&&a.time>=lengths.fetch){
       this.begin('invite',{auto:true,wish:a.wish,side:a.side});
+    }else if(a.name==='fiveHit'&&a===this.action&&a.time>=lengths.fiveHit){
+      const other=fiveOffer(this,a);
+      if(other)this.begin('highFive',other);
+      else this.begin('idle');
     }else if(a.time>=(a.finishAt??lengths[a.name])&&a===this.action){
       if(a.name==='eat')this.treats.shift();
       if(this.treats.length)this.chase();
@@ -1109,7 +1119,8 @@ export class Game {
     this.play=new Play(this,mode);this.buzz();
     this.memory[playmate(mode)]++;this.save();
   }
-  endGame(){
+  endGame(celebrate=true){
+    const offer=celebrate&&fiveOffer(this);
     if(this.gameActive&&this.play?.time>=2){
       this.relationship.activity(this.mode);
       this.save();
@@ -1117,7 +1128,9 @@ export class Game {
     this.release();this.attend();this.feelings.notice('cheer');this.lastPlay=this.clock;
     this.mode='home';this.bubbles=[];this.ball=this.play=null;
     this.nextAsk=this.clock+rand(47,97);
-    this.begin('idle');this.events.mode?.(this.mode,0);
+    if(offer)this.begin('highFive',offer);
+    else this.begin('idle');
+    this.events.mode?.(this.mode,0);
   }
   bathTool(target,x,y,id){
     if(this.mode!=='bath'||!target||target==='blocked'||this.driver!==null||this.events.panel?.())return false;
