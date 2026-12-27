@@ -98,6 +98,7 @@ export class Sound {
   }
   setMusic(music,time=0) {
     this.music=music;
+    if(!music&&this.wantedVoice==='hum')this.hush();
     if(!music)this.stopSinging();
     this.setScene(this.mode,true,time);
   }
@@ -211,12 +212,74 @@ export class Sound {
   cutVoice(fade){
     if(!this.voice)return;
     for(const n of this.voice.notes)this.end(n,fade);
+    if(this.voice.home&&this.voice.home===this.loops.get('home')&&this.voice.end>this.ctx.currentTime){
+      const gain=this.voice.home.g.gain,t=this.ctx.currentTime;
+      gain.cancelAndHoldAtTime(t);gain.setTargetAtTime(this.voice.volume,t,.123);
+    }
     this.voice=null;
   }
   hush(){
-    if(['ask','wonder','again','mru','home','update','chat','phone','sleep','yawn'].includes(this.wantedVoice)){
+    if(['ask','wonder','again','mru','home','update','chat','phone','sleep','yawn','hum'].includes(this.wantedVoice)){
       this.voiceOrder++;this.cutVoice(.071);this.lastVoice=-10;this.wantedVoice=null;
     }
+  }
+  // A single, closed-mouth vowel glides along Crest's own singing part.
+  // Keep the entire phrase on the interruptible voice channel so no note
+  // can leak into a new activity or a resumed visit.
+  async hum(tune){
+    const c=this.ctx;
+    if(!c||!this.music||this.pause||this.mode!=='day'||!vocalSongs.includes(tune.song))return;
+    const order=++this.voiceOrder,when=c.currentTime;
+    this.wantedVoice='hum';
+    const buffer=await this.buffer('vo-lu');
+    if(order!==this.voiceOrder||!buffer||!this.music||this.pause||this.mode!=='day'||c.currentTime-when>.4)return;
+    this.cutVoice(.043);
+    const start=c.currentTime+.006,end=start+tune.duration;
+    const src=c.createBufferSource(),g=c.createGain(),filter=c.createBiquadFilter();
+    src.buffer=buffer;src.loop=true;
+    src.loopStart=.296;src.loopEnd=.296+22934/48000;
+    filter.type='lowpass';filter.frequency.value=1040;filter.Q.value=-.68;
+    src.connect(filter);filter.connect(g);g.connect(this.master);
+    const curve=new Float32Array(Math.ceil(tune.duration*96)+1);
+    const {notes}=tune;
+    let j=0;
+    for(let i=0;i<curve.length;i++){
+      const time=i*tune.duration/(curve.length-1);
+      if(notes[j+1]&&time>=notes[j+1].time)j++;
+      const n=notes[j],age=time-n.time;
+      let pitch=pitchAt(n.pitch,n.glides,age);
+      if(n.tie&&age<.092){
+        const prev=notes[j-1],from=pitchAt(prev.pitch,prev.glides,prev.duration);
+        const k=age/.092;
+        pitch=from+(pitch-from)*k*k*(3-2*k);
+      }
+      const bend=.118*Math.sin(time*28)*clamp(time*4)-.41*Math.exp(-time*21);
+      curve[i]=2**((pitch+bend)/12);
+    }
+    src.playbackRate.setValueCurveAtTime(curve,start,tune.duration);
+    g.gain.value=0;
+    for(const [i,n] of notes.entries()){
+      const at=start+n.time,to=notes[i+1];
+      if(!n.tie)g.gain.setValueAtTime(0,at);
+      g.gain.linearRampToValueAtTime(i===0?.178:.161,at+Math.min(.121,n.duration*.34));
+      g.gain.linearRampToValueAtTime(.148,at+n.duration*.69);
+      if(to?.tie)g.gain.linearRampToValueAtTime(.097,start+to.time);
+      else g.gain.linearRampToValueAtTime(0,at+n.duration);
+    }
+    // At startup the home loop may still be fading in. Return to its
+    // intended level even if the player cancels before the first note.
+    const home=this.loops.get('home'),volume=home?.volume;
+    if(home){
+      home.g.gain.setTargetAtTime(.009,c.currentTime,.112);
+      home.g.gain.setTargetAtTime(volume,end,.231);
+    }
+    const voice=this.voice={name:'hum',notes:[{src,g,time:start,end}],start,end,home,volume};
+    src.onended=()=>{
+      if(this.voice===voice)this.voice=null;
+      if(order===this.voiceOrder)this.wantedVoice=null;
+    };
+    src.start(start,src.loopStart);src.stop(end+.008);
+    return this.voice;
   }
   end(record,fade) {
     const {g,src}=record,t=this.ctx.currentTime;
@@ -242,7 +305,7 @@ export class Sound {
     };
     if(!wanted){stop();return}
     if(prev&&current===name&&last?.name===name){
-      prev.request=request;prev.g.gain.setTargetAtTime(volume,c.currentTime,.075);return;
+      prev.request=request;prev.volume=volume;prev.g.gain.setTargetAtTime(volume,c.currentTime,.075);return;
     }
     // Hold the previous dance until the new music is decoded. A later selection
     // invalidates this request, even if the player switches A -> B -> A.
@@ -290,7 +353,7 @@ export class Sound {
       src.playbackRate.value=buffer.duration*(chart?.bpm||bpm[name])/((chart?.beats||96)*60);
     }
     src.start(start,(offset*src.playbackRate.value)%buffer.duration);
-    this.loops.set(name,{src,g,start,offset,request,stream});
+    this.loops.set(name,{src,g,start,offset,request,stream,volume});
   }
   rinse(on){
     return this.loop('rinse',on,.365);

@@ -71,6 +71,21 @@ export function vocalLine(song,beat,tempo,seconds,changes){
 }
 
 const widths={mi:.75,ma:1.04,lu:.61,ki:.88,pu:.56,bi:.97};
+// A remembered two-bar phrase uses the singer's own score and original
+// tempo. Keep the notes, slides and rests, leave out words and harmony.
+export function humPhrase(song,tempo,verse){
+  if(!vocalSongs.includes(song)||!Number.isInteger(verse)||verse<0||verse>3||!Number.isFinite(tempo)||tempo<=0)return;
+  const bar=verse*8;
+  const phrase=parts[song].filter(([beat])=>beat>=bar&&beat<bar+8);
+  const notes=phrase.map(([beat,,beats,changes],i)=>{
+    const time=(beat-phrase[0][0])/tempo,duration=beats/tempo;
+    const {pitch,glides}=vocalLine(song,beat,tempo,duration,changes);
+    const previous=phrase[i-1];
+    const tie=previous&&beat-previous[0]-previous[2]<.53;
+    return {time,duration,pitch,glides,tie:!!tie};
+  });
+  return {song,tempo,verse,notes,duration:notes.at(-1).time+notes.at(-1).duration};
+}
 export function pitchAt(pitch,glides,t){
   for(const [at,to] of glides){
     if(t<at-.061)return pitch;

@@ -2,6 +2,7 @@ import {PI,TAU,sin,cos,abs,min,max,clamp,mix,ease,ramp,rise,bell,damp,rand,Sprin
 import {guitarTarget,localGuitar,beatIntro} from './jam.js';
 import {phonePose,lowerReceiver} from './phone.js';
 import {remarkPose,replyPose} from './remarks.js';
+import {humPose} from './humming.js';
 import {trip,soloPlay} from './companion.js';
 import {firstBite,lastBite} from './mouth.js';
 import {bellyPoint} from './rig.js';
@@ -813,6 +814,9 @@ export class Animator {
         break;
       case 'chat':
         remarkPose(p,a,calm,hand,pair,smile,squeeze,surprise);
+        break;
+      case 'hum':
+        humPose(p,a,hand,smile,squeeze);
         break;
       case 'watch':{
         const play=state.play;if(!play)break;

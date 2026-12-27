@@ -48,7 +48,7 @@
 - [x] Interrupt himself with a fit of giggles.
 - [x] Stumble on a syllable and try it again.
 - [x] Ask a question, pause for an answer and react differently to different touches.
-- [ ] Hum a little of a favourite original song while entertaining himself.
+- [x] Hum a little of a favourite original song while entertaining himself.
 
 ## Dreams and waking up
 

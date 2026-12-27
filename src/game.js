@@ -13,6 +13,7 @@ import {chooseFriend} from './friends.js';
 import {Topics} from './conversation.js';
 import {Personality} from './personality.js';
 import {planRemark,remarkCues,replyTo,replyVoice} from './remarks.js';
+import {idleTune,startHum,humCues} from './humming.js';
 import {Continuity,reactionSounds} from './continuity.js';
 import {prankLengths,prankSounds,TapRhythm} from './mischief.js';
 import {propLengths,propSounds,heldProp} from './prank-props.js';
@@ -102,7 +103,7 @@ export class Game {
       if(this.action.personal)this.attend();
     }
     if(this.name==='phone')return;
-    if(this.name==='yawn'||this.name==='chat'){this.sound.hush?.();this.begin('idle')}
+    if(this.name==='yawn'||this.name==='chat'||this.name==='hum'){this.sound.hush?.();this.begin('idle')}
     this.nextChat=max(this.nextChat,this.clock+rand(7.5,13));
     const waiting=this.feelings.bored>0;
     this.feelings.attend();
@@ -166,6 +167,7 @@ export class Game {
     }
     const a=this.action={id:++this.id,name,time:0,side:this.x>.12?-1:1,progress:0,...params};
     if(name==='chat')planRemark(this,a);
+    if(name==='hum')startHum(this,a);
     if(name!=='press'&&name!=='boop'&&name!=='jump')this.taps.clear();
     if(Object.hasOwn(prankLengths,name)||Object.hasOwn(propLengths,name))a.personal=true;
     if(name==='perchToy')a.toy=favourite(this.memory);
@@ -760,6 +762,7 @@ export class Game {
     }
     if(n==='phone')a.call.step(this,t,at);
     if(n==='chat')remarkCues(this,a,at);
+    if(n==='hum')humCues(this,a,at);
     if(n==='sneeze'){
       if(at(.295)||at(.81))s.puff(.068,3120,.16);
       if(at(1.297))s.say('achoo',.48);
@@ -1028,7 +1031,11 @@ export class Game {
       if(abs(this.x)>.253&&idleFor>3.32&&!this.events.railOpen?.()){
         this.facing=-Math.sign(this.x);
         this.begin('skip',{duration:.406+.351*abs(this.x),init:this.x,treat:{target:0}});
-      }else this.begin(this.feelings.pick(this.clock,true)||'look',{side:pick([-1,1]),auto:true,quiet:true});
+      }else{
+        const tune=idleTune(this);
+        const name=tune?'hum':this.feelings.pick(this.clock,true)||'look';
+        this.begin(name,{side:pick([-1,1]),auto:true,quiet:true,tune});
+      }
     }
     this.x=this.stage.safe(this.x);
     if(this.performing)this.x=damp(this.x,0,21,dt);
