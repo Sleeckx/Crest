@@ -53,10 +53,10 @@
 ## Dreams and waking up
 
 - [ ] Dream about what he and the player did that day.
-- [ ] Reach sleepily for a slipping plush.
-- [ ] Giggle and kick gently in his sleep.
-- [ ] Wake up puzzled, recognise the player and beam.
-- [ ] Mumble a sleepy alien greeting.
+- [x] Reach sleepily for a slipping plush.
+- [x] Giggle and kick gently in his sleep.
+- [x] Wake up puzzled, recognise the player and beam.
+- [x] Mumble a sleepy alien greeting.
 
 ## Earlier updates
 

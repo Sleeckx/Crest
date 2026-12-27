@@ -160,7 +160,7 @@ test('both feet stay attached on either side while cuddling, dreaming and waking
   for(const side of [-1,1])for(const calm of [false,true]){
     const g=game();g.memory.calm=calm;
     g.begin('nap',{side});
-    for(let i=0;i<520;i++){
+    for(let i=0;i<60*16;i++){
       g.step(1/60);
       const p=solveRig(g.pose);
       check(p,'nap '+side+' '+i);

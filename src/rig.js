@@ -94,12 +94,16 @@ export function plushPoint(p){
   const u=p.collect,s=p.toySide,arc=ramp(.306,.992,u);
   const reach=ramp(0,.387,u),lift=ramp(.04,.565,u);
   const place=bellyPoint(p,.068*s,-.544+.016*p.snug,1.096-.02*p.snug);
+  const slip=p.slip||0;
+  place[0]-=s*.235*slip;
+  place[1]-=.053*slip;
+  place[2]+=.062*slip;
   // Lift it over the toes and ease it into the crook of the other paw.
   const x=mix(.485,1.311,reach)*s,y=.404+.392*lift;
   const carry=ramp(.26,.65,u);
   return {x:mix(x,place[0],arc),y:mix(y,place[1],arc)+.083*sin(arc*Math.PI)+.106*carry,
     z:mix(mix(-.51,1.013,ramp(.144,.558,u)),place[2],arc),
-    tilt:mix(-s*(.19+.327*lift),p.tilt*.68-s*.083,arc)};
+    tilt:mix(-s*(.19+.327*lift),p.tilt*.68-s*.083+s*.418*slip,arc)};
 }
 export function solveRig(p) {
   if(p.arms)return p;
@@ -118,7 +122,9 @@ export function solveRig(p) {
     for(let i=0;i<2;i++){
       const side=i?1:-1,near=side===p.toySide;
       const weight=ramp(near?.541:.668,1,p.collect);
-      const x=side*(.282-.042*p.snug),y=near?-.068:-.128;
+      const {slip=0,scoop=0}=p,loose=slip*(1-scoop);
+      const x=side*(.282-.042*p.snug+(near?.147*loose:.055*slip-.096*scoop));
+      const y=near?-.068+.021*loose:-.128+.056*slip-.021*scoop;
       const paw=bellyLocal(p,toy.x+x*cos(toy.tilt)-y*sin(toy.tilt),
         toy.y+x*sin(toy.tilt)+y*cos(toy.tilt),toy.z+(near?.111:.252));
       p.hands[i]=p.hands[i].map((v,j)=>mix(v,paw[j],weight));
@@ -151,6 +157,14 @@ export function solveRig(p) {
       arm.c[0]=mix(arm.c[0],-.032*side,wrap);
       arm.c[1]=mix(arm.c[1],-.113,wrap);
       arm.c[2]+=.153*wrap;
+      if(p.hat==='glasses'){
+        // Bring the tucked elbow inwards sooner, so the sleeping forearm
+        // fits below the frames and over the toes even on the low cheek.
+        arm.a[0]-=side*.118*wrap;
+        arm.c[0]-=side*.099*wrap;
+        arm.c[1]-=.071*wrap;
+        arm.c[2]-=.097*wrap;
+      }
     }
     if(p.hits){
       const w=p.instrumentScale,side=i?1:-1;

@@ -9,6 +9,7 @@ import {playView,trampoline} from './play-view.js';
 import {behindTub} from './bath-view.js';
 import {paintCall} from './phone-view.js';
 import {companionToy} from './companion.js';
+import {dreamFrame} from './dreams.js';
 
 function film(canvas,w,h,dpr){
   canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);
@@ -144,14 +145,14 @@ function sweets(c,game,s,model,art) {
     c.restore();
   }
 }
-// One little memory drifts up during the nap. It has no hit target and
+// Dream bubbles have no hit target. Each
 // disappears immediately on waking, even with reduced motion enabled.
 function dreamBubble(c,g,s,art){
-  const a=g.action,t=a.time-a.dreamAt;
-  if(t<0||t>4.7||!art[a.dream])return;
-  const w=ramp(0,.62,t)*(1-ramp(3.683,4.7,t));
+  const a=g.action,frame=dreamFrame(a);
+  if(!frame||!art[frame.art])return;
+  const {weight:w,art:id,event,t,later}=frame;
   const sway=g.calm?0:sin(t*3);
-  const x=s.px(g.shownX),y=s.py(2.24),u=s.u;
+  const x=s.px(g.shownX),y=s.py(2.369),u=s.u;
   const cx=clamp(x-a.side*.682*u,.57*u,s.w-.57*u),cy=max(.65*u,y-(.417+.024*sway)*u);
   c.save();
   c.translate(cx,cy);c.scale(u,u);
@@ -165,9 +166,25 @@ function dreamBubble(c,g,s,art){
   oval(c,0,0,.469,.358,tint);
   oval(c,-.166,-.226,.114,.036,'#ffffff',-.36);
   c.save();c.beginPath();c.ellipse(0,0,.454,.341,0,0,TAU);c.clip();
-  const jump=g.calm?0:Math.abs(sin(t*4.86));
-  const pos=g.calm?0:sin(t*3.1)*.142;
-  sticker(c,art[a.dream],pos,.073-.131*jump,.489,.129*sway+pos);
+  const hop=g.calm?.5:Math.abs(sin(t*4.86));
+  const pos=g.calm?0:sin(t*3.1)*.125;
+  if(event==='bounce'){
+    sticker(c,art.trampoline,0,.103,.461);
+    sticker(c,art.heart,pos,-.057-.149*hop,.193,.131*sway);
+  }else if(event==='bath'){
+    sticker(c,art.duck,pos,.063-.074*hop,.442,.165*sway);
+    sticker(c,art.bubbles,.162-pos,-.093-.05*hop,.246,.089*sway);
+  }else if(event==='cups'){
+    sticker(c,art.star,0,.117,.208,.07*sway);
+    sticker(c,art.cup,0,.019-.181*hop,.397,.111*sway);
+  }else if(event==='sing'){
+    sticker(c,art.dance,-.114,.033-.05*hop,.351,.149*sway);
+    sticker(c,art.heart,.145,-.057,.201+.057*hop,-.141*sway);
+  }else{
+    const height=event==='ball'?.171:.119;
+    sticker(c,art[id],pos,.073-height*hop,.474,.129*sway+pos);
+    if(later)sticker(c,art.heart,-.212-pos,.114,.117+.056*hop);
+  }
   c.restore();
   sparkle(c,.37,-.188,.103,'#fff2a1');
   c.restore();

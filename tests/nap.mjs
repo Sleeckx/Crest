@@ -80,7 +80,9 @@ try{
   await p.screenshot({path:'check-results/nap-happy.png'});
   const voices=await p.evaluate(()=>window.voices.slice(-6));
   console.log('After trampoline',played,'sleep',sleeping,'heard',voices);
-  for(const name of ['yawn','sleep','coo','hello'])assert.ok(voices.includes(name),name);
+  assert.deepEqual(voices.slice(0,3),['yawn','sleep','coo']);
+  assert.ok(['teehee','giggle','titter','chuckle'].includes(voices[3]),'soft laughter in second dream');
+  assert.deepEqual(voices.slice(4),['mru','hello']);
   await p.evaluate(()=>{__crest.game.feelings.exert(1);__crest.game.nextEmote=9999});
   await p.waitForFunction(()=>__crest.game.asleep&&__crest.game.action.time>1.3);
   await p.touchscreen.tap(180,369);
@@ -120,8 +122,8 @@ try{
         Object.assign(g.memory,{hat:festive?'plain':hat,horns,calm:false,
           festive:festive?hat:'everyday',season:festive?2026:0});
         const a=g.begin('nap',{side,auto:true});
-        a.dreamAt=4.94;a.toy='bear';a.duration=8.1;
-        for(let i=0;i<540;i++){
+        a.dreamAt=4.94;a.toy='bear';a.duration=16.95;
+        for(let i=0;i<60*19.5;i++){
           g.step(1/60);
           if(i<108||i%6)continue;
           const pose=g.pose,where=[hat,horns,side,g.name,i].join(' ');
@@ -158,7 +160,7 @@ try{
     }
     return count;
   });
-  assert.equal(frames,864);
+  assert.equal(frames,2124);
   assert.deepEqual(errors,[]);
   console.log('Auto nap, game-specific dream, moon track, early wake and timer reset passed.');
 }finally{await browser.close()}

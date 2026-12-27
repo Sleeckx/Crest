@@ -59,11 +59,30 @@ test('slow strokes nudge towards the last finger and a gentle touch is welcomed'
     assert.equal(g.name,'proud');
     until(()=>g.name==='leanIn');step(.82);
     assert.ok(g.pose.bend*side>.04);assert.equal(said('mru'),1);
+    assert.equal(g.pathY,0);assert.equal(g.petScale,1);
     g.down(.43*side,1.43);
     assert.equal(g.name,'cuddle');assert.equal(g.touch.recognised,'more');
     assert.equal(g.touch.laughs,0);assert.equal(said('coo'),1);
   }
 });
+for(const hz of [18,30,60,120]){
+  test('a purr, a nuzzle and another purr never slide the pet forward at '+hz+' fps',()=>{
+    const {g,frame,until}=garden({hz,width:320,height:680});g.continuity.random=()=>0;
+    g.x=.219;
+    function still(seconds){
+      for(let i=0;i<Math.round(seconds*hz);i++){
+        frame();
+        assert.equal(g.pose.near,0);assert.equal(g.petScale,1);
+        assert.equal(g.pathY,0);assert.equal(g.shownX,.219);
+      }
+    }
+    g.down(.47,1.51);still(.5);assert.equal(g.name,'cuddle');
+    g.drag(.55,1.55);still(.4);g.up(.55,1.55);
+    until(()=>g.name==='leanIn');still(1.11);
+    g.down(.52,1.57);assert.equal(g.name,'cuddle');still(.97);
+    g.up(.52,1.57);still(1.01);
+  });
+}
 test('a real tickle sometimes leads to an invitation and sometimes a different reaction',()=>{
   const choices=new Set(),rng=seeded(742);
   for(let i=0;i<48;i++){

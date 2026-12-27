@@ -4,7 +4,8 @@ import {hornsOf,hatOf,coversHorns} from './looks.js';
 import {Laughter,TreatReactions,Chatter} from './chirp.js';
 import {Jam,playlists} from './jam.js';
 import {Animator,lengths,apparentSize} from './pose.js';
-import {Play,games,gameArt} from './play.js';
+import {Play,games} from './play.js';
+import {dreamPlan,sleepSounds} from './dreams.js';
 import {PeekGesture} from './peek.js';
 import {cheekSide,pinch,movePinch,letGo,strokeCheeks,hornAt,rubHorns} from './touch.js';
 import {PhoneCall,friendBubble} from './phone.js';
@@ -178,8 +179,7 @@ export class Game {
       this.nextEmote=this.nextAsk=Infinity;
       a.duration=a.auto?rand(17,24):Infinity;
       a.toy=favourite(this.memory);
-      a.dream=this.clock-this.lastPlay<75?gameArt[this.lastGame]:pick(['heart','star',this.memory.snack]);
-      a.dreamAt=rand(4.2,6.1);
+      Object.assign(a,dreamPlan(this));
     }
     if(name==='dance'||name==='sing'){
       const list=playlists[name];
@@ -817,10 +817,7 @@ export class Game {
       if(t>1.279&&Math.floor((t-.147)*.856)!==Math.floor((old-.147)*.856))
         this.fx.spawn('z',x+a.side*.758,1.275+.26*ramp(2.568,4.145,t));
     }
-    if(n==='wake'&&at(.366)){
-      s.say('hello',.302,a.auto?1.094:.957);burst('twinkle',1.57,6,1);
-      if(a.auto)burst('heart',1.56,2,.747);
-    }
+    if(n==='nap'||n==='wake')sleepSounds(this,a,at);
     if(n==='beg'){
       if(at(.364))s.say('more',.275,1.045);
       if(at(.683)||at(1.634))burst('heart',1.51,2,.882);
