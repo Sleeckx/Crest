@@ -34,6 +34,8 @@ You can pet Crest during games, songs, tricks and feeding, and while choosing an
 
 For **Peekaboo**, swipe across Crest’s eyes or down over the face. In the garden, hold a finger on the top fifth of the screen for a third of a second, or touch it with two fingers. Watch Crest peek from alternate sides. Let go to see a happy hop. A quick sky tap still throws a treat. On devices that expose a proximity or ambient light sensor to the game, you can turn on **Hand sensor** in Settings and try covering the sensor without touching the screen. The camera stays off.
 
+Tap the floating **star** in the daytime garden for a butterfly. When it lands, touch it or hold out a finger beside Crest. It will perch on your fingertip and follow it until Crest sneezes. It can visit on its own too.
+
 Score a point in a game and tap **Finish**. When Crest raises a paw, tap the pad for a high five. Watch the other paw in case Crest asks for one more.
 
 Turning your phone leaves Crest and the toys in place. In Fireflies, tap a firefly to guide Crest’s jump. With **Shake & selfies** on, a shake still works during games, music and a lift.
@@ -121,6 +123,7 @@ Use Node.js 24 and run `npm ci`, then `npm test`. The unbundled game lives in `s
 - `npm run check:graphics` compares 16 facial expressions, measures belly shading on every coat and checks instruments, hats and full-detail photos while switching graphics levels.
 - `npm run check:gestures` verifies Peekaboo, cheek squeezes, horn rubs, lifts and simulated sensors in phone-size Chrome.
 - `npm run check:bath` washes, styles and rinses with touch input in all three languages, including tool toggles, local foam, simultaneous tickles and stopping the water sound on release, cancellation or opening the camera.
+- `npm run check:garden` locates and touches the butterfly on the rendered screen, then checks the transfer to a moving fingertip in portrait and landscape.
 - `npm run check:five` taps the rendered paw after a win at both edges of a small phone screen and checks the follow-up.
 - `npm run check:phone` checks the Call tile in three languages, shuffled friends across a reload, both sides of the conversation, rotation, hang-ups and touch reactions in offline Chrome.
 - `npm run check:speech` renders Crest’s recorded syllables in Chrome and measures the joins inside words, deliberate pauses, lip timing and interruptions.

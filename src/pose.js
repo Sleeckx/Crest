@@ -14,13 +14,14 @@ import {prankLengths,prankPose} from './mischief.js';
 import {sleepingMotion,wakingMotion} from './dreams.js';
 import {propLengths,propPose} from './prank-props.js';
 import {fiveLengths,fivePose} from './high-five.js';
+import {butterflyLength,butterflyPose} from './butterfly.js';
 const sides=[-1,1];
 const freePaws=new Set(['idle','hi','kiss','snuggle','wink','inspect','sway','scratch','fidget','cuddle','press','boop','tickling','tickle','proud','leanIn','nodOff','yawn','nap','wake','highFive','fiveHit']);
 export const apparentSize=pose=>1+.115*pose.near;
 export function neutral() {
   return {
     near:0,belowFrames:0,height:1,width:1,bodyY:.977,turn:0,tilt:0,pitch:0,
-    open:1,arch:1,wink:0,gazeX:0,gazeY:0,glint:1,blush:.62,pinch:0,cheek:0,puff:0,
+    open:1,arch:1,wink:0,gazeX:0,gazeY:0,converge:0,glint:1,blush:.62,pinch:0,cheek:0,puff:0,
     mouth:.51,smile:1,wide:1,tongue:0,pout:0,sad:0,tear:0,air:0,stance:0,spin:0,
     plumes:[0,0,0],bend:0,feet:sides.map(s=>[s*.858,.258,.679,-s*.28,0]),
     hands:sides.map(s=>[s*.285,-.391,.823]),elbows:[0,0],
@@ -35,6 +36,7 @@ export const lengths = {
   ...prankLengths,
   ...propLengths,
   ...fiveLengths,
+  butterfly:butterflyLength,
   hi:2.08,wave:2.05,stretch:3.26,cheer:2.3,beg:2.67,peekaboo:2.97,sneeze:2.63,
   spin:1.55,jump:1.06,boop:1.14,tickle:1.65,press:Infinity,cuddle:Infinity,tickling:Infinity,
   lift:Infinity,fall:Infinity,land:1.04,approach:Infinity,eat:1.83,
@@ -703,7 +705,7 @@ function tuckIn(p,a,dream,cuddle,twitch){
     f[3]=mix(f[3],-sides[i]*.32+(i===near?side*.088*twitch:0),pull);
   }
 }
-const scalarKeys=['belowFrames','pinch','puff','plush','collect','snug','slip','scoop','resting','stance','height','width','bodyY','turn','tilt','pitch','open','arch','wink','gazeX','gazeY','glint','blush','cheek','mouth','smile','pout','sad','tear','wide','tongue','air','spin','bend','beat'];
+const scalarKeys=['belowFrames','pinch','puff','plush','collect','snug','slip','scoop','resting','stance','height','width','bodyY','turn','tilt','pitch','open','arch','wink','gazeX','gazeY','converge','glint','blush','cheek','mouth','smile','pout','sad','tear','wide','tongue','air','spin','bend','beat'];
 export function blend(a,b,t){
   if(t>=1)return b;
   const out={...b,toy:b.toy||a.toy,toySide:b.toySide||a.toySide};
@@ -789,6 +791,9 @@ export class Animator {
         break;
       case 'hideSweet':case 'perchToy':
         propPose(p,a,hand,pair,smile,squeeze,surprise);
+        break;
+      case 'butterfly':
+        butterflyPose(p,a,state,pair,smile,squeeze,surprise);
         break;
       case 'highFive':case 'fiveHit':
         fivePose(p,a,calm,hand,smile,squeeze,arc);

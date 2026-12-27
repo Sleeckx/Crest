@@ -17,6 +17,8 @@ import {planRemark,remarkCues,replyTo,replyVoice} from './remarks.js';
 import {idleTune,startHum,humCues} from './humming.js';
 import {Continuity,reactionSounds} from './continuity.js';
 import {fiveOffer,fiveCues,tapFive} from './high-five.js';
+import {charmAt} from './charms.js';
+import {visit,offerFinger,carryButterfly,butterflyCues} from './butterfly.js';
 import {prankLengths,prankSounds,TapRhythm} from './mischief.js';
 import {propLengths,propSounds,heldProp} from './prank-props.js';
 import {tripOffset,soloPlay,companionToy,selectedToy,bubblePops} from './companion.js';
@@ -182,6 +184,7 @@ export class Game {
     if(name==='eat')a.favourite=a.treat.kind===this.relationship.favouriteTreat;
     if(name==='chat')planRemark(this,a);
     if(name==='hum')startHum(this,a);
+    if(name==='butterfly')visit(this,a);
     if(name!=='press'&&name!=='boop'&&name!=='jump')this.taps.clear();
     if(Object.hasOwn(prankLengths,name)||Object.hasOwn(propLengths,name))a.personal=true;
     if(name==='perchToy')a.toy=favourite(this.memory);
@@ -370,6 +373,15 @@ export class Game {
     }
     if(pinch(this,x,y,id))return;
     if(this.touch&&this.name!=='lift'||this.responding&&this.response.pinch)return false;
+    if(!petOnly&&!this.responding&&!this.events.panel?.()){
+      if(this.name==='butterfly'&&offerFinger(this,x,y,id))return true;
+      const charm=charmAt(this,x,y);
+      if(charm){
+        this.attend();this.buzz(0);
+        this.begin(charm,{auto:true});
+        return true;
+      }
+    }
     if(!petOnly&&this.name==='highFive'&&!this.responding&&!this.events.panel?.()&&tapFive(this,x,y))return;
     if(!petOnly&&['invite','solo','fetch'].includes(this.name)){
       const game=selectedToy(this,x,y);
@@ -503,6 +515,7 @@ export class Game {
     w.queued=true;
   }
   drag(x,y,id=0) {
+    if(this.name==='butterfly'&&carryButterfly(this,x,y,id))return;
     if(this.mode==='bath'&&this.driver===id)return this.toyDrag(x,y);
     if(this.responding&&this.response.pinch&&movePinch(this,x,y,id))return;
     if(this.peek.move(x,y,id))return;
@@ -577,6 +590,7 @@ export class Game {
     return speed;
   }
   up(x,y,cancel=false,id=0) {
+    if(this.name==='butterfly'&&carryButterfly(this,x,y,id,true,cancel))return;
     if(this.mode==='bath'&&this.driver===id){
       this.driver=null;
       return this.toyUp(x,y,cancel);
@@ -747,6 +761,7 @@ export class Game {
   cues(a,old) {
     const {name:n,time:t}=a,at=v=>old<v&&t>=v,s=this.sound,m=this.memory,x=this.x;
     if(a.personal||a.check||a.recover){
+      if(n==='butterfly')butterflyCues(this,a,old,at);
       fiveCues(this,a,at);
       reactionSounds(this,a,at);
       prankSounds(this,a,at);

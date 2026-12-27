@@ -9,6 +9,7 @@ import {playView,trampoline} from './play-view.js';
 import {behindTub} from './bath-view.js';
 import {paintCall} from './phone-view.js';
 import {companionToy} from './companion.js';
+import {paintButterfly} from './butterfly-view.js';
 import {dreamFrame} from './dreams.js';
 import {favourite} from './memory.js';
 
@@ -402,7 +403,7 @@ export class Scene {
     const c=this.fg;
     if(this.fgDirty)c.clearRect(0,0,w,h);
     if(g.performing)g.fx.paint(this.bg,singleLayer?'all':'behind');
-    this.fgDirty=!!(g.action.call||g.hangup||g.gameActive||toy||g.treats.length||g.ball||g.bubbles.length||g.fx.list.length);
+    this.fgDirty=!!(g.name==='butterfly'||g.action.call||g.hangup||g.gameActive||toy||g.treats.length||g.ball||g.bubbles.length||g.fx.list.length);
     if(!this.fgDirty)return;
     if(g.action.call||g.hangup)paintCall(c,g);
     if(g.gameActive)playView(c,g,s,this.art);
@@ -416,6 +417,7 @@ export class Scene {
       }
     }
     sweets(c,g,s,this.pet,this.art);
+    if(g.name==='butterfly')paintButterfly(c,g);
     if(g.ball){
       const b=g.ball;
       sticker(c,this.art.ball,s.px(b.x),s.py(b.y),b.r*2.335*u,b.spin);

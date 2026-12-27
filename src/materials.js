@@ -448,7 +448,7 @@ export function materials() {
   const global={
     mouthShape:{value:new T.Vector4()},lipShape:{value:new T.Vector4()},lick:{value:0},
     simple:{value:false},grain:{value:grainTexture()},joints:{value:Array.from({length:8},()=>new T.Vector4())},
-    center:{value:new T.Vector3()},gaze:{value:new T.Vector2()},glint:{value:1},
+    center:{value:new T.Vector3()},glint:{value:1},
     pinch:{value:0},puff:{value:0},dusk:{value:0},tint:{value:new T.Vector3()},blush:{value:.67},air:{value:0},dew:{value:0}
   };
   const shared=new Map(),dyes=new Map();
@@ -495,6 +495,7 @@ export function materials() {
       side:kind.includes('FLAKE')?T.DoubleSide:T.FrontSide
     });
     if(mat.defines.FOOT)mat.uniforms.heel={value:new T.Vector3()};
+    if(mat.defines.EYE)mat.uniforms.gaze={value:new T.Vector2()};
     if(mat.defines.TOES)mat.uniforms.wiggle={value:new T.Vector3()};
     setLighting(mat);
     shared.set(key,mat);

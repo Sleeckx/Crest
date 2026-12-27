@@ -10,11 +10,13 @@
 - [x] Check in after a surprising tumble, then laugh it off.
 - [x] Get so excited that he briefly loses his train of thought.
 - [x] Offer a high five after a win. Wait for a tap on the raised paw, celebrate the contact and ease back into play if it goes unanswered.
-- [ ] Let a butterfly land on Crest’s nose, step onto a fingertip and fly away as Crest sneezes.
+- [x] Let a butterfly land on Crest’s nose, step onto a fingertip and fly away as Crest sneezes.
 - [ ] Offer a flower hidden behind Crest’s back. Let the player take it and give it back for Crest to wear.
 - [ ] Goodnight for two. Offer the plush for a kiss, kiss it in return and settle down with it.
 
 ## Little signs of life
+
+- [ ] Let the player change fur density in Dress up. Match the arms and feet to the body with lighter but visible fuzz on the palms and soles. Test every coat at different graphics settings.
 
 - [x] Look first, then turn his head towards what caught his eye.
 - [x] Vary his breathing with excitement, exertion and relaxation.

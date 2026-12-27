@@ -421,7 +421,6 @@ export class Puppet {
     U.blush.value=p.blush;U.dusk.value=p.night;U.air.value=p.air;U.glint.value=p.glint;
     U.tint.value.set(...p.tint);
     U.dew.value=p.tear;U.pinch.value=p.pinch;U.puff.value=p.puff;
-    U.gaze.value.set(p.gazeX*.24,p.gazeY*.25);
     this.root.rotation.y=p.spin;
     this.root.scale.setScalar(apparentSize(p));
     body.position.set(p.bend,p.bodyY,0);
@@ -469,7 +468,9 @@ export class Puppet {
       const eye=this.eyes[i],lid=this.lids[i];
       // A signed wink blends back to zero on the same eye when interrupted.
       const opening=p.coveredEye===i?0:clamp(p.open*(1-max(0,i===0?p.wink:-p.wink)),0,1.24);
-      const x=s*.388+p.gazeX*.039,y=.184+p.gazeY*.036+p.cheek;
+      const inward=p.converge||0;
+      eye.material.uniforms.gaze.value.set(p.gazeX*.24-s*inward*.303,p.gazeY*.25);
+      const x=s*(.388-inward*.039)+p.gazeX*.039,y=.184+p.gazeY*.036+p.cheek;
       const z=depthAt(x,y);
       eye.visible=opening>(Math.abs(p.arch)>.55?.632:.42);
       eye.material.uniforms.aperture.value=opening;

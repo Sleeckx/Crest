@@ -20,6 +20,7 @@
     "check:gestures": "node tools/build.mjs --test && node tests/phone-gestures.mjs",
     "check:contact": "node tools/build.mjs --test && node tests/contact.mjs",
     "check:five": "node tools/build.mjs --test && node tests/high-five.mjs",
+    "check:garden": "node tools/build.mjs --test && node tests/garden-touch.mjs",
     "check:tickles": "node tools/build.mjs --test && node tests/tickles.mjs",
     "check:sing": "node tools/build.mjs --test && node tests/sing.mjs",
     "check:graphics": "node tools/build.mjs --test && node tests/levels.mjs && node tests/body-light.mjs",

@@ -1,5 +1,6 @@
 import {PI,sin,cos,min,max,clamp,seeded,ramp,mix} from './math.js';
 import {sticker,sparkle,shadow,oval} from './effects.js';
+import {charms} from './charms.js';
 
 function gradient(c,end,stops,start=0){
   const g=c.createLinearGradient(0,start,0,end);
@@ -237,12 +238,11 @@ export function ornaments(c,stage,art,game){
     sparkle(c,x,y,sz,game.night>.7?'#fffbd9':'#fffcf1',.88);
   }
   if(game.performing||game.gameActive||game.night>=.51)return;
-  const ax=min(.349*w,1.322*u);
+  const {star,heart}=charms(game,stage);
   const bubble=game.name==='solo'&&game.action.prop==='bubbles';
   const fade=bubble?ramp(0,.56,game.action.time)*(1-ramp(4.73,5.47,game.action.time)):0;
   const alpha=.89*(1-ramp(.18,.51,game.night))*(1-fade);
-  const x=cx-ax+(.041*cos(t*1.275))*u;
-  const y=floor-u*(1.883+.067*sin(1.68*t));
-  sticker(c,art.star,x,y,.323*u,-.194+sin(1.626*t)*.188,alpha);
-  sticker(c,art.heart,cx+ax*.901+(.052*sin(t*1.28))*u,floor-u*(2.219+.061*cos(1.841*t)),.337*u,.269+.189*sin(t*1.41),alpha);
+  const visit=game.name==='butterfly'?ramp(0,.35,game.action.time)*(1-ramp(-.63,0,game.action.time-game.action.finishAt)):0;
+  sticker(c,art.star,stage.px(star.x),stage.py(star.y),.323*u,-.194+sin(1.626*t)*.188,alpha*(1-visit));
+  sticker(c,art.heart,stage.px(heart.x),stage.py(heart.y),.337*u,.269+.189*sin(t*1.41),alpha);
 }
