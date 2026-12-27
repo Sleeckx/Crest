@@ -8,6 +8,7 @@ import {restingHeight} from './feet.js';
 import {sneezePop} from './bath.js';
 import {duckTap} from './duck.js';
 import {Mannerisms,mannerPose,mannerLengths} from './mannerisms.js';
+import {prankLengths,prankPose} from './mischief.js';
 const sides=[-1,1];
 export const apparentSize=pose=>1+.115*pose.near;
 export function neutral() {
@@ -25,6 +26,7 @@ export function neutral() {
 // Times are local to each beat, independent of display refresh rate.
 export const lengths = {
   ...mannerLengths,
+  ...prankLengths,
   hi:2.08,wave:2.05,stretch:3.26,cheer:2.3,beg:2.67,peekaboo:2.97,sneeze:2.63,
   spin:1.55,roll:Infinity,dizzy:2.501,jump:1.06,boop:1.14,tickle:1.65,press:Infinity,cuddle:Infinity,tickling:Infinity,
   lift:Infinity,fall:Infinity,land:1.04,approach:Infinity,eat:1.83,
@@ -265,6 +267,10 @@ function doubleHiccup(p,t,side,calm){
   p.tilt+=move*side*(.053*breath-.123*first+.115*again);
   p.pitch-=move*(.174*first+.126*again);
   surprise(p,max(rise(t,.131,.243,.421,.538),rise(t,.692,.795,.912,1.014)));
+  const check=rise(t,.357,.491,.674,.808);
+  p.gazeY=mix(p.gazeY,-.914,check);p.pitch+=.091*move*check;
+  p.gazeX=mix(p.gazeX,0,rise(t,.162,.301,.964,1.17));
+  p.glint+=.294*first+.21*again;p.puff+=.274*breath;
   hand(p,side>0?1:0,.142,-.139,1.046,rise(t,.452,.68,1.021,1.345));
   hand(p,side>0?0:1,.46,-.39,.93,rise(t,.03,.21,1.09,1.41));
   smile(p,rise(t,.96,1.064,1.189,1.421),.324);
@@ -722,6 +728,9 @@ export class Animator {
       case 'scratch':case 'inspect':case 'nodOff':
         mannerPose(p,a,hand,pair,smile,squeeze,surprise);
         break;
+      case 'playAsleep':case 'selfTickle':case 'copyTaps':
+        prankPose(p,a,hand,pair,smile,squeeze,surprise);
+        break;
       case 'dizzy':{
         const wobble=rise(t,0,.097,.402,1.261);
         const rock=side*sin(15.7*t-2.85*t*t)*wobble;
@@ -1055,7 +1064,12 @@ export class Animator {
         squeeze(p,.118*w-.041*b);
         p.tilt+=side*(.089*w-.143*b);
         p.blush+=.4*b;
-        if(name==='pat'||a.pad) {
+        if(a.caught){
+          const reveal=rise(t,.097,.241,.668,.928);
+          surprise(p,w);pair(p,1.011,.089,.605,reveal,1);
+          smile(p,reveal,.813+.106*sin(t*24));
+          p.tilt+=.083*side*sin(t*19)*reveal;
+        }else if(name==='pat'||a.pad) {
           hand(p,side<0?0:1,1.107,.197,.62,rise(t,0,.181,.39,.79),1);
           smile(p,rise(t,.11,.17,.354,.424),.82);
         }else {
@@ -1304,12 +1318,16 @@ export class Animator {
         const inbreath=bell(t,.256,.139),hic=bell(t,.448,.081),hop=arc(t,.346,.349);
         squeeze(p,.089*inbreath-.113*hic+.097*bell(t,.735,.077));
         p.air+=.156*hop;
-        surprise(p,rise(t,.209,.414,.633,.801));
+        const startle=rise(t,.22,.39,.641,.817),check=rise(t,.543,.72,.935,1.118);
+        surprise(p,startle);
+        p.gazeY=mix(p.gazeY,.311*startle-.937*check,clamp(startle+check));
+        p.gazeX=mix(p.gazeX,.147*side*check,clamp(startle+check));
+        p.glint+=.376*startle;p.puff+=.311*inbreath;
         p.tilt+=side*(.115*inbreath-.132*hop+.148*bell(t,1.039,.166));
-        p.pitch-=.137*hic;
-        pair(p,.751,-.086,.81,hop);
+        p.pitch+=.126*check-.137*hic;
+        pair(p,1.042,.125,.659,hop,1);
         hand(p,side>0?1:0,.173,-.108,1.035,rise(t,.648,.862,1.078,1.328));
-        smile(p,rise(t,.848,.919,1.075,1.273),.376);
+        smile(p,rise(t,.957,1.055,1.149,1.281),.376);
         p.blush+=.445*bell(t,.958,.252);
         break;
       }

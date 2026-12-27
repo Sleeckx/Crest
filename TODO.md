@@ -32,14 +32,14 @@
 
 ## Playful mischief
 
-- [ ] Pretend to sleep while secretly watching.
+- [x] Pretend to sleep while secretly watching.
 - [ ] Hide a candy behind his back and try to look innocent.
-- [ ] Try tickling his own feet.
+- [x] Try tickling his own feet.
 - [x] Blow a kiss and shyly hide.
 - [x] Offer the foot that was just tickled for another round.
 - [ ] Try balancing his favourite toy on his head.
-- [ ] Startle himself with a hiccup.
-- [ ] Copy the rhythm of the player’s taps with his paws.
+- [x] Startle himself with a hiccup.
+- [x] Copy the rhythm of the player’s taps with his paws.
 
 ## Alien conversation
 

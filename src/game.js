@@ -12,6 +12,7 @@ import {chooseFriend} from './friends.js';
 import {Topics} from './conversation.js';
 import {Personality} from './personality.js';
 import {Continuity,reactionSounds} from './continuity.js';
+import {prankLengths,prankSounds,TapRhythm} from './mischief.js';
 import {tripOffset,soloPlay,selectedToy} from './companion.js';
 import {solveRig,projectPoint,pointOn} from './rig.js';
 import {PI,TAU,sin,cos,min,max,hypot,clamp,mix,ease,ramp,rand,pick,abs,damp} from './math.js';
@@ -25,6 +26,7 @@ export class Game {
     this.chatter=new Chatter();this.nextChat=rand(8.2,11.8);
     this.feelings=new Personality();this.laughter=new Laughter();this.tasting=new TreatReactions();
     this.continuity=new Continuity();
+    this.taps=new TapRhythm();
     if(memory.lastSeen>0&&!memory.calm)this.feelings.reunion=.85;
     this.tiltX=this.tiltY=this.vx=this.vy=this.rubs=this.flourish=this.night=0;
     this.inverted=false;
@@ -88,6 +90,7 @@ export class Game {
     if(this.name==='idle'&&this.action.pending)this.action.pending=null;
   }
   resume(seconds) {
+    this.taps.clear();
     // Don't turn time with the phone locked into waiting for the player.
     // Also leave a dance, a nap, an airborne pet or a game exactly in progress.
     this.quietAfter=this.clock+6;
@@ -154,6 +157,8 @@ export class Game {
       this.returnX=current-this.x;
     }
     const a=this.action={id:++this.id,name,time:0,side:this.x>.12?-1:1,progress:0,...params};
+    if(name!=='press'&&name!=='boop'&&name!=='jump')this.taps.clear();
+    if(Object.hasOwn(prankLengths,name))a.personal=true;
     if(name==='phone'){
       this.hangup=null;
       a.side=params.side??(abs(this.x)>.126?-Math.sign(this.x):pick([-1,1]));
@@ -393,6 +398,7 @@ export class Game {
       this.response=d;this.animator.jiggle(.68);
     }else{
       this.touch=d;this.rubs=0;
+      d.caught=previous.name==='playAsleep'&&previous.time>.488&&previous.time<3.321;
       d.recognised=this.continuity.recognise(this.clock,d,previous);
       if(d.recognised==='again'){
         this.begin('tickling',{side:d.side});this.giggle(d,.95);
@@ -586,10 +592,12 @@ export class Game {
         after:after?pick(['lilt','chirrup']):null});
       this.fx.spawn('heart',this.x,1.58,4);this.buzz();return;
     }
-    const twice=this.clock-(this.lastBoop||-5)<.37;
+    this.taps.add(d,this.x,this.clock);
+    const twice=!d.caught&&!d.answer&&this.taps.notes.length<3&&this.clock-(this.lastBoop||-5)<.37;
     this.lastBoop=this.clock;
     this.feelings.notice(d.pad?'foot':d.head?'head':'boop');
-    this.begin(twice?'jump':'boop',{side:d.side,pad:d.pad,head:d.head,first:d.first,answer:d.answer,anticipated:!!d.laughs});
+    this.begin(twice?'jump':'boop',{side:d.side,pad:d.pad,head:d.head,first:d.first,answer:d.answer,
+      anticipated:!!d.laughs||(!this.calm&&this.taps.notes.length>=3),caught:d.caught});
     this.award(1);this.fx.spawn(d.pad?'star':'heart',x,y,2,.734);
   }
   orient(x,y,inverted){
@@ -716,6 +724,7 @@ export class Game {
   cues(a,old) {
     const {name:n,time:t}=a,at=v=>old<v&&t>=v,s=this.sound,m=this.memory,x=this.x;
     if(a.personal||a.check||a.recover)reactionSounds(this,a,at);
+    if(a.personal)prankSounds(this,a,at);
     const burst=(type,y,count,z)=>this.fx.spawn(type,x,y,count,z);
     if(n==='hi'||n==='wave'){
       if(at(.31)&&n==='wave'&&!a.goodbye)s.say('hello',.43);
@@ -885,7 +894,8 @@ export class Game {
       if(at(.519))burst('heart',1.354,2,.79);
     }
     if(n==='boop'&&!a.anticipated&&at(.132)){
-      if(a.answer)s.say(pick(['chirrup','lilt','brrp']),.272,rand(1,1.135));
+      if(a.caught)this.laugh(.817,.319);
+      else if(a.answer)s.say(pick(['chirrup','lilt','brrp']),.272,rand(1,1.135));
       else if(a.pad||a.first)s.say(a.pad?'ki':'hello',.345,a.first?1.013:1.101);
       else this.laugh(.39,.323);
     }
@@ -973,6 +983,7 @@ export class Game {
     const idleFor=this.clock-this.idleSince;
     this.cues(a,old);
     this.handlePhysical(dt);
+    if(a.name==='boop'&&a===this.action)this.taps.play(this,a,available);
     this.focus={weight:0};
     if(this.pointer?.until>this.clock&&!this.asleep){
       this.focus={x:clamp((this.pointer.x-this.x)*.814,-1,1),y:clamp((this.pointer.y-this.air-1.09)*.653,-1,1),weight:1};
@@ -1042,7 +1053,8 @@ export class Game {
         this.clock>=this.nextChat&&idleFor>.739&&!this.feelings.tired&&this.clock>this.tastingUntil+.75){
       this.nextChat=this.clock+rand(24,41);
       this.begin('chat',{line:this.chatter.choose(),side:this.x>.15?-1:this.x<-.15?1:pick([-1,1]),auto:true});
-    }else if(a.name==='idle'&&this.clock>this.nextEmote&&!this.calm&&!panel&&!this.responding){
+    }else if(a.name==='idle'&&a===this.action&&available&&this.clock>this.nextEmote&&!this.calm&&
+        !this.inviting&&!this.touch&&!this.air&&!a.pending&&this.pawTime<0&&!this.peek.waiting.size){
       if(abs(this.x)>.253&&idleFor>3.32&&!this.events.railOpen?.()){
         this.facing=-Math.sign(this.x);
         this.begin('skip',{duration:.406+.351*abs(this.x),init:this.x,treat:{target:0}});
