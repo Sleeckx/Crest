@@ -60,6 +60,7 @@
 - [x] Giggle and kick gently in his sleep.
 - [x] Wake up puzzled, recognise the player and beam.
 - [x] Mumble a sleepy alien greeting.
+- [x] Smooth the transition into sleep, including the yawn, settling down and picking up the toy.
 
 ## Movement and updates
 

@@ -669,7 +669,9 @@ function tuckIn(p,a,dream,cuddle,twitch){
   // as the cheek comes to rest above the toy, even during a dream hug.
   p.tilt=mix(p.tilt,-side*.231,find);
   p.tilt=mix(p.tilt,-side*(.097+.014*dream+.048*cuddle),pull)-side*.054*nod;
-  p.turn=side*(.378*find+.045*pull+.026*nod+.024*cuddle);
+  // Keep the sleeping head angle until the turn toward the toy begins.
+  // Fade it out only on the approach, so it cannot return during the hug.
+  p.turn=p.turn*(1-ramp(1.48,2.117,t))+side*(.378*find+.045*pull+.026*nod+.024*cuddle);
   p.pitch=mix(p.pitch,.016+.015*exhale,pull)+.062*find+.048*nod+.02*cuddle;
   p.bend=side*(.115*find+.021*pull);
   squeeze(p,.049*find-.043*reach-.118*pull+.019*nod+.008*cuddle);
@@ -680,6 +682,9 @@ function tuckIn(p,a,dream,cuddle,twitch){
   // The first paw scoops from the side. The other one joins late.
   const draw=ramp(2.273,2.966,t);
   hand(p,near,1.101+.124*draw,-.318+.282*draw,.128+.737*draw,reach,0,.048);
+  // Lead the reach up and over the toes. Otherwise the foot contact
+  // solver lifts the paw, then releases it as soon as it clears the heel.
+  p.hands[near][1]+=.205*rise(t,1.587,1.789,1.826,2.112);
   hand(p,1-near,.511,-.243,.904,find);
   hand(p,near,.362-.061*squeezeIn,-.459-.003*exhale,1.179+.034*squeezeIn,pull,0,.078);
   hand(p,1-near,.346-.037*squeezeIn,-.519+.034*exhale,1.204,hug,0,.049);
@@ -1640,9 +1645,14 @@ export class Animator {
     if(name!=='yawn'&&name!=='nap'&&name!=='wake'&&name!=='nodOff'&&!state.tingle)p.open*=1-blink;
     // Sample a bit of the outgoing pose to keep interrupts continuous.
     const transition=name==='land'?.042:name==='eat'?.09:name==='fall'?.076:name==='cuddle'||name==='tickling'?.086:name==='nap'?.34:name==='wake'?.594:.156;
-    if(this.previousId!==id){this.previousId=id;this.from=this.current}
+    if(this.previousId!==id){this.previousId=id;this.from=this.current;this.leaving=this.lastName}
+    this.lastName=name;
     let q=name!=='yawn'&&t>duration-.19?blend(base,p,1-ramp(duration-.19,duration,t)):p;
-    q=blend(this.from,q,ramp(0,transition,state.jam?.arrival??t));
+    const arriving=ramp(0,transition,state.jam?.arrival??t);
+    // The previous pose is already reduced. Blend toward the reduced
+    // bedtime pose, or the end of the yawn gets scaled down a second time.
+    const settling=calm&&(name==='nap'||name==='yawn'||name==='nodOff'||name==='idle'&&this.leaving==='nodOff');
+    if(!settling)q=blend(this.from,q,arriving);
     if(name==='wake'&&t<transition&&this.from.plush){
       // Set the toy down behind the hip before the waking stretch.
       q.plush=this.from.plush*(1-ramp(.469,transition,t));
@@ -1658,6 +1668,7 @@ export class Animator {
       if(name==='nap'||name==='wake'){
         q.plush/=.79;q.collect/=.79;q.resting/=.79;
       }else q.hands=p.hands;
+      if(settling)q=blend(this.from,q,arriving);
     }
     if(q.resting>0)q.bodyY=mix(q.bodyY,restingHeight(q),q.resting);
     if(state.impact) {
