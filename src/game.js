@@ -11,6 +11,7 @@ import {PhoneCall,friendBubble} from './phone.js';
 import {chooseFriend} from './friends.js';
 import {Topics} from './conversation.js';
 import {Personality} from './personality.js';
+import {planRemark,remarkCues,replyTo,replyVoice} from './remarks.js';
 import {Continuity,reactionSounds} from './continuity.js';
 import {prankLengths,prankSounds,TapRhythm} from './mischief.js';
 import {tripOffset,soloPlay,selectedToy} from './companion.js';
@@ -76,12 +77,13 @@ export class Game {
   }
   attend() {
     const calling=this.name==='phone';
+    const replying=this.name==='chat';
     this.quietAfter=this.clock+4.6;
     if(this.action.personal||['fetch','invite','solo','yawn','chat','phone'].includes(this.name)){
       this.sound.hush?.();this.begin('idle');
     }
     const welcome=this.feelings.attend();
-    if(!calling&&welcome>.16) {
+    if(!calling&&!replying&&welcome>.16) {
       this.fx.spawn('heart',this.x,1.58,1+Math.round(welcome*2),.73);
       this.sound.say(welcome>.66?'back':'hello',.334,1.03);
       this.animator.jiggle(.72);this.buzz();
@@ -156,6 +158,7 @@ export class Game {
       this.returnX=current-this.x;
     }
     const a=this.action={id:++this.id,name,time:0,side:this.x>.12?-1:1,progress:0,...params};
+    if(name==='chat')planRemark(this,a);
     if(name!=='press'&&name!=='boop'&&name!=='jump')this.taps.clear();
     if(Object.hasOwn(prankLengths,name))a.personal=true;
     if(name==='phone'){
@@ -398,7 +401,8 @@ export class Game {
     }else{
       this.touch=d;this.rubs=0;
       d.caught=previous.name==='playAsleep'&&previous.time>.488&&previous.time<3.321;
-      d.recognised=this.continuity.recognise(this.clock,d,previous);
+      if(answer)d.reply=replyTo(previous,d);
+      else d.recognised=this.continuity.recognise(this.clock,d,previous);
       if(d.recognised==='again'){
         this.begin('tickling',{side:d.side});this.giggle(d,.95);
       }else if(d.recognised==='more'){
@@ -595,7 +599,7 @@ export class Game {
     const twice=!d.caught&&!d.answer&&this.taps.notes.length<3&&this.clock-(this.lastBoop||-5)<.37;
     this.lastBoop=this.clock;
     this.feelings.notice(d.pad?'foot':d.head?'head':'boop');
-    this.begin(twice?'jump':'boop',{side:d.side,pad:d.pad,head:d.head,first:d.first,answer:d.answer,
+    this.begin(twice?'jump':'boop',{side:d.side,pad:d.pad,head:d.head,first:d.first,answer:d.answer,reply:d.reply,
       anticipated:!!d.laughs||(!this.calm&&this.taps.notes.length>=3),caught:d.caught});
     this.award(1);this.fx.spawn(d.pad?'star':'heart',x,y,2,.734);
   }
@@ -740,7 +744,7 @@ export class Game {
       if(at(4.91))this.laugh(.31,.157);
     }
     if(n==='phone')a.call.step(this,t,at);
-    if(n==='chat'&&at(.475))s.say(a.line,a.line.tone==='secret'?.214:.268);
+    if(n==='chat')remarkCues(this,a,at);
     if(n==='sneeze'){
       if(at(.295)||at(.81))s.puff(.068,3120,.16);
       if(at(1.297))s.say('achoo',.48);
@@ -846,6 +850,7 @@ export class Game {
     }
     if(n==='boop'&&!a.anticipated&&at(.132)){
       if(a.caught)this.laugh(.817,.319);
+      else if(a.reply)replyVoice(this,a);
       else if(a.answer)s.say(pick(['chirrup','lilt','brrp']),.272,rand(1,1.135));
       else if(a.pad||a.first)s.say(a.pad?'ki':'hello',.345,a.first?1.013:1.101);
       else this.laugh(.39,.323);
@@ -1000,9 +1005,9 @@ export class Game {
       const side=abs(this.x)>.199?-Math.sign(this.x):pick([-1,1]);
       if(act)this.begin(act,{side,auto:true,prop:this.feelings.lastSolo});
     }else if(a.name==='idle'&&available&&!this.inviting&&!this.touch&&!this.air&&!a.pending&&this.pawTime<0&&
-        this.clock>=this.nextChat&&idleFor>.739&&!this.feelings.tired&&this.clock>this.tastingUntil+.75){
+        this.clock>=this.nextChat&&idleFor>.739&&!this.feelings.tired&&!this.peek.waiting.size&&this.clock>this.tastingUntil+.75){
       this.nextChat=this.clock+rand(24,41);
-      this.begin('chat',{line:this.chatter.choose(),side:this.x>.15?-1:this.x<-.15?1:pick([-1,1]),auto:true});
+      this.begin('chat',{side:this.x>.15?-1:this.x<-.15?1:pick([-1,1]),auto:true});
     }else if(a.name==='idle'&&a===this.action&&available&&this.clock>this.nextEmote&&!this.calm&&
         !this.inviting&&!this.touch&&!this.air&&!a.pending&&this.pawTime<0&&!this.peek.waiting.size){
       if(abs(this.x)>.253&&idleFor>3.32&&!this.events.railOpen?.()){

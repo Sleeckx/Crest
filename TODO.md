@@ -43,11 +43,11 @@
 
 ## Alien conversation
 
-- [ ] Lean close to whisper something important.
-- [ ] Tell a story with increasingly dramatic gestures.
-- [ ] Interrupt himself with a fit of giggles.
-- [ ] Stumble on a syllable and try it again.
-- [ ] Ask a question, pause for an answer and react differently to different touches.
+- [x] Lean close to whisper something important.
+- [x] Tell a story with increasingly dramatic gestures.
+- [x] Interrupt himself with a fit of giggles.
+- [x] Stumble on a syllable and try it again.
+- [x] Ask a question, pause for an answer and react differently to different touches.
 - [ ] Hum a little of a favourite original song while entertaining himself.
 
 ## Dreams and waking up

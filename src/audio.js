@@ -169,10 +169,20 @@ export class Sound {
       high.connect(low);low.connect(this.master);this.earpiece=high;
     }
     if(line?.remote)output=this.earpiece;
+    if(line?.whisper){
+      // Take a little of the voiced fundamental out of a hushed aside,
+      // leaving the soft consonants audible at its much lower volume.
+      if(!this.whisper){
+        this.whisper=c.createBiquadFilter();this.whisper.type='lowshelf';
+        this.whisper.frequency.value=1040;this.whisper.gain.value=-4;
+        this.whisper.connect(this.master);
+      }
+      output=this.whisper;
+    }
     const notes=parts.map((p,i)=>{
       const buffer=buffers[i],note=this.schedule(p.name,buffer,p.pitch,p.gain*volume,at,undefined,output);
       note.end=at+buffer.duration/p.pitch;
-      note.wide=p.wide;
+      note.wide=p.wide;note.laugh=p.laugh;
       at=note.end+p.pause;
       return note;
     });
@@ -191,11 +201,12 @@ export class Sound {
     const from=Math.max(0,Math.floor(idx-.017*b.sampleRate)),to=Math.min(y.length,idx+.024*b.sampleRate);
     let power=0;
     for(let i=from;i<to;i+=8)power+=y[i]*y[i];
-    const drive=v.laugh&&laughs[v.name].gain<.9?6.72:4.42;
+    const laugh=n.laugh||v.laugh;
+    const drive=laugh&&laughs[n.name]?.gain<.9?6.72:4.42;
     const level=clamp(Math.sqrt(power*8/Math.max(1,to-from))*drive);
     // A contented hum is mostly closed-mouth, with a tiny smiling flutter.
     if(v.treat==='savor')return {level:level*.19,wide:1.04};
-    return {level,wide:n.wide,laugh:v.laugh,remote:v.remote};
+    return {level,wide:n.wide,laugh,remote:v.remote};
   }
   cutVoice(fade){
     if(!this.voice)return;

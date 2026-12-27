@@ -1,6 +1,7 @@
 import {PI,TAU,sin,cos,abs,min,max,clamp,mix,ease,ramp,rise,bell,damp,rand,Spring} from "./math.js";
 import {guitarTarget,localGuitar,beatIntro} from './jam.js';
 import {phonePose,lowerReceiver} from './phone.js';
+import {remarkPose,replyPose} from './remarks.js';
 import {trip,soloPlay} from './companion.js';
 import {firstBite,lastBite} from './mouth.js';
 import {bellyPoint} from './rig.js';
@@ -669,7 +670,7 @@ export class Animator {
     const {name,time:t,side,id}=a;
     const mood=state.feelings;
     this.bored=damp(this.bored,mood?.bored||0,4.87,dt);
-    const lively=a.home||name==='phone'||name==='solo'||name==='fetch'||name==='invite';
+    const lively=a.home||name==='phone'||name==='chat'||name==='solo'||name==='fetch'||name==='invite';
     const bored=lively?this.bored*.127:this.bored,reunion=mood?.reunion||0;
     const gaze=state.focus;
     const focusWeight=gaze?.weight||0;
@@ -804,32 +805,9 @@ export class Animator {
       case 'phone':
         phonePose(p,a,hand,smile,squeeze,calm);
         break;
-      case 'chat':{
-        // A glance at the world, then eye contact. Leave the last beat
-        // open for the player, with no text, thought bubble or prop.
-        const tone=a.line.tone,asking=tone==='curious',hushed=tone==='secret';
-        const notice=tone==='notice',bright=tone==='delight';
-        const attention=rise(t,.012,.305,3.027,3.638);
-        const glance=rise(t,.008,.241,notice?1.006:.294,notice?1.318:.513);
-        const listen=rise(t,1.485,2.035,2.993,3.543);
-        const nod=bell(t,.269,.148)+bell(t,bright?1.123:1.482,.213)*(asking?-.62:.856);
-        const lean=attention*(hushed?.162:asking?.087:.054);
-        p.gazeX=mix(p.gazeX,side*glance*(notice?.98:.509),attention);
-        p.gazeY=mix(p.gazeY,(hushed?-.427:.714)*glance+.087,attention);
-        p.turn=mix(p.turn,side*(.248*glance+.037*listen),attention);
-        p.tilt=mix(p.tilt,side*(lean+(asking?.166:.026)*listen-.098*glance),attention);
-        p.pitch=mix(p.pitch,-.106*glance+.085*nod-(asking?.094:.037)*listen,attention);
-        p.glint+=.19*attention+.28*listen;
-        p.open+=.092*attention+(asking?.146:.056)*listen;
-        p.open*=1-rise(t,.3,.358,.401,.478)*(notice?.26:1);
-        p.mouth=mix(p.mouth,hushed?.072:asking?.214:.281,attention);
-        p.wide-=.104*attention;
-        p.blush+=(hushed?.289:.118)*attention;
-        squeeze(p,.039*nod-.026*listen);
-        if(bright)smile(p,rise(t,1.874,2.039,2.284,2.505),.778);
-        if(hushed)smile(p,rise(t,2.181,2.355,2.585,2.858),.122);
+      case 'chat':
+        remarkPose(p,a,calm,hand,pair,smile,squeeze,surprise);
         break;
-      }
       case 'watch':{
         const play=state.play;if(!play)break;
         const {stance,runner,speed,stride,extend,aim,lift,joy,joyTime,applause,bonk,wiggle}=play;
@@ -993,6 +971,7 @@ export class Animator {
       }
       case 'boop':
       case 'pat':{
+        if(a.reply){replyPose(p,a,hand,pair,smile,squeeze);break}
         const w=bell(t,.121,.121),b=bell(t,.416,.25);
         squeeze(p,.118*w-.041*b);
         p.tilt+=side*(.089*w-.143*b);
@@ -1530,7 +1509,7 @@ export class Animator {
     affection(p,state,biting);
     if(state.tingle)hornShiver(p,state,biting);
     const speech=biting||name==='phone'?null:state.sound?.mouth?.();
-    if(speech?.laugh&&(a.personal||state.response&&name!=='sing'||['tickling','tickle','cuddle','boop','bashful','proud','jump','eat','watch','lift','fall','land','press'].includes(name))){
+    if(speech?.laugh&&(a.personal||name==='chat'||state.response&&name!=='sing'||['tickling','tickle','cuddle','boop','bashful','proud','jump','eat','watch','lift','fall','land','press'].includes(name))){
       // Match the little rests between peals, including a laugh that carries
       // over from a moving finger into the release animation.
       p.mouth=mix(p.mouth,.222+.741*speech.level,.86);
