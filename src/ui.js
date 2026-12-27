@@ -245,7 +245,7 @@ export class UI {
     },delay);
   }
   controls(show){
-    if(show&&['fetch','invite','solo','yawn','chat','phone'].includes(this.game.name))this.game.attend();
+    if(show&&(this.game.action.personal||['fetch','invite','solo','yawn','chat','phone'].includes(this.game.name)))this.game.attend();
     this.showing=show;
     if(show){
       if(this.game.pawTime>=0&&this.game.name==='idle')this.game.begin('idle');

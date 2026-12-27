@@ -64,8 +64,16 @@ const heelLight = /* glsl */ `
 // their glints alone, even at full pressure.
 const squish = /* glsl */ `
   #ifdef BODY
-    uniform float pinch;
+    uniform float pinch,puff;
     void dimples(inout vec3 pos,inout vec3 n){
+      if(puff>0. && abs(pos.x)>.43 && pos.z>0.){
+        float side=sign(pos.x),x=abs(pos.x),y=pos.y+.038;
+        float air=puff*smoothstep(.43,.68,x)*smoothstep(.0,.39,pos.z)
+          *(1.-smoothstep(.015,.32,abs(y)));
+        pos.x+=side*.093*air;
+        pos.z+=.084*air;
+        n.y+=1.38*y*air;
+      }
       if(pinch>0. && abs(pos.x)>.37 && pos.z>-.17){
         float x=abs(pos.x),y=pos.y+.028;
         float mask=pinch*smoothstep(.37,.679,x)*smoothstep(-.21,.38,pos.z);
@@ -416,7 +424,7 @@ export function materials() {
     mouthShape:{value:new T.Vector4()},lipShape:{value:new T.Vector4()},lick:{value:0},
     simple:{value:false},grain:{value:grainTexture()},joints:{value:Array.from({length:8},()=>new T.Vector4())},
     center:{value:new T.Vector3()},gaze:{value:new T.Vector2()},glint:{value:1},
-    pinch:{value:0},dusk:{value:0},tint:{value:new T.Vector3()},blush:{value:.67},air:{value:0},dew:{value:0}
+    pinch:{value:0},puff:{value:0},dusk:{value:0},tint:{value:new T.Vector3()},blush:{value:.67},air:{value:0},dew:{value:0}
   };
   const shared=new Map(),dyes=new Map();
   // Reuse material programs across the whole wardrobe. Only repaint a

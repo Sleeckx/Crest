@@ -12,7 +12,7 @@ export const apparentSize=pose=>1+.115*pose.near;
 export function neutral() {
   return {
     near:0,height:1,width:1,bodyY:.977,turn:0,tilt:0,pitch:0,
-    open:1,arch:1,wink:0,gazeX:0,gazeY:0,glint:1,blush:.62,pinch:0,cheek:0,
+    open:1,arch:1,wink:0,gazeX:0,gazeY:0,glint:1,blush:.62,pinch:0,cheek:0,puff:0,
     mouth:.51,smile:1,wide:1,tongue:0,pout:0,sad:0,tear:0,air:0,stance:0,spin:0,
     plumes:[0,0,0],bend:0,feet:sides.map(s=>[s*.858,.258,.679,-s*.28,0]),
     hands:sides.map(s=>[s*.285,-.391,.823]),elbows:[0,0],
@@ -28,6 +28,7 @@ export const lengths = {
   lift:Infinity,fall:Infinity,land:1.04,approach:Infinity,eat:1.83,
   dance:Infinity,sing:Infinity,yawn:3.85,nap:Infinity,wake:1.72,pat:.84,watch:Infinity,
   wink:1.31,look:2.36,sway:2.73,proud:1.67,skip:Infinity,
+  encore:4.51,leanIn:2.84,holdLaugh:2.31,flustered:2.62,sidetracked:2.964,
   sniffle:1.68,lick:1.67,bashful:2.36,kiss:1.85,hiccup:1.45,snuggle:2.89,toes:2.21,
   fidget:3.34,search:4.71,phone:Infinity,chat:3.693,fetch:3.878,invite:8.6,solo:5.774
 };
@@ -631,7 +632,7 @@ function tuckIn(p,a,dream,cuddle,twitch){
     f[3]=mix(f[3],-sides[i]*.32+(i===near?side*.088*twitch:0),pull);
   }
 }
-const scalarKeys=['pinch','plush','collect','snug','resting','near','stance','height','width','bodyY','turn','tilt','pitch','open','arch','wink','gazeX','gazeY','glint','blush','cheek','mouth','smile','pout','sad','tear','wide','tongue','air','spin','bend','beat'];
+const scalarKeys=['pinch','puff','plush','collect','snug','resting','near','stance','height','width','bodyY','turn','tilt','pitch','open','arch','wink','gazeX','gazeY','glint','blush','cheek','mouth','smile','pout','sad','tear','wide','tongue','air','spin','bend','beat'];
 export function blend(a,b,t){
   if(t>=1)return b;
   const out={...b,toy:b.toy||a.toy,toySide:b.toySide||a.toySide};
@@ -712,7 +713,7 @@ export class Animator {
       this.nextBlink=t0+(Math.random()<.13?.324:rand(2,5.1));
     }
     const blink=rise(t0-this.blink,0,.067,.099,.206);
-    const duration=lengths[name]??Infinity;
+    const duration=a.finishAt??lengths[name]??Infinity;
     const base=calm||t>duration-.19?structuredPose(p):null;
     switch(name) {
       case 'dizzy':{
@@ -1089,7 +1090,7 @@ export class Animator {
       case 'tickle':case 'cuddle':case 'press':{
         const w=name==='tickle'?rise(t,0,.162,1.19,1.531):1;
         const rub=name==='cuddle'?clamp((state.touch?.speed||0)/4.7):1;
-        const s=name==='press'?.4:name==='cuddle'?.21+.79*rub:1;
+        const s=name==='press'?.4:name==='cuddle'?.21+.79*rub:a.recover?1-ramp(a.breath-.17,a.breath+.21,t):1;
         const tender=state.touch?.head&&name==='cuddle'?1:0;
         const playful=state.touch?.pad?1:0;
         const cycle=state.touch?.rhythm??t*22;
@@ -1120,7 +1121,101 @@ export class Animator {
           p.feet[index][1]+=.124*(.61+.39*sin(t0*15.1));
           p.feet[index][3]+=.205*cos(t0*11.83);
         }
+        if(a.recover){
+          const d=t-max(.37,a.breath);
+          const breathe=bell(d,.094,.184)+.51*bell(d,.62,.161);
+          const catchUp=rise(d,-.16,.045,.66,1.08);
+          const snicker=a.chuckle?rise(d,.28,.36,.594,.85):0;
+          p.puff=clamp(breathe);
+          p.open=mix(p.open,.82-.78*snicker,catchUp);
+          p.glint+=.19*catchUp;p.tilt+=side*.091*catchUp;
+          p.mouth=mix(p.mouth,.152+.09*breathe+.442*snicker,catchUp);
+          p.wide=mix(p.wide,1-.48*breathe,catchUp);
+          p.smile=mix(p.smile,.28,p.puff*.8);
+          p.pitch+=.087*breathe-.046*snicker;
+          pair(p,.242,-.226,.962,catchUp);
+          squeeze(p,-.066*catchUp+.058*breathe);
+        }
         break;
+      }
+      case 'encore':{
+        const i=side<0?0:1,dip=rise(t,.11,.375,.652,.965);
+        const ask=rise(t,.52,.971,3.54,4.267),wait=rise(t,.833,1.32,3.258,4.08);
+        const wiggle=sin((t-1.785)*15.8)*rise(t,1.785,1.942,2.447,2.711);
+        const withdraw=bell(t,3.872,.249);
+        p.gazeX=mix(p.gazeX,side*.89*dip,max(ask,dip));p.gazeY=mix(p.gazeY,-.935*dip,max(ask,dip));
+        p.turn=side*(.142*dip+.028*ask);p.pitch+=.166*dip-.067*wait;
+        p.tilt+=side*(.117*dip+.148*wait-.093*withdraw);
+        p.bend-=side*.098*ask;
+        squeeze(p,.049*dip-.022*wait+.041*withdraw);
+        p.open+=.111*wait;p.glint+=.334*wait;p.blush+=.346*ask;
+        p.mouth=mix(p.mouth,.262,wait);p.wide-=.082*wait;
+        const f=p.feet[i];
+        f[0]-=side*.205*ask;f[1]+=.204*ask+.04*wiggle;
+        f[2]+=.302*ask;f[3]+=side*(.246*ask+.235*wiggle);f[4]-=.16*ask;
+        hand(p,i,.443,-.112,.962,ask);
+        hand(p,1-i,.234,-.254,.969,ask);
+        smile(p,withdraw,.61);
+        break;
+      }
+      case 'leanIn':{
+        const toward=rise(t,.055,.627,1.907,2.798);
+        const snuggle=bell(t,.81,.285)+.73*bell(t,1.572,.272);
+        const where=clamp((a.stroke?.x??state.x)-state.x,-.82,.82);
+        const high=clamp((a.stroke?.y??1.32)-1.12,-.52,.62);
+        p.gazeX=mix(p.gazeX,where,toward);
+        p.gazeY=mix(p.gazeY,high,toward);
+        p.turn+=where*.249*toward;p.bend+=where*.153*toward;
+        p.tilt-=side*(.178*toward+.054*snuggle);
+        p.pitch-=(.095+high*.19)*toward;p.near=.365*toward;
+        squeeze(p,.062*snuggle-.04*toward);
+        pair(p,.21,-.254,.98,toward);
+        p.arch=-1;smile(p,clamp(snuggle*1.52),.127);
+        p.glint+=.244*toward;p.blush+=.25*toward;
+        break;
+      }
+      case 'holdLaugh':{
+        const hold=rise(t,.038,.378,.913,1.08),jig=hold*sin(39*t);
+        const burst=rise(t,.923,1.116,1.671,2.226);
+        p.puff=hold;p.blush+=.53*hold;
+        p.turn+=.058*hold*side;p.tilt+=.028*jig+.143*side*burst;
+        p.pitch+=.066*hold-.145*burst;
+        p.open*=1-.76*hold;p.mouth=mix(p.mouth,.038,hold);p.wide-=.286*hold;
+        p.glint+=.167*hold;
+        squeeze(p,-.076*hold+.015*jig+.106*bell(t,.97,.094)+.074*bell(t,1.48,.078));
+        pair(p,.457,-.097+.02*jig,1.008,hold);
+        pair(p,.941,.018,.661,burst,.93);
+        p.air+=.162*arc(t,1.03,.433);
+        smile(p,burst,.843);
+        break;
+      }
+      case 'sidetracked':{
+        // A little "I know!" bounce, then he's forgotten what he was
+        // about to say. Look back at the player before the sheepish giggle.
+        const up=bell(t,.297,.159),stall=rise(t,.462,.719,1.647,2.025);
+        const glance=rise(t,.421,.563,1.176,1.536);
+        p.air+=.107*arc(t,.173,.314);
+        squeeze(p,-.054*up+.079*bell(t,.513,.091)+.039*stall);
+        hand(p,side>0?1:0,1.055,.282-.182*stall,.593,clamp(up+stall+.617*bell(t,.479,.173)),.941);
+        p.gazeX=mix(p.gazeX,side*.92*glance,stall);
+        p.gazeY=mix(p.gazeY,.451*glance,stall);p.turn+=side*.191*glance;
+        p.tilt+=side*(.097*up-.154*stall+.132*bell(t,2.31,.284));
+        surprise(p,stall);p.blush+=.453*bell(t,2.1,.454);
+        smile(p,rise(t,1.961,2.143,2.524,2.863),.698);
+        break;
+      }
+      case 'flustered':{
+        const hide=rise(t,.153,.553,1.856,2.358);
+        const peek=rise(t,.819,1.137,1.485,1.83);
+        const i=side<0?0:1;
+        p.blush+=.62*hide;p.tilt+=side*(.067*hide-.186*peek);
+        p.turn*=1-.84*hide;p.gazeX*=1-hide;p.gazeY+=.22*peek;
+        p.mouth=mix(p.mouth,.091+.21*peek,hide);p.open*=1-hide*(1-peek);
+        if(peek>.01)p.coveredEye=1-i;
+        squeeze(p,.102*hide-.046*peek);
+        pair(p,.362,.165,p.hat==='glasses'?1.318:1.109,hide);
+        hand(p,i,.587,-.127,.976,peek);
+        smile(p,bell(t,2.24,.198),.532);break;
       }
       case 'proud': {
         smile(p,rise(t,.11,.29,.88,1.13),.71);
@@ -1389,7 +1484,12 @@ export class Animator {
       case 'land': {
         squeeze(p,(.14+.09*(a.power||0))*bell(t,.069,.086)-.049*bell(t,.236,.093));
         p.air+=.092*arc(t,.144,.319);
-        smile(p,rise(t,0,.046,.446,.72),.744);
+        if(a.check){
+          const check=rise(t,.083,.268,.46,.61);
+          surprise(p,check);p.gazeX*=1-check;p.gazeY*=1-check;
+          p.turn*=1-check;p.tilt+=side*.126*check;p.glint+=.36*check;
+          smile(p,rise(t,.537,.666,.832,1.033),.753);
+        }else smile(p,rise(t,0,.046,.446,.72),.744);
         pair(p,.752,-.327,.687,1-ramp(.095,.46,t));
         break;
       }
@@ -1471,7 +1571,7 @@ export class Animator {
     affection(p,state,biting);
     if(state.tingle)hornShiver(p,state,biting);
     const speech=biting||name==='phone'?null:state.sound?.mouth?.();
-    if(speech?.laugh&&(state.response&&name!=='sing'||['tickling','tickle','cuddle','boop','bashful','proud','jump','roll','dizzy','eat','watch','lift','fall'].includes(name))){
+    if(speech?.laugh&&(a.personal||state.response&&name!=='sing'||['tickling','tickle','cuddle','boop','bashful','proud','jump','roll','dizzy','eat','watch','lift','fall','land','press'].includes(name))){
       // Match the little rests between peals, including a laugh that carries
       // over from a moving finger into the release animation.
       p.mouth=mix(p.mouth,.222+.741*speech.level,.86);

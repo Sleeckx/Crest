@@ -203,7 +203,7 @@ export class Sound {
     this.voice=null;
   }
   hush(){
-    if(['ask','wonder','home','update','chat','phone','sleep','yawn'].includes(this.wantedVoice)){
+    if(['ask','wonder','again','mru','home','update','chat','phone','sleep','yawn'].includes(this.wantedVoice)){
       this.voiceOrder++;this.cutVoice(.071);this.lastVoice=-10;this.wantedVoice=null;
     }
   }

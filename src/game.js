@@ -11,6 +11,7 @@ import {PhoneCall,friendBubble} from './phone.js';
 import {chooseFriend} from './friends.js';
 import {Topics} from './conversation.js';
 import {Personality} from './personality.js';
+import {Continuity,reactionSounds} from './continuity.js';
 import {tripOffset,soloPlay,selectedToy} from './companion.js';
 import {solveRig,projectPoint,pointOn} from './rig.js';
 import {PI,TAU,sin,cos,min,max,hypot,clamp,mix,ease,ramp,rand,pick,abs,damp,Spring} from './math.js';
@@ -23,6 +24,7 @@ export class Game {
     this.animator=new Animator();this.clock=0;this.x=0;this.air=0;this.id=0;
     this.chatter=new Chatter();this.nextChat=rand(8.2,11.8);
     this.feelings=new Personality();this.laughter=new Laughter();this.tasting=new TreatReactions();
+    this.continuity=new Continuity();
     if(memory.lastSeen>0&&!memory.calm)this.feelings.reunion=.85;
     this.tiltX=this.tiltY=this.vx=this.vy=this.rubs=this.flourish=this.night=0;
     this.inverted=false;this.slide=null;
@@ -74,7 +76,7 @@ export class Game {
   attend() {
     const calling=this.name==='phone';
     this.quietAfter=this.clock+4.6;
-    if(['fetch','invite','solo','yawn','chat','phone'].includes(this.name)){
+    if(this.action.personal||['fetch','invite','solo','yawn','chat','phone'].includes(this.name)){
       this.sound.hush?.();this.begin('idle');
     }
     const welcome=this.feelings.attend();
@@ -89,7 +91,10 @@ export class Game {
     // Don't turn time with the phone locked into waiting for the player.
     // Also leave a dance, a nap, an airborne pet or a game exactly in progress.
     this.quietAfter=this.clock+6;
-    if(seconds>3.65)this.tasting.resetPace();
+    if(seconds>3.65){
+      this.tasting.resetPace();this.continuity.clear();
+      if(this.action.personal)this.attend();
+    }
     if(this.name==='phone')return;
     if(this.name==='yawn'||this.name==='chat'){this.sound.hush?.();this.begin('idle')}
     this.nextChat=max(this.nextChat,this.clock+rand(7.5,13));
@@ -157,6 +162,7 @@ export class Game {
       this.sound.hush?.();
     }
     if(name==='nap'){
+      this.continuity.clear();
       this.tasting.resetPace();
       this.sound.hush?.();
       this.feelings.rest();
@@ -343,6 +349,7 @@ export class Game {
       }
     }
     const hit=!!bath||this.hit(x,y);
+    const previous=this.action;
     const answer=this.name==='chat'&&this.action.time>.712;
     if(petOnly&&!hit)return false;
     this.attend();
@@ -386,7 +393,15 @@ export class Game {
       this.response=d;this.animator.jiggle(.68);
     }else{
       this.touch=d;this.rubs=0;
-      this.begin('press',{side:d.side});
+      d.recognised=this.continuity.recognise(this.clock,d,previous);
+      if(d.recognised==='again'){
+        this.begin('tickling',{side:d.side});this.giggle(d,.95);
+      }else if(d.recognised==='more'){
+        this.begin('cuddle');this.sound.say('coo',.212,1.08);
+      }else{
+        this.begin('press',{side:d.side});
+        if(d.recognised==='expect')this.giggle(d,.27);
+      }
     }
     this.fx.spawn('twinkle',x,y,4,.55);
     if(!music)this.sound.pop(pad?1.38:.92,.082,.097,false);
@@ -404,9 +419,9 @@ export class Game {
       }else if(!d.ticklish)this.sound.caress(true);
       return;
     }
-    if(d.pad){
+    if(d.pad||d.ticklish){
       this.begin('tickling',{side:d.side});
-      this.giggle(d,.32);
+      if(this.clock>=d.laughAt)this.giggle(d,.32);
     }else this.begin('cuddle');
   }
   laugh(energy,volume=.32){
@@ -480,6 +495,10 @@ export class Game {
     if(pad&&(d.layered||this.name!=='lift')&&movement>.004){
       d.side=pad;d.pad=true;d.head=false;
       if(!d.layered&&this.name==='cuddle')this.rub(d);
+    }
+    if(!d.layered&&d.groundStart&&!d.head&&!d.pad&&!d.ticklish&&this.name==='cuddle'&&
+       d.distance>.48&&d.turns>0&&d.distance>1.46*(this.clock-d.time)){
+      d.ticklish=true;this.rub(d);
     }
     if(d.layered){
       if(d.distance>(d.pad?.066:.192)&&!d.ticklish)this.rub(d);
@@ -556,18 +575,21 @@ export class Game {
     if(cancel){this.begin('idle');return}
     if(this.name==='cuddle'||this.name==='tickling'){
       const speed=this.finishStroke(d);
-      const tickled=d.pad||this.rubs>.79&&(d.turns>=2||speed>1.65);
+      const tickled=d.pad||d.ticklish||!d.head&&this.rubs>.79&&(d.turns>=2||speed>1.65);
+      const stroke=this.continuity.remember(this.clock,d,!!tickled);
       const strong=d.turns>=3&&speed>1.82;
-      const after=strong&&this.clock-d.lastMove<.4&&Math.random()<.56;
-      const breath=d.pad?max(.336,d.laughAt-this.clock+.119):1.056;
-      this.begin(tickled?'tickle':'proud',{side:d.side,head:d.head,pad:d.pad,
-        after:after?pick(d.laughs>=2?['peep','lilt','chirrup']:['lilt','chirrup']):null,breath});
+      const recover=tickled&&(d.laughs>1||stroke.accepted||strong&&Math.random()<.81);
+      const after=tickled&&!recover&&strong&&this.clock-d.lastMove<.4&&Math.random()<.56;
+      const breath=d.laughs?max(.336,d.laughAt-this.clock+.015):1.056;
+      this.begin(tickled?'tickle':'proud',{side:d.side,head:d.head,pad:d.pad,stroke,recover,
+        chuckle:recover&&Math.random()<.54,breath,finishAt:recover?breath+1.15:undefined,
+        after:after?pick(['lilt','chirrup']):null});
       this.fx.spawn('heart',this.x,1.58,4);this.buzz();return;
     }
     const twice=this.clock-(this.lastBoop||-5)<.37;
     this.lastBoop=this.clock;
     this.feelings.notice(d.pad?'foot':d.head?'head':'boop');
-    this.begin(twice?'jump':'boop',{side:d.side,pad:d.pad,head:d.head,first:d.first,answer:d.answer});
+    this.begin(twice?'jump':'boop',{side:d.side,pad:d.pad,head:d.head,first:d.first,answer:d.answer,anticipated:!!d.laughs});
     this.award(1);this.fx.spawn(d.pad?'star':'heart',x,y,2,.734);
   }
   orient(x,y,inverted){
@@ -697,7 +719,8 @@ export class Game {
         const power=clamp(-this.vy/5.75);
         this.feelings.notice('land',power);
         this.air=this.vy=this.vx=0;
-        if(this.name==='fall')this.begin('land',{power});
+        if(this.name==='fall')this.begin('land',{power,check:power>.69&&!this.calm&&
+          !this.responding&&this.continuity.chance('land',this.clock,.82,8)});
         else {
           this.animator.jiggle(.8*power);
           this.impact={time:this.clock,power};
@@ -714,6 +737,7 @@ export class Game {
   }
   cues(a,old) {
     const {name:n,time:t}=a,at=v=>old<v&&t>=v,s=this.sound,m=this.memory,x=this.x;
+    if(a.personal||a.check||a.recover)reactionSounds(this,a,at);
     const burst=(type,y,count,z)=>this.fx.spawn(type,x,y,count,z);
     if(n==='hi'||n==='wave'){
       if(at(.31)&&n==='wave'&&!a.goodbye)s.say('hello',.43);
@@ -868,9 +892,10 @@ export class Game {
       if(at(n==='spin'?1.035:n==='cheer'?.584:.69)){s.thump(.675);this.buzz()}
     }
     if(n==='tickle'){
-      if(at(.084)&&!a.pad){
+      if(at(.084)&&!a.pad&&!a.stroke?.laughs){
         const laugh=this.laugh(.732,.361);
         a.breath=.084+laugh.seconds+.151;
+        if(a.recover)a.finishAt=a.breath+1.15;
       }
       if(a.after&&at(a.breath)){
         s.say(a.after,a.after==='peep'?.26:.232,rand(.971,1.062));
@@ -878,7 +903,7 @@ export class Game {
       }
       if(at(.519))burst('heart',1.354,2,.79);
     }
-    if(n==='boop'&&at(.132)){
+    if(n==='boop'&&!a.anticipated&&at(.132)){
       if(a.answer)s.say(pick(['chirrup','lilt','brrp']),.272,rand(1,1.135));
       else if(a.pad||a.first)s.say(a.pad?'ki':'hello',.345,a.first?1.013:1.101);
       else this.laugh(.39,.323);
@@ -998,14 +1023,18 @@ export class Game {
       else if(a.time>=lengths.yawn)this.begin('nap',{auto:true,side:a.side});
     }else if(a.name==='fetch'&&a.time>=lengths.fetch){
       this.begin('invite',{auto:true,wish:a.wish,side:a.side});
-    }else if(a.time>=lengths[a.name]&&a===this.action){
+    }else if(a.time>=(a.finishAt??lengths[a.name])&&a===this.action){
       if(a.name==='eat')this.treats.shift();
       if(this.treats.length)this.chase();
       else if(this.gameActive)this.begin('watch');
       else {
         const rushed=a.name==='eat'&&!panel&&this.tasting.rushed(this.clock);
-        const pending=rushed?'hiccup':!this.calm&&!a.auto&&!panel?this.feelings.pick(this.clock):null;
-        this.begin('idle',{pending,rushed,gap:max(rand(.054,.263),this.tastingUntil-this.clock),side:a.side});
+        const next=!panel&&!rushed&&this.continuity.follow(this,a);
+        if(next)this.begin(next,{auto:true,personal:true,side:a.side,stroke:a.stroke});
+        else{
+          const pending=rushed?'hiccup':!this.calm&&!a.auto&&!panel?this.feelings.pick(this.clock):null;
+          this.begin('idle',{pending,rushed,gap:max(rand(.054,.263),this.tastingUntil-this.clock),side:a.side});
+        }
       }
     }else if(a.name==='idle'&&a.pending&&a.time>=a.gap){
       const follow=a.pending;a.pending=null;

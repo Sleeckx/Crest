@@ -2,13 +2,13 @@
 
 ## Emotional continuity
 
-- [ ] Let giggles trail off into breathless little puffs, then sometimes offer the same foot with a hopeful “Ki-pu?” and respond to acceptance or silence.
-- [ ] Anticipate another tickle after a few playful touches.
-- [ ] Nudge back towards the last touch for another stroke.
-- [ ] Puff out his cheeks, tremble and try to hold in a laugh before it escapes.
-- [ ] Hide and peek through his paws after doing something silly.
-- [ ] Check in after a surprising tumble, then laugh it off.
-- [ ] Get so excited that he briefly loses his train of thought.
+- [x] Let giggles trail off into breathless little puffs, then sometimes offer the same foot with a hopeful “Ki-pu?” and respond to acceptance or silence.
+- [x] Anticipate another tickle after a few playful touches.
+- [x] Nudge back towards the last touch for another stroke.
+- [x] Puff out his cheeks, tremble and try to hold in a laugh before it escapes.
+- [x] Hide and peek through his paws after doing something silly.
+- [x] Check in after a surprising tumble, then laugh it off.
+- [x] Get so excited that he briefly loses his train of thought.
 
 ## Little signs of life
 
@@ -19,7 +19,7 @@
 - [ ] Scratch a little itch.
 - [ ] Inspect his paws and wiggle his toes.
 - [ ] Catch himself nodding off and sit up with a start.
-- [ ] Puff his cheeks on the exhale after a laughing fit.
+- [x] Puff his cheeks on the exhale after a laughing fit.
 
 ## A growing relationship
 
@@ -35,8 +35,8 @@
 - [ ] Pretend to sleep while secretly watching.
 - [ ] Hide a candy behind his back and try to look innocent.
 - [ ] Try tickling his own feet.
-- [ ] Blow a kiss and shyly hide.
-- [ ] Offer the foot that was just tickled for another round.
+- [x] Blow a kiss and shyly hide.
+- [x] Offer the foot that was just tickled for another round.
 - [ ] Try balancing his favourite toy on his head.
 - [ ] Startle himself with a hiccup.
 - [ ] Copy the rhythm of the player’s taps with his paws.
