@@ -216,7 +216,6 @@ test('single, double and triple orders follow the moving lips from every plate a
         g.down(g.x,1.23,5);
         let frames=0,bites=0;
         for(let j=0;j<hz*.953;j++){
-          g.tiltX=Math.cos(j*.257);g.tiltY=Math.sin(j*.342);
           if(j%3===0)g.drag((j%2?1:-1)*.321,.736,5);
           const count=events.length;g.step(1/hz);
           const mouth=mouthPoint(g);

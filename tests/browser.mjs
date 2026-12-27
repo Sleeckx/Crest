@@ -143,13 +143,12 @@ try {
     s.motion.clear();
     window.dispatchEvent(new DeviceOrientationEvent('deviceorientation',{beta:35,gamma:1}));
     window.dispatchEvent(new DeviceOrientationEvent('deviceorientation',{beta:36,gamma:26}));
-    const tx=s.motion.tx;
+    const before=g.action,vector=s.motion.last;
     const now=performance.now();s.motion.reading(now,null,8);s.motion.reading(now+80,null,.5);s.motion.reading(now+170,null,8);
-    const spin=g.name;
-    return {tx,spin,status:s.status};
+    return {uninterrupted:g.action===before,vector,status:s.status};
   });
-  assert.ok(checks.tx>.43);
-  assert.equal(checks.spin,'spin');
+  assert.ok(checks.vector[0]<-.3);
+  assert.ok(checks.uninterrupted);
   console.log('Motion input',checks);
   await tap('settings');
   await option('motion').tap();assert.equal(await option('motion').getAttribute('aria-checked'),'false');

@@ -149,7 +149,6 @@ async function init(){
       return;
     }
     senses.cover.frame(t);
-    game.orient(...senses.motion.frame(dt,t,!game.gameActive));
     // Dance choreography samples the audio clock. Compute one pose per frame
     // while grounded. Keep the fine physics steps for jumps, tosses and games.
     // Resting, breathing and bath water have their own damping. They need

@@ -145,7 +145,6 @@ try {
     const frames=[];
     for(const level of levels)for(const slot of [0,1,2]){
       g.startGame('snacks');
-      g.tiltX=[.94,-.74,.5][slot];g.tiltY=.83;
       const a=g.play.extra;
       a.order=['berry','cookie','donut'];a.item=slot;a.food=a.order.slice();
       s.quality.level=level;s.fitLayers();

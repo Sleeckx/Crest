@@ -47,7 +47,7 @@ test('prevents a sustained acceleration or screen rotation from counting as a sh
   let shakes=0;const m=new MotionFilter(()=>shakes++);
   m.reading(0,anglesToGravity(30,0),0);
   m.reading(200,anglesToGravity(32,22),8);
-  assert.ok(m.tx>.6);
+  assert.ok(m.last[0]<-.28);
   m.reading(260,anglesToGravity(32,22));
   m.reading(302,null,9);
   assert.equal(shakes,0);
@@ -56,18 +56,16 @@ test('prevents a sustained acceleration or screen rotation from counting as a sh
   assert.equal(shakes,1);
   for(let i=0;i<4;i++){m.reading(500+200*i,null,0);m.reading(560+200*i,null,9)}
   assert.equal(shakes,1);
-  m.calibrate();assert.equal(m.tx,0);
+  m.clear();assert.equal(m.last,null);
   m.reading(3212,null,8);m.reading(3272,null,0);m.clear();m.reading(3388,null,8);
   assert.equal(shakes,1);
 });
-test('screen angle and device angle map to normalized gravity. Readings time out gently',()=>{
+test('screen and device angles map to normalized gravity for the selfie camera',()=>{
   const [x,y,z]=screenGravity(1,2,3,90);
   approximate(x,2);approximate(y,-1);approximate(z,3);
   const m=new MotionFilter();
   m.reading(23,[0,0,1]);m.reading(40,anglesToGravity(-8,26));
-  const first=m.frame(.016,52);assert.ok(first[0]>0&&first[0]<1);
-  const last=m.frame(2,7400);
-  approximate(last[0],0);approximate(last[1],0);
+  assert.ok(m.last[0]<0);approximate(Math.hypot(...m.last),1);
   m.clear();m.reading(7600,[NaN,2,7]);assert.equal(m.last,null);
 });
 test('saved progress is bounded and retains real choices',()=>{

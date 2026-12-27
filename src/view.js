@@ -144,37 +144,6 @@ function sweets(c,game,s,model,art) {
     c.restore();
   }
 }
-// Draw each half of the orbit on its own side of the silhouette so the
-// stars pass behind tall hats and then swing forward above the eyes.
-function dizzyStars(c,g,s,art,front){
-  const t=g.action.time,p=g.pose;
-  const w=ramp(.109,.324,t)*(1-ramp(1.09,1.418,t));
-  if(!w)return;
-  const u=s.u,cx=s.px(g.shownX+p.bend-.491*sin(p.tilt));
-  const cy=max(.403*u,s.py(p.air+p.bodyY+p.height+.516+.144*w));
-  const phase=g.action.side*(g.calm?.173:5.31*t-.771*t*t);
-  for(let i=0;i<3;i++){
-    const a=phase+TAU*i/3,depth=sin(a);
-    if((depth>=0)!==front)continue;
-    const radius=.689+.111*w;
-    const x=cx+u*radius*cos(a);
-    const y=cy+u*(.24*depth+.032*sin(2*a));
-    const size=u*w*(.344+.074*depth);
-    if(!g.calm){
-      for(let j=1;j<=4;j++){
-        const tail=a-g.action.side*.148*j;
-        const ty=cy+u*(.24*sin(tail)+.032*sin(2*tail));
-        const r=(.034-.004*j)*u*w;
-        oval(c,cx+u*radius*cos(tail),ty,r,r,'#fff1c8cc');
-      }
-    }
-    sticker(c,art.star,x,y,size,.322*sin(a*2),w*(front?1:.783));
-    if(!g.calm){
-      const sparkleSize=.059*u*w*(.74+.26*cos(a*3));
-      sparkle(c,x+.408*size,y-.294*size,sparkleSize,'#fffcef',w);
-    }
-  }
-}
 // One little memory drifts up during the nap. It has no hit target and
 // disappears immediately on waking, even with reduced motion enabled.
 function dreamBubble(c,g,s,art){
@@ -343,17 +312,17 @@ export class Scene {
   }
   // At the two lightest settings, keep the full landscape in the
   // background canvas. Never delay the pet, a moving toy or a sky fade.
-  drawGarden(c,compact,dizzy,toy){
+  drawGarden(c,compact,toy){
     const g=this.game,s=this.stage,p=g.pose;
     const {lights,shadow:style}=this.quality.settings;
     const simple=style==='simple',bath=g.play?.mode==='bath';
     if(compact){
       const old=this.lastScene;
       if(old&&old.action===g.action&&old.play===g.play&&old.night===p.night&&old.calm===g.calm&&
-        !dizzy&&!old.dizzy&&!g.performing&&g.mode!=='bounce'&&
+        !g.performing&&g.mode!=='bounce'&&
         Math.abs(g.shownX-old.x)<.036&&Math.abs(p.air-old.y)<.058&&
         (bath||g.clock-old.time<.073))return;
-      this.lastScene={action:g.action,play:g.play,night:p.night,calm:g.calm,dizzy,
+      this.lastScene={action:g.action,play:g.play,night:p.night,calm:g.calm,
         time:g.clock,x:g.shownX,y:p.air};
       this.paintSky();
       this.daylight.draw(c);
@@ -364,7 +333,6 @@ export class Scene {
     if(bath)behindTub(c,g,s,simple);
     else drawShadow(c,s,g,simple);
     if(g.asleep)dreamBubble(c,g,s,this.art);
-    if(dizzy)dizzyStars(c,g,s,this.art,false);
     if(p.hits&&!simple)shadow(c,s.px(g.shownX),s.floor+.036*s.u,1.817*s.u,.256*s.u,.519*p.instrumentScale,'#612852');
     if(!simple&&toy&&!toy.held&&toy.size>.02)shadow(c,s.px(toy.x),s.floor+.062*s.u,toy.size*s.u*.744,s.u*.117,.278/(1+toy.y*.526));
   }
@@ -387,15 +355,13 @@ export class Scene {
     this.pet.draw(p);
     if(compactStage){this.lastScene=null;return this.drawStage()}
     this.stageJam=null;
-    const dizzy=g.name==='dizzy'&&g.action.time<1.418;
     const toy=companionToy(g);
-    this.drawGarden(this.bg,singleLayer,dizzy,toy);
+    this.drawGarden(this.bg,singleLayer,toy);
     const c=this.fg;
     if(this.fgDirty)c.clearRect(0,0,w,h);
     if(g.performing)g.fx.paint(this.bg,singleLayer?'all':'behind');
-    this.fgDirty=!!(dizzy||g.action.call||g.hangup||g.gameActive||toy||g.treats.length||g.ball||g.bubbles.length||g.fx.list.length);
+    this.fgDirty=!!(g.action.call||g.hangup||g.gameActive||toy||g.treats.length||g.ball||g.bubbles.length||g.fx.list.length);
     if(!this.fgDirty)return;
-    if(dizzy)dizzyStars(c,g,s,this.art,true);
     if(g.action.call||g.hangup)paintCall(c,g);
     if(g.gameActive)playView(c,g,s,this.art);
     if(toy&&toy.size>.005){
@@ -449,7 +415,7 @@ export class Scene {
         ornaments(ctx,this.stage,this.art,g);
         behindTub(ctx,g,this.stage,false);
       }else if(this.lastScene){
-        this.drawGarden(ctx,false,g.name==='dizzy'&&g.action.time<1.418,companionToy(g));
+        this.drawGarden(ctx,false,companionToy(g));
         if(g.performing)g.fx.paint(ctx,'all');
       }else ctx.drawImage(this.bgCanvas,0,0,w,h);
     }

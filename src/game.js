@@ -28,8 +28,7 @@ export class Game {
     this.continuity=new Continuity();
     this.taps=new TapRhythm();
     if(memory.lastSeen>0&&!memory.calm)this.feelings.reunion=.85;
-    this.tiltX=this.tiltY=this.vx=this.vy=this.rubs=this.flourish=this.night=0;
-    this.inverted=false;
+    this.vx=this.vy=this.rubs=this.flourish=this.night=0;
     this.dim=0;this.tint=[0,0,0];this.stride=0;this.speed=0;this.facing=1;
     this.inviting=false;this.introTime=0;this.pawTime=-1;this.pawWait=0;this.showPaw=false;this.firstTap=true;this.jam=null;
     this.treats=[];this.tastingUntil=0;this.mode='home';this.bubbles=[];this.ball=null;this.score=0;
@@ -50,7 +49,7 @@ export class Game {
   get singing(){return this.name==='sing'}
   get performing(){return !!this.jam}
   get onCall(){return this.name==='phone'||!!this.action.goodbye}
-  get busy(){return this.mode!=='home'||['approach','eat','lift','fall','press','cuddle','tickling','roll'].includes(this.name)}
+  get busy(){return this.mode!=='home'||['approach','eat','lift','fall','press','cuddle','tickling'].includes(this.name)}
   get gameActive(){return this.mode!=='home'}
   // Match the projected size and feet of the approaching pet in the scene,
   // shadows and touch targets. The underlying floor and gravity never move.
@@ -380,7 +379,7 @@ export class Game {
     }
     if(this.responding)return music;
     const layered=petOnly||woke||this.gameActive||this.performing||!!this.treats.length||
-      this.name==='lift'||this.name==='roll'||this.name==='dizzy'||tricks.includes(this.name);
+      this.name==='lift'||tricks.includes(this.name);
     const foot=this.foot(x,y);
     const height=(y-this.pose.air-this.pathY)/this.petScale;
     const pad=!!foot||(this.mode!=='bath'&&height<.478&&abs(x-this.shownX)>.435*this.petScale);
@@ -600,45 +599,16 @@ export class Game {
       anticipated:!!d.laughs||(!this.calm&&this.taps.notes.length>=3),caught:d.caught});
     this.award(1);this.fx.spawn(d.pad?'star':'heart',x,y,2,.734);
   }
-  orient(x,y,inverted){
-    this.tiltX=x;this.tiltY=y;
-    const flip=inverted&&!this.inverted;
-    this.inverted=inverted;
-    // Only react to the turn itself. A flip during a song or a game must
-    // not queue up a surprise for the moment the activity ends.
-    if(!flip||!this.memory.motion||this.onCall||this.busy||this.performing||this.asleep||this.treats.length||
-       this.touch||this.responding||this.air||this.peek.waiting.size||this.events.panel?.()||
-       this.events.railOpen?.()||this.name==='fetch'||this.name==='invite')return;
-    if(this.name!=='idle'&&!this.action.auto)return;
-    this.attend();
-    this.begin('roll',{side:x<0?-1:1,auto:true});
-  }
-  balance(){
-    if(this.name!=='roll')return;
-    const a=this.action;
-    if((!this.inverted||!this.memory.motion)&&a.time>.64)a.riseAt??=a.time;
-    if(a.riseAt!==undefined&&a.time-a.riseAt>.667)this.begin('idle');
-  }
   shake(strength='strong'){
-    // A jostle must never count as a touch that hangs up on a friend.
-    if(this.onCall||this.peek.held||this.name==='roll'||this.name==='dizzy')return;
-    this.attend();
-    if(this.asleep){this.act('nap');return}
+    // A jostle only matters while playing or holding Crest. Picking up the
+    // phone must never interrupt a gesture, a call or a nap.
+    if(this.onCall||this.peek.held)return;
     if(this.name==='lift'&&this.touch){
       this.delight(this.touch,strength==='light'?.429:.94);
-      return;
-    }
-    if(this.gameActive){this.play.shake();return}
-    if(this.touch||this.responding||this.treats.length)return;
-    if(this.performing){this.jam.input(this.x,2);return}
-    if(strength==='light'){
-      if(this.air||this.peek.waiting.size)return;
-      const side=abs(this.tiltX)>.18?Math.sign(this.tiltX):pick([-1,1]);
-      this.begin('dizzy',{side,auto:true});
-      this.feelings.notice('cheer');
-      this.buzz(0);
-    }else{
-      this.act('spin');this.fx.spawn('paper',this.x,1.6,18);
+    }else if(this.gameActive){
+      this.play.shake();
+    }else if(this.performing&&!this.touch&&!this.responding){
+      this.jam.input(this.x,2);
     }
   }
   stroke(d,dt){
@@ -771,25 +741,6 @@ export class Game {
     }
     if(n==='phone')a.call.step(this,t,at);
     if(n==='chat'&&at(.475))s.say(a.line,a.line.tone==='secret'?.214:.268);
-    if(n==='dizzy'){
-      if(at(.091))s.say(pick(['brrp','trill','lilt']),.234,rand(.85,.981));
-      if(at(.229)||at(.475)||at(.788))s.pop(t<.46?1.062:t<.681?1.292:1.55,.059,.093);
-      if(at(1.262)){
-        this.animator.jiggle(.673);
-        if(!this.responding)this.laugh(.684,.321);
-        burst('twinkle',2.338,4,.573);
-      }
-      if(at(1.626))s.thump(.268);
-    }
-    if(n==='roll'){
-      if(at(.081))s.say('peep',.223,1.116);
-      if(at(.591)){
-        s.thump(.38);this.buzz(0);this.animator.jiggle(.81);
-        burst('cloud',.059,4,.617);
-      }
-      if(at(.797)&&!this.responding)this.laugh(.42,.254);
-      if(a.riseAt!==undefined&&at(a.riseAt+.388))s.pop(1.186,.104,.143);
-    }
     if(n==='sneeze'){
       if(at(.295)||at(.81))s.puff(.068,3120,.16);
       if(at(1.297))s.say('achoo',.48);
@@ -938,7 +889,6 @@ export class Game {
     if(this.hangup&&this.clock-this.hangup.at>.652)this.hangup=null;
     if(this.tingle&&this.clock-this.tingle.start>1.133)this.tingle=null;
     this.peek.hold();
-    this.balance();
     const panel=!!this.events.panel?.();
     const available=!panel&&!this.responding&&!this.events.controlsVisible?.();
     if(this.inviting&&available&&!this.asleep)this.introTime+=dt;
@@ -1068,7 +1018,7 @@ export class Game {
     if(this.events.railOpen?.()&&this.stage.h>this.stage.w&&this.name==='idle'&&!this.touch){
       this.x=damp(this.x,-min(this.stage.limit,.462),9,dt);
     }
-    if(['stretch','wave','cheer','roll','dizzy','jump','dance','sing','peekaboo','spin','sneeze','wake','pat','sniffle','solo'].includes(this.name)||this.name==='boop'&&this.action.pad){
+    if(['stretch','wave','cheer','jump','dance','sing','peekaboo','spin','sneeze','wake','pat','sniffle','solo'].includes(this.name)||this.name==='boop'&&this.action.pad){
       this.x=damp(this.x,this.stage.safe(this.x,1.84),16,dt);
     }
     this.fx.step(dt);

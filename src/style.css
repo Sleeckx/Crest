@@ -141,8 +141,8 @@ body.sleeping .tile[aria-pressed=true]{background:#fff5be}
 .switch::after{content:'';width:22px;height:22px;background:#fff;border-radius:50%;box-shadow:0 1.6px 3px #7c526545;transition:transform .204s var(--spring)}
 [aria-checked="true"] .switch{background:#27b4a9}
 [aria-checked="true"] .switch::after{transform:translateX(20px)}
-.calibration{display:flex;align-items:center;gap:12px;padding:12px 1px;border-bottom:1px solid #a34a651a}
-.calibration small{flex:1;line-height:1.2;font-size:14px;color:#775565}
+.sensorStatus{display:flex;align-items:center;gap:12px;padding:12px 1px;border-bottom:1px solid #a34a651a}
+.sensorStatus small{flex:1;line-height:1.2;font-size:14px;color:#775565}
 .tiny{display:block;min-width:76px;padding:10px 14px;background:#d1ede9;color:#12545c;border-radius:23px;font-size:15px;font-weight:600}
 .line .arrow{display:flex;width:19px;color:#8f6974}
 #dialog .fine{font-size:13px;font-weight:400;color:#805d66;margin:16px 0 0;text-align:center}

@@ -88,7 +88,6 @@ test('standing moves both feet under the hips and sitting rolls the pads forward
   g.begin('stretch');
   let raised=0,seated=0;
   for(let i=0;i<190;i++){
-    g.tiltX=Math.sin(i/17);g.tiltY=.97*Math.cos(i/25);
     g.step(1/60);
     const p=solveRig(g.pose);
     for(const [j,[x,y,z,,roll]] of p.feet.entries()){
@@ -126,7 +125,6 @@ test('Milu Pop keeps both feet underneath even on a deep sway',()=>{
   const g=game();
   g.begin('sing',{song:'sing'});
   for(let j=0;j<1100;j++){
-    g.tiltX=Math.sin(.078*j);g.tiltY=Math.cos(.083*j);
     g.step(1/60);if(j<40)continue;
     const p=solveRig(g.pose);
     for(const [x,,z] of p.feet){
@@ -136,7 +134,6 @@ test('Milu Pop keeps both feet underneath even on a deep sway',()=>{
 });
 function run(g,seconds,label){
   for(let i=0;i<60*seconds;i++){
-    g.tiltX=Math.sin(i/29+.5);g.tiltY=.95*Math.cos(i/73);
     g.step(1/60);
     if(i%5===0)check(g.pose,label+' frame '+i);
   }
@@ -154,7 +151,7 @@ test('feet stay attached in each game, idle gestures, fetching, tickles, jumps a
     const g=game();g.startGame(mode);run(g,7,mode);
   }
   const g=game();
-  for(const name of ['hi','stretch','cheer','sneeze','jump','spin','nap','tickle','toes','peekaboo','dizzy','yawn','fetch','solo']){
+  for(const name of ['hi','stretch','cheer','sneeze','jump','spin','nap','tickle','toes','peekaboo','yawn','fetch','solo']){
     g.begin(name,{side:-1,from:0,home:name==='hi',power:1,prop:'ball',wish:'ball',pad:true});
     run(g,name==='solo'?5:3.75,name);
   }
@@ -173,25 +170,27 @@ test('both feet stay attached on either side while cuddling, dreaming and waking
     g.act('nap');run(g,1.8,'wake');
   }
 });
-test('both soles stay joined to the belly through a back roll, tickle and recovery',()=>{
+test('the soles remain attached and touchable through a shake while held',()=>{
   for(const calm of [false,true])for(const side of [-1,1]){
     const g=game();
     g.memory.motion=true;g.memory.calm=calm;
-    g.begin('idle');g.orient(.94*side,0,false);
+    g.begin('idle');run(g,.3,'settle');
+    g.down(g.x,1.14,3);g.drag(g.x+.19*side,2.38,3);
     for(let i=0;i<206;i++){
-      if(i===28)g.orient(.17*side,-.51,true);
+      if(i===28)g.shake('light');
       if(i===78){
-        const [x,y]=g.pose.feet[0];
-        g.down(g.shownX+x,y,4);
-        g.drag(g.shownX+x+.19,y,4);
-        assert.equal(g.name,'roll');assert.ok(g.response.ticklish);
+        const [x,y]=solveRig(g.pose).feet[side>0?1:0];
+        const py=g.pose.air+y;
+        g.down(g.shownX+x,py,4);
+        g.drag(g.shownX+x+.19,py,4);
+        assert.equal(g.name,'lift');assert.ok(g.response.ticklish);
       }
       if(i===92)g.up(0,.841,false,4);
-      if(i===137)g.orient(0,0,false);
+      if(i===121)g.up(0,1,false,3);
       g.step(1/60);
-      check(g.pose,'roll '+i+' '+calm+' '+side);
+      check(g.pose,'held '+i+' '+calm+' '+side);
     }
-    assert.equal(g.name,'idle');
+    assert.equal(g.air,0);
   }
 });
 test('the raised pad stays ticklish before and after the pet lands',()=>{

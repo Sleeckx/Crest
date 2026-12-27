@@ -23,7 +23,7 @@ export function hornAt(g,x,y,extra=0){
       const q=projectPoint(p,(i-1)*across-Math.sin(a)*height*t,base+Math.cos(a)*height*t,-.092-.089*t*t);
       const distance=hypot(u-q.x,v-q.y);
       if(distance>=best)continue;
-      // The tip can turn away behind the fluffy head during a back roll.
+      // A turning head can hide the tip behind the coat.
       if(q.z<0&&hypot(q.x-p.bend,q.y-p.bodyY)<.91)continue;
       best=distance;found=i;
     }

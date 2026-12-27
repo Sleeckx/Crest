@@ -31,7 +31,7 @@ const glyphs={
   settings:'<path d="M9.6 3.25q.3-1.42 1.61-1.42h1.58q1.35 0 1.6 1.42l.2.9q.14.59 1.67 1.47.55.32 1.2.08l1-.35q1-.43 1.77.76l.95 1.64q.67 1.14-.34 2.03l-.67.6q-.57.51-.57 1.62t.57 1.62l.67.6q1.01.89.34 2.03l-.95 1.64q-.77 1.2-1.77.76l-1-.35q-.65-.24-1.2.08-1.53.88-1.67 1.47l-.2.9q-.25 1.42-1.6 1.42h-1.58q-1.31 0-1.61-1.42l-.2-.9q-.13-.59-1.66-1.47-.55-.32-1.2-.08l-1 .35q-1 .43-1.77-.76l-.95-1.64q-.67-1.14.34-2.03l.67-.6q.56-.51.56-1.62t-.56-1.62l-.67-.6q-1.01-.89-.34-2.03l.95-1.64q.77-1.2 1.77-.76l1 .35q.65.24 1.2-.08 1.53-.88 1.66-1.47Z"/><circle cx="12" cy="12" r="3.47"/>',
   close:'<path d="m6 6 12 12M18 6 6 18"/>',
   check:'<path d="m4 12 5 5L20 6"/>',
-  tilt:'<rect x="6" y="2" width="12" height="20" rx="3" transform="rotate(18 12 12)"/><path d="m1.8 7 3-3M20 20l2-3M10 18l1 .3"/>',
+  shake:'<rect x="6" y="2" width="12" height="20" rx="3" transform="rotate(18 12 12)"/><path d="m1.8 7 3-3M20 20l2-3M10 18l1 .3"/>',
   buzz:'<rect x="6.8" y="3" width="10.4" height="18" rx="2.7"/><path d="m3.3 6-.96 2 1.03 2-.98 2 1.01 2-1 2 .87 1.93M20.7 6l.96 2-1.03 2 .98 2-1.01 2 1 2-.87 1.93"/>',
   moon:'<path d="M21 13A9 9 0 1 1 11 3a7.46 7.46 0 0 0 10 10ZM17 3v5m-2.5-2.5h5"/>',
   help:'<circle cx="12" cy="12" r="9.5"/><path d="M9.3 9a2.8 2.8 0 1 1 4.5 2.53c-1.23.95-1.8 1.23-1.8 2.16M12 17.4v.05"/>',
@@ -79,7 +79,7 @@ const modes={
 };
 const settings=[
   ['music','Music','Background music, dancing and singing','music'],
-  ['motion','Tilt & shake','Tilt to make Crest lean or roll the ball. Turn upside down for a back roll. Shake gently for stars and giggles.','tilt'],
+  ['motion','Shake & selfies','Shake while holding Crest for giggles. Turn your phone sideways for landscape selfies.','shake'],
   ['haptics','Haptics','Tiny taps when you play together','buzz'],
   ['awake','Keep screen awake','Screen stays on while playing','awake'],
   ['light','Hand sensor','Play Peekaboo by covering the sensor. Room light can also soften the sky.','sun'],
@@ -470,18 +470,18 @@ export class UI {
     this.refreshSensors(this.senses.status);this.refreshAwake();
   }
   refreshSensors(status){
-    const row=$('#calibration');if(!row)return;
+    const row=$('#sensorStatus');if(!row)return;
     const option=this.content.querySelector('[data-option="motion"]');
     option.setAttribute('aria-checked',String(this.m.motion&&!option.disabled&&['active','starting','unavailable'].includes(status)));
     option.setAttribute('aria-busy',String(status==='requesting'));
-    const text={ask:'Allow motion to play by tilting.',active:'Hold still for a moment to centre Crest automatically. You can also tap Recenter.',
+    const text={ask:'Allow motion for shakes and landscape selfies.',
       requesting:'Waiting for Chrome to allow motion…',
       starting:'Listening for motion…',denied:'Motion is blocked. Check Chrome’s motion sensor permissions.',unavailable:'No movement detected. Check sensor access.',off:''};
-    row.hidden=!this.m.motion||!this.senses.hasMotion||!status||status==='off';
+    row.hidden=!this.m.motion||!this.senses.hasMotion||!status||status==='off'||status==='active';
     row.querySelector('small').textContent=tr(text[status]||'');
     const button=row.querySelector('button');
     button.hidden=status==='starting'||status==='requesting';
-    button.textContent=tr(status==='active'?'Recenter':status==='ask'?'Allow':'Retry');
+    button.textContent=tr(status==='ask'?'Allow':'Retry');
   }
   settings(){
     this.navigate('settings','Settings');
@@ -495,7 +495,7 @@ export class UI {
           '<span class="label">'+tr('Guitar track')+'<small id="guitarTitle"></small></span>'+
           '<button class="tiny" data-do="guitarFile"></button><input id="guitarFile" type="file" accept=".mp3,audio/mpeg" hidden></div>'+
           '<small role="status" id="guitarStatus"></small>':'')+
-        (id==='motion'?'<div class="calibration" id="calibration" hidden><small></small><button class="tiny" data-do="recenter">Recenter</button></div>':'');
+        (id==='motion'?'<div class="sensorStatus" id="sensorStatus" hidden><small></small><button class="tiny" data-do="retryMotion"></button></div>':'');
     }).join('')+
       '<button class="line" data-do="phrases"><span class="glyph">'+icon('speak')+'</span><span class="label">'+tr('Alien phrasebook')+'</span><span class="arrow">'+icon('arrow')+'</span></button>'+
       '<button class="line" data-do="help"><span class="glyph">'+icon('help')+'</span><span class="label">'+tr('How to play')+'</span><span class="arrow">'+icon('arrow')+'</span></button>'+
@@ -622,13 +622,7 @@ export class UI {
       else this.changeGuitar(null);
       return;
     }
-    if(key==='recenter'){
-      if(this.senses.status==='active'){
-        this.senses.motion.calibrate();this.game.buzz();el.textContent=tr('Done');
-        setTimeout(()=>{el.textContent=tr('Recenter')},920);
-      }else this.senses.start(true);
-      return;
-    }
+    if(key==='retryMotion'){this.senses.start(true);return}
     if(key==='savePhoto'){
       if(!this.photo)return;
       el.disabled=true;$('#saveStatus').textContent=tr('Saving…');

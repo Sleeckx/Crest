@@ -103,33 +103,23 @@ try {
     const {game:g,senses:s}=__crest;
     g.memory.motion=true;g.begin('idle');g.nextEmote=g.nextAsk=g.nextChat=100;
     await s.start();
-    window.tilt=(beta,gamma,seconds)=>{
+    window.turnPhone=(beta,gamma,seconds)=>{
       for(let j=0;j<Math.round(seconds*60);j++){
         window.dispatchEvent(new DeviceOrientationEvent('deviceorientation',{beta,gamma}));
-        g.orient(...s.motion.frame(1/60,performance.now()));
         g.step(1/60);
       }
-      return {...advance(0),status:s.status,last:s.motion.last,tx:s.motion.tx,motion:g.memory.motion,angle:screen.orientation.angle,x:g.shownX,lean:g.pose.tilt,pitch:g.pose.pitch,pad:g.pose.feet[0]};
+      return {...advance(0),last:s.motion.last,x:g.shownX};
     };
-    tilt(38,0,.2);
   });
-  const tilt=(...args)=>page.evaluate(args=>tilt(...args),args);
-  const first=await tilt(38,0,.177),leaning=await tilt(38,31,.74);
-  assert.ok(leaning.x===first.x&&leaning.lean<-.106,JSON.stringify({first,leaning}));await shot('lean');
-  const settled=await tilt(38,31,2.4);
-  assert.equal(settled.x,first.x);assert.ok(Math.abs(settled.tx)<.04);
-  assert.equal((await tilt(-68,5,.134)).name,'idle');
-  assert.equal((await tilt(-68,5,.981)).name,'roll');
-  const roll=await tilt(-64,1,.627);await shot('roll');
-  assert.ok(roll.pitch<-.53&&roll.pad[1]>.431);
-  const [x,y]=roll.pad;
-  await touch('touchStart',await point(x,y));
-  await touch('touchMove',await point(x+.24,y));
-  assert.ok(await page.evaluate(()=>__crest.game.response?.ticklish));await shot('feet');
-  await touch('touchEnd');
-  const up=await tilt(38,0,1.371);
-  assert.equal(up.name,'idle');assert.ok(Math.abs(up.pitch)<.13&&Math.abs(up.x-first.x)<.02);
-  console.log('Chrome orientation, steady lean, automatic centring, roll, ticklish raised pad and recovery passed');
+  const turnPhone=(...args)=>page.evaluate(args=>turnPhone(...args),args);
+  const first=await turnPhone(38,0,.177);
+  for(const [b,y] of [[38,37],[38,-37],[-68,5],[38,0]]){
+    const state=await turnPhone(b,y,.91);
+    assert.equal(state.name,'idle');assert.equal(state.x,first.x);assert.equal(state.air,0);
+  }
+  assert.equal((await turnPhone(-70,4,.72)).last[1]<-.84,true);
+  assert.equal(await page.locator('[data-do=recenter]').count(),0);
+  console.log('Orientation retained for the selfie camera only, with no slide or flip');
   const pulse=amp=>page.evaluate(amp=>{
     const shake=x=>window.dispatchEvent(new DeviceMotionEvent('devicemotion',{
       acceleration:{x,y:0,z:0},rotationRate:{alpha:0,beta:0,gamma:0}
@@ -153,13 +143,9 @@ try {
   console.log('Light and firm shakes kept both manual and spontaneous calls going');
   await page.evaluate(()=>{__crest.senses.motion.lastShake=-5000});
   await pulse(3.92);await page.waitForTimeout(133);await pulse(-4.18);
-  const dizzy=await advance(.463);
-  assert.equal(dizzy.name,'dizzy');await shot('stars');
-  const laugh=await advance(.997);
-  assert.ok(laugh.air>.103&&laugh.eyes.every(v=>!v));await shot('giggle');
-  assert.equal((await advance(1.235)).name,'idle');
-  assert.equal(await page.evaluate(()=>__crest.scene.fgDirty),false);
-  console.log('Simulated light shake, star orbit, giggle, hop and cleanup passed');
+  assert.equal((await advance(.463)).name,'idle');
+  assert.equal((await advance(1.946)).air,0);
+  console.log('Light shakes leave the resting pet alone');
   await page.evaluate(()=>{__crest.senses.motion.lastShake=-5000});
   await touch('touchStart',await point(0,1.05,9));
   await touch('touchMove',await point(0,2.17,9));

@@ -226,11 +226,11 @@ export function daylight(stage,art,dpr){
 
 export function ornaments(c,stage,art,game){
   const {w,h,u,floor,cx}=stage;
-  const t=game.calm?0:game.clock,tilt=game.tiltX;
+  const t=game.calm?0:game.clock;
   for(let i=0;i<10;i++){
     const s=i%2?1:-1;
     const shift=[1.47,1.18,1.72,1.71,1.02,1.95,2.38,2.84,2.92,1.25][i];
-    const x=cx+s*min((.407+.053*cos(i*2.05))*w,shift*u)+u*(.079*tilt+.026*sin(t*1.11+i));
+    const x=cx+s*min((.407+.053*cos(i*2.05))*w,shift*u)+u*(.026*sin(t*1.11+i));
     const y=floor-u*(1.384+cos(i*4.11)*1.13+.042*sin(t*1.28+i));
     if(y<stage.top*.718||y>floor-.439*u||x<9||x>w-9)continue;
     const sz=u*(.048+.025*cos(t*2.4+i))*clamp(1.3-Math.abs(stage.px(game.x)-x)/w,.48,1);
@@ -241,8 +241,8 @@ export function ornaments(c,stage,art,game){
   const bubble=game.name==='solo'&&game.action.prop==='bubbles';
   const fade=bubble?ramp(0,.56,game.action.time)*(1-ramp(4.73,5.47,game.action.time)):0;
   const alpha=.89*(1-ramp(.18,.51,game.night))*(1-fade);
-  const x=cx-ax+(.124*tilt+.041*cos(t*1.275))*u;
+  const x=cx-ax+(.041*cos(t*1.275))*u;
   const y=floor-u*(1.883+.067*sin(1.68*t));
   sticker(c,art.star,x,y,.323*u,-.194+sin(1.626*t)*.188,alpha);
-  sticker(c,art.heart,cx+ax*.901+(.109*tilt+.052*sin(t*1.28))*u,floor-u*(2.219+.061*cos(1.841*t)),.337*u,.269+.189*sin(t*1.41),alpha);
+  sticker(c,art.heart,cx+ax*.901+(.052*sin(t*1.28))*u,floor-u*(2.219+.061*cos(1.841*t)),.337*u,.269+.189*sin(t*1.41),alpha);
 }

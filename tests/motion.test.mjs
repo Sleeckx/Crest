@@ -17,7 +17,6 @@ function setup(width=360,height=740,hz=60){
     for(let i=0;i<Math.round(seconds*hz);i++){
       const time=g.clock*1000;
       m.reading(time,anglesToGravity(beta,gamma,angle),0,0,angle);
-      g.orient(...m.frame(1/hz,time,!g.gameActive));
       g.step(1/hz);
     }
   };
@@ -26,102 +25,39 @@ function setup(width=360,height=740,hz=60){
   return {g,m,move,events};
 }
 
-test('a roll needs a steady downward top edge, independent of screen rotation',()=>{
-  for(const angle of [0,90,180,270]){
-    const m=new MotionFilter();
-    const read=(x,y,z,t)=>m.reading(t,screenGravity(x,y,z,angle),0,0,angle);
-    read(0,8.13,5.64,0);m.frame(.4,400);
-    read(0,-8.7,4.59,401);m.frame(.129,530);
-    assert.equal(m.inverted,false);
-    read(9.81,0,0,533);m.frame(.5,1033);
-    assert.equal(m.inverted,false);
-    read(0,.1,-9.8,1060);m.frame(.43,1490);
-    assert.equal(m.inverted,false,'laying a phone flat is not a turn');
-    read(1,-8.34,4.7,1510);m.frame(.32,1830);
-    assert.equal(m.inverted,true);
-    read(0,-4.18,8.93,1840);m.frame(.35,2190);
-    assert.equal(m.inverted,true,'leave room for movement while inverted');
-    read(0,9.81,0,2210);m.frame(.18,2390);assert.equal(m.inverted,false);
-    read(0,-9.81,0,2420);m.frame(.3,2720);assert.equal(m.inverted,true);
-    m.frame(.38,8010);assert.equal(m.inverted,false);
-    m.clear();assert.deepEqual(m.frame(.15,8300),[0,0,false]);
-  }
-});
-
-for(const [w,h,hz] of [[320,568,24],[360,740,60],[412,915,120]]){
-  test('a tilt braces with a paw and never moves the garden anchor at '+hz+' fps',()=>{
-    const {g,move}=setup(w,h,hz);
-    g.x=.06;
-    move(.26,45,2);assert.equal(g.x,.06);
-    for(const dir of [1,-1,1,-1]){
-      move(.17,45,dir*37);
-      assert.equal(g.x,.06);
-      move(.64,45,dir*37);
-      assert.equal(g.x,.06);assert.equal(g.shownX,.06);
-      assert.ok(g.pose.paws[dir<0?0:1]>.43);
-      assert.ok(dir*g.pose.tilt<-.12);
-      move(1.59);assert.ok(Math.abs(g.x-.06)<.002);
+for(const hz of [18,24,30,60,120]){
+  test('turning, tilting or flipping the phone leaves the entire pose alone at '+hz+' fps',()=>{
+    const a=setup(360,740,hz),b=setup(360,740,hz);
+    for(const {g} of [a,b]){
+      g.x=.083;
+      g.animator.nextBlink=Infinity;
+      g.animator.manners.nextFlick=Infinity;
+      g.feelings.energySpan=400;
     }
-    move(.29,-67);move(1.93,-60);
-    assert.equal(g.name,'roll');assert.ok(g.pose.pitch<-.53);
-    assert.ok(g.pose.feet.every(f=>f[1]>.419));
-    const id=g.id;move(1.8,-47);assert.equal(g.id,id);
-    move(1.29);assert.equal(g.name,'idle');assert.ok(Math.abs(g.pose.pitch)<.109);
-    assert.ok(Math.abs(g.x)<.083);
-  });
-}
-
-for(const hz of [24,30,60,120]){
-  test('a different grip self-centres after a steady hold at '+hz+' fps',()=>{
-    const {g,m,move}=setup(360,740,hz);
-    g.x=.083;
-    for(const dir of [-1,1,-1]){
-      move(.56,45,dir*29);
-      assert.ok(g.tiltX*dir>.71);
-      for(let i=0;i<32;i++)move(.084,46+.19*Math.sin(i),dir*29+.44*Math.cos(i));
-      assert.ok(Math.abs(g.tiltX)<.012&&Math.abs(g.tiltY)<.012);
-      assert.equal(g.shownX,.083);
-      assert.ok(Math.abs(m.neutral[0]-m.last[0])<.018);
+    for(const [beta,gamma,angle] of [[45,-37,0],[22,76,90],[-75,-41,180],[-61,0,180],[59,18,270],[41,0,0]]){
+      a.move(.91,beta,gamma,angle);b.move(.91);
+      assert.equal(a.g.shownX,.083);assert.equal(a.g.name,'idle');
+      for(const field of ['feet','hands','turn','tilt','pitch','gazeX','gazeY','bend','air','plumes'])
+        assert.deepEqual(a.g.pose[field],b.g.pose[field],field);
     }
   });
-  test('steering a toy holds the tilt until released at '+hz+' fps',()=>{
+  test('a phone rotation never steers the trampoline at '+hz+' fps',()=>{
     const {g,move}=setup(360,740,hz);
-    g.startGame('ball');move(4.1,45,-29);
-    assert.ok(g.tiltX<-.74);move(1);assert.ok(Math.abs(g.tiltX)<.01);
-    g.endGame();move(3.55,45,29);
-    assert.ok(Math.abs(g.tiltX)<.01);
+    g.startGame('bounce');const toy=g.play.extra;
+    toy.drag(.613);toy.up();move(.63,15,56);
+    assert.equal(toy.target,.613);
+    move(.84,36,-57);assert.equal(toy.target,.613);
   });
 }
-test('a tap during a lean never saves the offset, including on repeated side changes',()=>{
-  const {g,m,move}=setup();
-  g.feelings.pick=()=>null;g.x=-.171;
-  for(let i=0;i<6;i++){
-    const dir=i%2?1:-1;
-    move(.56,45,dir*34);
-    g.down(g.shownX,1.31);move(.082,45,dir*34);g.up(g.shownX,1.31);
-    move(1.43,45,dir*34);m.calibrate();move(.1,45,dir*34);
-    assert.equal(g.x,-.171);assert.equal(g.shownX,-.171);
-    assert.ok(Math.abs(g.tiltX)<.015);
+test('the selfie sensor retains the correct screen vector regardless of the phone angle',()=>{
+  const m=new MotionFilter();
+  for(const angle of [0,90,180,270]){
+    const v=screenGravity(0,8.13,5.64,angle),time=230+angle;
+    m.reading(time,v,0,0);
+    assert.equal(m.lastSample,time);
+    m.last.forEach((value,i)=>assert.ok(Math.abs(value-v[i]/Math.hypot(...v))<.0001));
+    m.clear();assert.equal(m.last,null);
   }
-});
-test('changing the screen angle or clearing the sensor forgets the old still interval',()=>{
-  const {g,m,move}=setup();
-  move(1.31);assert.ok(m.still>1);
-  m.clear();assert.equal(m.rest,null);assert.equal(m.still,0);
-  move(.44,61,24,90);assert.equal(g.tiltX,0);assert.equal(g.tiltY,0);
-  move(.49,18,24,90);assert.ok(g.tiltX>.93);
-  m.calibrate();move(.22,18,24,90);assert.equal(g.tiltX,0);
-});
-test('a slow continuous turn is not mistaken for a stationary grip',()=>{
-  const {g,move}=setup();
-  for(let gamma=1;gamma<=35;gamma++)move(.1,45,gamma);
-  assert.ok(g.tiltX>.877);
-  move(3.5,45,35);assert.ok(Math.abs(g.tiltX)<.01);
-});
-test('small hand tremors do not turn into repeated lateral steering',()=>{
-  const {g,move}=setup();
-  for(let i=0;i<48;i++)move(.1,45+.7*Math.sin(i),1.2*Math.cos(i));
-  assert.equal(g.tiltX,0);assert.equal(g.tiltY,0);
 });
 
 test('turns do not steal an active finger, a nap, food, a game, a performance or a menu',()=>{
@@ -144,7 +80,7 @@ test('turns do not steal an active finger, a nap, food, a game, a performance or
   }
 });
 
-test('two light pulses produce one wobble, turning the phone and sensor noise produce none',()=>{
+test('two light pulses produce one shake signal, turning the phone and sensor noise produce none',()=>{
   const results=[],m=new MotionFilter(kind=>results.push(kind));
   const read=(t,n,gamma=0,spin=0)=>m.reading(t,anglesToGravity(24,gamma),n,spin);
   read(0,0);
@@ -161,22 +97,21 @@ test('two light pulses produce one wobble, turning the phone and sensor noise pr
   assert.equal(results.length,2);
 });
 
-test('the wobble gives way to a little laugh, hop and soft landing at different frame rates',()=>{
-  for(const hz of [24,60,120]){
-    const {g,m,move,events}=setup(360,740,hz);
-    m.reading(264,null,3.31);m.reading(310,null,0);m.reading(427,null,3.81);
-    assert.equal(g.name,'dizzy');
-    move(.297);const first=g.pose.tilt;move(.276);
-    assert.ok(first*g.pose.tilt<0&&Math.abs(first)>.139);
-    assert.ok(g.pose.gazeY>.71);
-    move(.88);assert.ok(g.pose.air>.09&&g.pose.open<.06);
-    assert.equal(events.filter(([k,v])=>k==='say'&&g.laughter.recent.includes(v)).length,1);
-    move(1.13);
-    assert.equal(g.name,'idle');assert.equal(g.pose.air,0);
-    assert.equal(events.filter(([k])=>k==='thump').length,1);
-  }
-});
-
+for(const name of ['idle','nap','cheer','hi','press','peekaboo']){
+  test('no dizzy spell, hop or interruption on a light or firm shake during '+name,()=>{
+    const {g,m,events}=setup();
+    if(name==='press')g.down(g.shownX,1.14);
+    else g.begin(name,{auto:true});
+    const action=g.action;
+    events.length=0;
+    for(const [t,f] of [[350,3.8],[2330,8.7]]){
+      m.reading(t-20,null,0);m.reading(t,null,f);m.reading(t+61,null,0);m.reading(t+165,null,f);
+      assert.equal(m.lastShake,t+165);
+      assert.equal(g.action,action);
+      assert.deepEqual(events,[]);
+    }
+  });
+}
 test('lifting is quiet after the squeak, repeated finger motions turn giggles into laughter',()=>{
   for(const hz of [24,60,120])for(const axis of ['x','y']){
     const {g,move,events}=setup(360,740,hz);
@@ -228,24 +163,20 @@ test('motion cannot hang up a manual or spontaneous call, including while ringin
     move(2.4);assert.ok(call.turn>0);
     const turn=call.turn;
     pulse(8.2);move(.54,-68,12);
-    assert.equal(g.inverted,true);
     assert.equal(g.name,'phone');assert.equal(g.action.call,call);
     move(3.5);assert.ok(call.turn>turn);
     assert.ok(!events.some(([k])=>k==='hangUp'));
     g.hangUp();move(.14);pulse(8.2);
     assert.ok(g.action.goodbye);move(2.2);assert.equal(g.name,'idle');
     assert.equal(events.filter(([k])=>k==='hangUp').length,1);
-    pulse(3.8);assert.equal(g.name,'dizzy');
+    pulse(3.8);assert.equal(g.name,'idle');
   }
 });
-test('shake still works for games, performances, spins and a ticklish wobble',()=>{
+test('shaking still works for games and performances, spinning is a deliberate trick',()=>{
   const {g,move}=setup();
   g.startGame('ball');g.shake('light');assert.ok(g.ball.vy>6);
   g.act('dance',{song:'rock'});move(.3);g.shake('light');
   assert.equal(g.jam.count,1);assert.equal(g.name,'dance');
-  g.begin('idle');g.shake('strong');assert.equal(g.name,'spin');
-  move(1.82);g.shake('light');move(.23);assert.equal(g.name,'dizzy');
-  g.down(g.x,1.02,6);g.drag(g.x-.38,1.02,6);g.drag(g.x+.35,1.02,6);
-  assert.equal(g.name,'dizzy');assert.ok(g.response.ticklish);
-  g.up(g.x,1.02,false,6);
+  g.begin('idle');g.shake('strong');assert.equal(g.name,'idle');
+  g.act('spin');assert.equal(g.name,'spin');
 });

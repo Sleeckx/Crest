@@ -84,7 +84,6 @@ test('Stretch at either edge keeps paws clear of bow and feet planted',()=>{
   for(const dir of [-1,1]) {
     const {g}=setup();g.x=g.stage.limit*dir;g.act('stretch');
     for(let i=0;i<196;i++){
-      g.tiltX=Math.sin(i/15);g.tiltY=dir;
       g.step(1/60);
       const p=solveRig(g.pose);
       for(const [k,arm] of p.arms.entries()){
@@ -269,7 +268,6 @@ for(const song of ['techno','rock','adios','pretender','drumset','dance']){
     if(song==='drumset')assert.equal(g.pose.hits.length,2);
     step(2);
     for(let i=0;i<780;i++){
-      g.tiltX=Math.sin(i/41);g.tiltY=.85*Math.cos(i/73);
       g.step(1/60);
       const p=solveRig(g.pose);
       for(const [j,arm] of p.arms.entries()){
@@ -282,7 +280,7 @@ for(const song of ['techno','rock','adios','pretender','drumset','dance']){
   });
 }
 
-test('overhead gestures keep round, short paws even with headwear and a tilted phone',()=>{
+test('overhead gestures keep round, short paws even with headwear and a moving gaze',()=>{
   for(const hat of ['plain','bow','phones','star','glasses']){
     const {g}=setup(360,740);
     g.memory.hat=hat;
@@ -290,7 +288,6 @@ test('overhead gestures keep round, short paws even with headwear and a tilted p
       if(action==='hi')g.begin('hi',{home:true,side:1,auto:true});
       else g.act(action,{song:'techno'});
       for(let i=0;i<(action==='dance'?310:190);i++){
-        g.tiltX=Math.sin(i/41);g.tiltY=.85*Math.cos(i/73);
         g.step(1/60);
         const p=solveRig(g.pose);
         for(const [j,arm] of p.arms.entries()){
@@ -336,7 +333,6 @@ for(const song of ['sing','groove','skip']){
     events.length=0;
     let wide=0,quiet=0;
     for(let i=0;i<615;i++){
-      g.tiltX=Math.sin(i/41);g.tiltY=.85*Math.cos(i/73);
       g.step(1/30);
       const p=solveRig(g.pose);
       for(const [j,arm] of p.arms.entries()){

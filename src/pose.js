@@ -28,7 +28,7 @@ export const lengths = {
   ...mannerLengths,
   ...prankLengths,
   hi:2.08,wave:2.05,stretch:3.26,cheer:2.3,beg:2.67,peekaboo:2.97,sneeze:2.63,
-  spin:1.55,roll:Infinity,dizzy:2.501,jump:1.06,boop:1.14,tickle:1.65,press:Infinity,cuddle:Infinity,tickling:Infinity,
+  spin:1.55,jump:1.06,boop:1.14,tickle:1.65,press:Infinity,cuddle:Infinity,tickling:Infinity,
   lift:Infinity,fall:Infinity,land:1.04,approach:Infinity,eat:1.83,
   dance:Infinity,sing:Infinity,yawn:3.85,nap:Infinity,wake:1.72,pat:.84,watch:Infinity,
   wink:1.31,look:2.36,sway:2.73,proud:1.67,skip:Infinity,
@@ -665,7 +665,7 @@ export class Animator {
     this.fringe.forEach((s,i)=>s.v+=power*(i-1.32)*3.76);
   }
   frame(state,dt) {
-    const {clock:t0,action:a,tiltX,tiltY,calm}=state;
+    const {clock:t0,action:a,calm}=state;
     const {name,time:t,side,id}=a;
     const mood=state.feelings;
     this.bored=damp(this.bored,mood?.bored||0,4.87,dt);
@@ -677,23 +677,15 @@ export class Animator {
     const sway=sin(t0*2.08+.54)*slow;
     const p=neutral();
     const glance=sin(t0*1.21)*.17+sin(t0*.63)*.28+sin(t0*.85)*.31*bored;
-    const lookX=this.xLook.step(mix(glance+.42*tiltX,gaze?.x||0,focusWeight),dt,25,.89);
-    const lookY=this.yLook.step(mix(.13*cos(t0*1.37)-tiltY*.36-.13*bored,gaze?.y||0,focusWeight),dt,24,.92);
+    const lookX=this.xLook.step(mix(glance,gaze?.x||0,focusWeight),dt,25,.89);
+    const lookY=this.yLook.step(mix(.13*cos(t0*1.37)-.13*bored,gaze?.y||0,focusWeight),dt,24,.92);
     this.manners.step(state,lookX,lookY,dt);
     const {headX,headY}=this.manners,breath=this.manners.breath*slow;
     p.gazeX=lookX;p.gazeY=lookY;
     p.glint=1+sin(t0*4.82)*.054+sin(t0*3.3)*.035;
-    p.turn=headX*.235+tiltX*.1;
+    p.turn=headX*.235;
     p.pitch=-headY*.16+breath*.017;
-    p.tilt=sway*.043-.063*headX-.15*tiltX;
-    p.bend=-.045*tiltX;
-    if(name==='idle'&&!calm&&abs(tiltX)>.18){
-      // Brace on the downhill side without moving the feet or touch origin.
-      const brace=ramp(.18,.93,abs(tiltX));
-      hand(p,tiltX<0?0:1,.863,-.227,.722,.82*brace,.66);
-      p.bend+=.102*tiltX*brace;
-      p.open+=.055*brace;
-    }
+    p.tilt=sway*.043-.063*headX;
     p.mouth=.475+.052*sin(t0*2.48+.38);
     p.hat=state.hat;p.look=state.memory;
     squeeze(p,-.021*breath);
@@ -731,65 +723,6 @@ export class Animator {
       case 'playAsleep':case 'selfTickle':case 'copyTaps':
         prankPose(p,a,hand,pair,smile,squeeze,surprise);
         break;
-      case 'dizzy':{
-        const wobble=rise(t,0,.097,.402,1.261);
-        const rock=side*sin(15.7*t-2.85*t*t)*wobble;
-        const trail=side*sin(15.7*t-2.85*t*t-.915)*wobble;
-        const look=rise(t,.168,.363,.968,1.243);
-        const laugh=rise(t,1.139,1.348,1.869,2.284);
-        const hop=arc(t,1.288,.336),pulse=cos(22.7*(t-1.255))*laugh;
-        p.tilt+=.319*rock+.075*side*laugh;
-        p.turn+=.173*trail;p.bend-=.142*trail;
-        p.pitch-=.126*look+.086*laugh;
-        squeeze(p,.048*wobble*(1-abs(rock))+.084*bell(t,1.218,.09)-.069*hop+.036*pulse);
-        p.air+=.134*hop;
-        p.gazeY=mix(p.gazeY,.953,look);
-        p.gazeX=mix(p.gazeX,-.863*trail,look);
-        p.glint+=.33*look;p.open+=.125*look;
-        surprise(p,.887*rise(t,.023,.276,1.038,1.199));
-        smile(p,laugh,.76+.159*pulse);
-        for(let i=0;i<2;i++){
-          const s=sides[i];
-          const counter=ramp(-1,1,s*trail);
-          hand(p,i,.884+.126*counter,-.229+.34*counter,.59+.14*counter,wobble,.98);
-          hand(p,i,.335+.087*s*hop,-.302-.059*pulse,.938,laugh);
-          p.feet[i][1]+=.101*wobble*counter+.079*max(0,s*pulse);
-          p.feet[i][3]+=trail*.306+s*.148*hop;
-        }
-        break;
-      }
-      case 'roll':{
-        const up=a.riseAt===undefined?0:t-a.riseAt;
-        const flop=ramp(.089,.659,t),rest=flop*(1-ramp(.033,.635,up));
-        const tumble=bell(t,.389,.217),bounce=bell(t,.645,.123);
-        const rock=sin(t*5.61),kick=sin(t*9.27+.17);
-        const tuck=bell(up,.35,.148);
-        const wiggle=ramp(.38,.933,t)*rest;
-        p.tilt=mix(p.tilt,side*(.253+.087*rock),rest)+side*(.275*tumble-.134*tuck);
-        p.turn=side*(.186*tumble-.312*rest+.076*rock*rest);
-        p.pitch=mix(p.pitch,-.627+.047*rock,rest)-.081*bounce+.118*tuck;
-        p.bend+=side*(.098*tumble-.078*tuck-.052*rest);
-        p.bodyY+=.016*rest;
-        squeeze(p,.073*bell(t,.124,.091)+.091*bounce-.063*tumble+.067*tuck);
-        p.air+=.062*arc(t,.167,.395);
-        p.gazeX=mix(p.gazeX,-.21*rock,rest);p.gazeY-=.76*rest;
-        p.blush+=.285*rest;
-        surprise(p,.93*rise(t,0,.219,.386,.543));
-        smile(p,rise(t,.429,.594,.878,1.144)*rest,.846);
-        p.mouth+=.157*wiggle;
-        for(let i=0;i<2;i++){
-          const s=sides[i],pedal=.5+.5*side*s*kick;
-          const raise=ramp(.071,.525,t)*(1-ramp(.155,.601,up));
-          const f=p.feet[i];
-          f[0]=mix(f[0],s*(.513+.091*pedal)+.172*side,raise);
-          f[1]+=raise*(.304+.324*pedal+.09*side*s);
-          f[2]+=raise*(.307-.034*pedal);
-          f[3]+=s*(.317*raise-.296*pedal*wiggle);
-          f[4]-=.284*raise+.188*pedal*wiggle;
-          hand(p,i,1.087+.088*pedal,-.114+.19*pedal,.56+.089*pedal,raise,1);
-        }
-        break;
-      }
       case 'fetch': {
         const {walk,stride,leaving,returning,stand:w,carry}=trip(t);
         const scan=rise(t,.021,.206,.413,.59);
@@ -1597,7 +1530,7 @@ export class Animator {
     affection(p,state,biting);
     if(state.tingle)hornShiver(p,state,biting);
     const speech=biting||name==='phone'?null:state.sound?.mouth?.();
-    if(speech?.laugh&&(a.personal||state.response&&name!=='sing'||['tickling','tickle','cuddle','boop','bashful','proud','jump','roll','dizzy','eat','watch','lift','fall','land','press'].includes(name))){
+    if(speech?.laugh&&(a.personal||state.response&&name!=='sing'||['tickling','tickle','cuddle','boop','bashful','proud','jump','eat','watch','lift','fall','land','press'].includes(name))){
       // Match the little rests between peals, including a laugh that carries
       // over from a moving finger into the release animation.
       p.mouth=mix(p.mouth,.222+.741*speech.level,.86);
@@ -1643,7 +1576,7 @@ export class Animator {
     }
     const follow=(q.tilt-this.current.tilt)*-3.68+(q.height-this.current.height)*.67;
     for(let i=0;i<3;i++){
-      const target=follow+(i-1)*(q.height-1)*.43+.03*sin(t0*3.245+i*.518)*slow-tiltX*.087;
+      const target=follow+(i-1)*(q.height-1)*.43+.03*sin(t0*3.245+i*.518)*slow;
       let wiggle=i===this.manners.horn?this.manners.flick:0;
       if(state.tingle){
         const d=abs(i-state.tingle.horn),wave=t0-state.tingle.start-.055*d;

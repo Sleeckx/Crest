@@ -18,7 +18,7 @@ export function paintFrame(ctx,source,width,height,{mirror,quarter}){
 }
 
 // Only applied inside the camera while Android keeps the screen upright.
-// The existing, opt-in tilt sensor is already in screen coordinates. Wait
+// The opt-in camera orientation reading is already in screen coordinates. Wait
 // for a clear sideways hold, ignoring brief tips and flat surfaces.
 export class CameraTurn{
   constructor(){this.turn=this.next=0;this.since=0}

@@ -21,7 +21,7 @@ class Activity {
 export class Bounce extends Activity {
   constructor(p) {
     super(p);
-    this.pad=this.target=0;this.velocity=0;this.touched=0;this.chain=0;
+    this.pad=this.target=0;this.velocity=0;this.chain=0;
     this.press=0;this.airTime=0;this.star=null;this.first=true;
     this.dir=pick([-1,1]);this.nextBoost=0;
     p.phaseTo('ready');this.placeStar();
@@ -53,8 +53,7 @@ export class Bounce extends Activity {
       this.star.x=clamp(this.star.x,-this.limit,this.limit);
       this.star.y=min(this.star.y,this.peak+1.57);
     }
-    const change=!this.dragging&&p.time>this.touched?g.tiltX*dt*5.2:0;
-    this.target=clamp(this.target+change,.955-s.half,s.half-.955);
+    this.target=clamp(this.target,.955-s.half,s.half-.955);
     this.pad=damp(this.pad,this.target,24,dt);
     if(p.phase==='ready'){
       p.watch(this.star.x,this.star.y,.7);p.run(this.pad,dt,1.533);
@@ -112,7 +111,7 @@ export class Bounce extends Activity {
       this.dir=x>0?-1:1;
     }
   }
-  drag(x){this.target=x;this.touched=this.p.time+.574}
+  drag(x){this.target=x}
   up(){this.dragging=false}
   shake(){
     if(this.p.time<this.nextBoost)return;

@@ -190,7 +190,7 @@ export class Play {
       if(abs(b.x-g.x)<1.307)this.reach(b.x,b.y,.438);
       return;
     }
-    b.lock-=dt;b.vy-=BALL_G*dt;b.vx+=g.tiltX*dt*9.39;
+    b.lock-=dt;b.vy-=BALL_G*dt;
     b.x+=b.vx*dt;b.y+=b.vy*dt;b.spin+=b.angular*dt;
     if(abs(b.x)>width) {
       b.x=clamp(b.x,-width,width);b.vx=-sign(b.x)*abs(b.vx)*.82;
@@ -295,8 +295,8 @@ export class Play {
       const b=g.bubbles[i];
       if(b===this.mirror)continue;
       b.age+=dt;
-      b.x+=dt*(.189*sin(b.phase+this.time*1.69)+g.tiltX*.746);
-      b.y+=dt*(b.speed+g.tiltY*.11);
+      b.x+=dt*.189*sin(b.phase+this.time*1.69);
+      b.y+=dt*b.speed;
       b.x=clamp(b.x,b.r-s.half,s.half-b.r);
       if(b.y>s.ceiling+b.r||b.age>21){if(b===this.target)this.target=null;g.bubbles.splice(i,1);continue}
       const d=hypot(g.x-b.x,b.y-1.876);
@@ -369,7 +369,7 @@ export class Play {
     if(a?.bug){a.x=a.bug.x;a.y=a.bug.y}
     const fresh=a&&this.time-a.time<1.53;
     const dx=fresh?a.x-g.x:0;
-    const target=fresh?a.x-sign(dx)*min(.491,abs(dx)*.42):g.x+g.tiltX*2.841;
+    const target=fresh?a.x-sign(dx)*min(.491,abs(dx)*.42):g.x;
     this.run(target,dt,1.14);
     if(fresh){
       this.watch(a.x,a.y);
@@ -378,11 +378,10 @@ export class Play {
         if(a.y-g.air<2.433)this.reach(a.x,a.y,.83);
       }
     }else if(this.bugs[0])this.watch(this.bugs[0].x,this.bugs[0].y,.65);
-    const steering=fresh||abs(g.tiltX)>.144;
     for(const bug of this.bugs){
-      if(!steering||bug.age<.246||this.time<this.nextHit)continue;
+      if(!fresh||bug.age<.246||this.time<this.nextHit)continue;
       const bx=bug.x-g.x,by=bug.y-g.air;
-      if(abs(bx)<1.325&&by>-.118&&by<1.971&&(!fresh||hypot(bug.x-a.x,bug.y-a.y)<1.055)){
+      if(abs(bx)<1.325&&by>-.118&&by<1.971&&hypot(bug.x-a.x,bug.y-a.y)<1.055){
         this.reach(bug.x,bug.y);this.celebrate(bug.x,bug.y,true);
         this.bugs.splice(this.bugs.indexOf(bug),1);
         this.next=this.time+.642;this.nextHit=this.time+.438;

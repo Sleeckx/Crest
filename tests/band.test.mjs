@@ -134,7 +134,6 @@ test('drumsticks turn with both paws, stay upright between beats and clear the r
   const {draw,g}=setup('drumset');
   const struck=new Set();
   for(let n=0;n<49*60;n++){
-    g.tiltX=Math.sin(n*.031);g.tiltY=.88*Math.cos(n*.023);
     if(n===90)g.down(0,1.3,1,true);
     if(n>90&&n<137)g.drag(n%2?-.36:.36,1.25,1);
     if(n===137){assert.ok(g.response.ticklish);g.up(0,1.25,false,1)}
@@ -271,7 +270,6 @@ for(const song of ['sing','groove','skip']){
   test('the microphone stays inside the actual paw throughout '+song,()=>{
     const {draw,g}=setup(song);
     for(let n=0;n<21*60;n++){
-      g.tiltX=Math.sin(n*.031);g.tiltY=.88*Math.cos(n*.023);
       if(n===315)g.down(0,1.3,1,true);
       if(n>315&&n<374)g.drag(n%2?-.36:.36,1.25,1);
       if(n===374)g.up(0,1.25,false,1);
@@ -356,7 +354,6 @@ test('both paws track the guitar through the full performance and loop seam in '
   let edge=0,crossings=0,previous;
   const duration=(g.jam.chart?.beats||96)/g.jam.tempo;
   for(let n=0;n<(duration+1)*60;n++){
-    g.tiltX=Math.sin(n*.031);g.tiltY=.88*Math.cos(n*.023);
     if(n===2067)g.down(0,1.3,1,true);
     if(n>2067&&n<2150)g.drag(n%2?-.36:.36,1.25,1);
     if(n===2150){assert.ok(g.response.ticklish);g.up(0,1.25,false,1)}
@@ -399,7 +396,6 @@ test('guitar shoulders stay stitched to the belly while the paws and elbows move
   for(let n=0;n<41*30;n++){
     if(n%121===0)g.memory.calm=!g.memory.calm;
     if(n%14===0)g.jam.input(n%28?1.46:-1.46,1.26);
-    g.tiltX=Math.sin(n*.029);g.tiltY=.87*Math.cos(n*.075);
     if(n===1040)g.down(0,1.28,1,true);
     if(n>1040&&n<1090)g.drag(n%2?-.4:.4,1.22,1);
     if(n===1090)g.up(0,1.23,false,1);

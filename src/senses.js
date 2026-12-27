@@ -1,5 +1,5 @@
 import {CoverSensor} from './peek.js';
-import {PI,abs,sin,cos,hypot,clamp,damp} from './math.js';
+import {PI,abs,sin,cos,hypot} from './math.js';
 
 export function screenGravity(x,y,z,angle=0) {
   const rad=angle*PI/180;
@@ -10,40 +10,25 @@ export function anglesToGravity(beta,gamma,angle=0) {
   return screenGravity(-sin(g)*cos(b),sin(b),cos(g)*cos(b),angle);
 }
 
-// Work in gravity vectors instead of raw angles: no jump at the ±180° seam.
+// Keep a gravity vector for landscape selfies and for filtering rotations
+// out of shake detection. It never drives game movement.
 export class MotionFilter {
   constructor(onShake=()=>{}){
-    this.onShake=onShake;this.neutral=null;this.last=null;
-    this.x=this.y=this.tx=this.ty=this.twist=0;
-    this.lastShake=-5000;this.peak=-5000;this.lastSample=-5000;
-    this.inverted=this.topDown=false;this.dwell=0;
-    this.armed=true;this.turningUntil=-5000;
-  }
-  calibrate(){
-    this.neutral=this.last?.slice()||null;
-    this.rest=null;this.still=0;
-    this.tx=this.ty=this.x=this.y=this.twist=0;
-    this.armed=true;this.peak=this.turningUntil=-5000;
-    this.topDown=this.inverted=false;this.dwell=0;
+    this.onShake=onShake;this.clear();
   }
   clear(){
-    this.last=this.neutral=null;this.calibrate();this.lastSample=-5000;
+    this.last=null;
+    this.lastShake=this.peak=this.lastSample=this.turningUntil=-5000;
+    this.armed=true;this.strongPeak=false;
   }
-  reading(time,g,force,spin,angle=0){
+  reading(time,g,force,spin){
     if(g&&g.every(v=>Number.isFinite(v))&&hypot(...g)>.47){
       const size=hypot(...g);
       const previous=this.last,age=time-this.lastSample;
       this.last=g.map(v=>v/size);this.lastSample=time;
-      if(!this.neutral)this.calibrate();
       const [x,y,z]=this.last;
-      // Lean follows the displayed page. Upside down follows the phone's
-      // physical top edge, even if Android has just rotated the page.
       if(previous&&age<211&&x*previous[0]+y*previous[1]+z*previous[2]<.926)this.turningUntil=time+181;
-      const [across,top]=angle?screenGravity(x,y,z,-angle):this.last;
-      this.topDown=this.inverted?top<-.31&&abs(across)<.86:top<-.51&&abs(across)<-.93*top;
-      this.aim();
     }
-    if(Number.isFinite(spin))this.twist=clamp(spin*.0024,-.46,.46);
     if(!Number.isFinite(force))return;
     // Two distinct impulses with a quiet valley. A slow pickup, a
     // sustained acceleration and a rotation are not light shakes.
@@ -68,42 +53,6 @@ export class MotionFilter {
     }else if(gap>=532){
       this.peak=time;this.strongPeak=strong;
     }
-  }
-  aim(){
-    const [x,y,z]=this.last,[u,v,w]=this.neutral;
-    const horiz=(u-x)*2.34,vert=(y*w-z*v)*1.99;
-    this.tx=clamp(horiz,-1,1);
-    this.ty=clamp(vert,-1,1);
-  }
-  settle(dt){
-    // Measure against the beginning of a quiet interval so that a slow
-    // deliberate turn cannot look like a series of stationary samples.
-    const [x,y,z]=this.last,r=this.rest;
-    if(!r||hypot(x-r[0],y-r[1],z-r[2])>.054||abs(this.twist)>.063){
-      this.rest=this.last;this.still=0;
-    }else if((this.still+=dt)>.92){
-      const n=this.neutral;
-      for(let i=0;i<3;i++)n[i]=damp(n[i],this.last[i],2.96,dt);
-      this.aim();
-    }
-  }
-  frame(dt,time,autoCentre=true) {
-    const alive=time-this.lastSample<5000;
-    const request=alive&&this.topDown;
-    // Settle into a changed grip in the garden. While steering a toy,
-    // holding a tilt must keep moving it until the player levels the phone.
-    if(autoCentre&&alive&&this.last&&!request&&!this.inverted)this.settle(dt);
-    else this.rest=null;
-    this.dwell=request===this.inverted?0:this.dwell+dt;
-    if(this.dwell>=(request?.28:.135)){
-      this.inverted=request;
-      this.dwell=0;
-    }
-    const tx=clamp(this.tx+this.twist,-1,1);
-    this.x=damp(this.x,alive&&abs(tx)>.057?tx:0,8.6,dt);
-    this.y=damp(this.y,alive&&abs(this.ty)>.057?this.ty:0,7.8,dt);
-    this.twist=damp(this.twist,0,9,dt);
-    return [this.x,this.y,this.inverted];
   }
 }
 
@@ -154,8 +103,8 @@ export class Senses {
   setStatus(status){
     if(status!==this.status){this.status=status;this.onStatus?.(status)}
   }
-  accept(g,force,spin,angle) {
-    this.motion.reading(performance.now(),g,force,spin,angle);
+  accept(g,force,spin) {
+    this.motion.reading(performance.now(),g,force,spin);
     if(this.motion.last)this.setStatus('active');
   }
   async start(ask=false){
@@ -201,7 +150,7 @@ export class Senses {
       if(!Number.isFinite(e.beta)||!Number.isFinite(e.gamma))return;
       lastOrientation=performance.now();
       const angle=screenAngle();
-      this.accept(anglesToGravity(e.beta,e.gamma,angle),undefined,undefined,angle);
+      this.accept(anglesToGravity(e.beta,e.gamma,angle));
     };
     const shake=e=>{
       const a=e.acceleration,g=e.accelerationIncludingGravity;
@@ -211,7 +160,7 @@ export class Senses {
       const force=acc.every(Number.isFinite)?hypot(...acc):hasGravity?abs(hypot(...grav)-9.81):0;
       const angle=screenAngle();
       const measured=hasGravity&&performance.now()-lastOrientation>740?screenGravity(...grav,angle):null;
-      this.accept(measured,force,e.rotationRate?.gamma||0,angle);
+      this.accept(measured,force,e.rotationRate?.gamma||0);
     };
     window.addEventListener('deviceorientation',tilt,{passive:true});
     window.addEventListener('devicemotion',shake,{passive:true});

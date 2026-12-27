@@ -247,7 +247,6 @@ test('all games handle touch cancellation, arm and foot clearance, and mid-fligh
         const x=(r()*2-1)*s.half,y=r()*s.ceiling;
         g.down(x,y);g.drag(x-.54,y+.42);g.up(x,y,true);
       }
-      g.tiltX=Math.sin(i/49);g.tiltY=.844*Math.cos(i/73);
       frame();const p=solveRig(g.pose);
       for(const [j,arm] of p.arms.entries()){
         const q=projectPoint(p,...arm.b);
