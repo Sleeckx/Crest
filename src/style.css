@@ -705,6 +705,18 @@ body:not(.immersed) #duet,body.selecting #duet{display:none}
 .examples.hat button img{width:90%;height:100%}
 .lookTools button:active,.lookTabs button:active,.examples button:active,.paints button:active{scale:.93}
 .description{display:flex;align-items:center;justify-content:center;gap:12px;min-height:31px;color:#764254;font-size:clamp(14px,4.2vw,17px)}
+.description:has(.furOptions) b{font-size:.92em;white-space:nowrap;border-right:2px solid #f5d6d5;padding-right:10px}
+.furOptions{display:flex;align-items:center;gap:4px;flex:1}
+.furOptions span{font-weight:550;padding:0 3px 0 0}
+.furOptions button{
+  flex:1;height:38px;min-width:0;border-radius:20px;color:#784555;background:#ffe8e5;
+  font-size:clamp(13px,3.8vw,16px);font-weight:560
+}
+.furOptions [aria-pressed=true]{color:#105c62;background:#d6f6ec;box-shadow:inset 0 0 0 2px #148387}
+.furOptions button:active{scale:.95}
+@media(max-width:405px),(orientation:landscape){
+  .description:has(.furOptions) b{position:absolute;clip-path:inset(100%);height:1px;width:1px;overflow:hidden}
+}
 .portrait{display:block;position:relative;flex-shrink:0}
 .portrait img{width:83px;height:83px;border-radius:29%;box-shadow:0 3px 0 #ecabb8}
 .portrait span{position:absolute;width:29px;height:29px;bottom:-6px;right:-5px;color:#fff;background:#15787a;border:2px solid white}
@@ -726,6 +738,12 @@ body:not(.immersed) #duet,body.selecting #duet{display:none}
   .lookTabs{grid-template-columns:repeat(3,1fr);align-self:center;background:transparent;gap:2px;margin-right:8px}
   .lookTabs button{font-size:12px;height:32px}
   .description{position:absolute;left:32%;top:6px;min-height:26px;font-size:14px}
+  #tray[data-tray=outfit] #choices:has(.furOptions){
+    grid-template-columns:46% 54%;grid-template-rows:1fr 34px
+  }
+  #choices:has(.furOptions) .lookOptions{grid-row:1/3;grid-column:2}
+  .description:has(.furOptions){position:static;margin-right:8px;font-size:12px}
+  .furOptions button{font-size:12px;height:31px}
   .lookOptions{--cell:33px;padding:0 3px}
   .paints i{max-height:23px}
   .examples button{height:35px}

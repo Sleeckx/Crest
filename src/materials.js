@@ -103,14 +103,54 @@ const beans = /* glsl */ `
     }
   #endif
 `;
+const coat = /* glsl */ `
+  uniform float pile;
+  #ifdef FLAKE
+    #ifdef SLEEVE
+      attribute float section;
+      uniform vec3 startPaw,endPaw,bendPaw,reference;
+      uniform vec2 radii;
+    #endif
+    void comb(inout vec3 pos,inout vec3 n){
+      float soft=1.;
+      #ifdef SLEEVE
+        // The same local frame and quadratic centreline as Limb.bend.
+        // Only five short uniforms change, never the fibre buffer.
+        float t=section;
+        vec3 axis=normalize(endPaw-startPaw+(4.-8.*t)*bendPaw);
+        vec3 u=normalize(cross(reference,axis));
+        mat3 basis=mat3(u,axis,cross(axis,u));
+        vec3 center=mix(startPaw,endPaw,t)+4.*t*(1.-t)*bendPaw;
+        float rad=mix(radii.x,radii.y,t)*(1.-.035*sin(3.141593*t));
+        n=basis*n;
+        pos=center+basis*pos*rad;
+        soft=.874-.57*smoothstep(.72,1.,t);
+        soft*=1.-.88*smoothstep(.71,.95,n.z)*smoothstep(.75,.98,t);
+      #endif
+      #ifdef FOOT
+        soft=3.38*(1.-.95*smoothstep(.62,.819,pos.z));
+      #endif
+      #ifdef BODY
+        float nearFace=(1.-smoothstep(.48,.78,abs(pos.x)))*
+          (1.-smoothstep(.314,.548,abs(pos.y-.048)))*smoothstep(.32,.54,pos.z);
+        soft=1.-.946*nearFace;
+      #endif
+      pos+=n*soft*uv.y*pile*(.009+.017*uv.x*uv.x*uv.x);
+    }
+  #endif
+`;
 const vertex = /* glsl */ `
   ${beans}
   ${plushHeel}
   ${squish}
+  ${coat}
   varying vec3 vN, vP, vWorld;
   varying vec2 vUV;
   void main() {
     vec3 pos=position,norm=normal;
+    #ifdef FLAKE
+      comb(pos,norm);
+    #endif
     #ifdef TOES
       curl(pos);
     #endif
@@ -231,6 +271,9 @@ const lightVertex = /* glsl */ `
   ${squish}
   ${heelLight}
   varying vec3 vPaint;
+  #if defined(BODY) || defined(LIMB)
+    varying vec3 coatUV;
+  #endif
   #ifdef PAINT
     attribute vec4 baseColor, middleColor, topColor, glossColor;
   #else
@@ -251,6 +294,14 @@ const lightVertex = /* glsl */ `
       float glaze=glossColor.a*1.25;
     #endif
     vec3 pos=position,norm=normal;
+    #if defined(BODY) || defined(LIMB)
+      coatUV=vec3(uv,1.);
+      #ifdef FOOT
+        coatUV.z=1.-.59*smoothstep(.53,.916,pos.z);
+      #elif defined(LIMB)
+        coatUV.z=1.-.54*smoothstep(.673,.92,uv.y);
+      #endif
+    #endif
     #ifdef TOES
       curl(pos);
     #endif
@@ -298,6 +349,11 @@ const lightVertex = /* glsl */ `
 `;
 const lightSurface = /* glsl */ `
   varying vec3 vPaint;
+  #if defined(BODY) || defined(LIMB)
+    varying vec3 coatUV;
+    uniform sampler2D grain;
+    uniform float pile;
+  #endif
   #ifdef BODY
     varying vec3 vLocal;
     varying float vLight;
@@ -308,6 +364,15 @@ const lightSurface = /* glsl */ `
   #endif
   void main(){
     vec3 color=vPaint;
+    #if defined(BODY) || defined(LIMB)
+      #ifdef BODY
+        vec2 scale=vec2(1.67,.839);
+      #else
+        vec2 scale=vec2(.408,.314);
+      #endif
+      vec2 fur=texture2D(grain,coatUV.xy*scale).rg-.5;
+      color+=coatUV.z*(.037+.083*pile)*(fur.x+.527*fur.y);
+    #endif
     #ifdef BODY
       float aa=clamp(253.*fwidth(vLocal.y),.7,7.);
       if(abs(vLocal.x)<.31 && abs(vLocal.y+.056)<.29 && vLocal.z>.48){
@@ -329,7 +394,7 @@ const surface = /* glsl */ `
   uniform vec4 joints[8];
   uniform vec3 center;
   uniform sampler2D grain;
-  uniform float blush,air,fuzziness,glaze;
+  uniform float blush,air,fuzziness,glaze,pile;
   uniform bool simple;
   #ifdef FOOT
     uniform vec3 heel;
@@ -349,9 +414,21 @@ const surface = /* glsl */ `
     vec3 R=normalize(vec3(.69,.45,-.58));
     float nd=dot(N,L);
     // Flocked, velvety finish with fine fibres fixed to the surface.
-    float flock=texture2D(grain, vUV*vec2(4.,2.)).r-.5;
-    float weave=simple?0.:texture2D(grain,vUV*vec2(1.7,.85)+.43).g-.5;
-    float noise=(flock*.84+weave*.50)*fuzziness;
+    #ifdef LIMB
+      #ifdef FOOT
+        float nap=1.-.63*smoothstep(.53,.916,vP.z);
+      #else
+        float nap=1.-.57*smoothstep(.674,.91,vUV.y);
+      #endif
+      float noise=(texture2D(grain,vUV*vec2(.76,.53)).b-.5)*nap*(.261+.791*pile);
+    #else
+      float flock=texture2D(grain, vUV*vec2(4.,2.)).r-.5;
+      float weave=simple?0.:texture2D(grain,vUV*vec2(1.7,.85)+.43).g-.5;
+      float noise=(flock*.84+weave*.50)*fuzziness;
+      #ifdef BODY
+        noise*=.261+.791*pile;
+      #endif
+    #endif
     nd+=noise*.14;
     vec3 color=mix(low,mid,smoothstep(-.86,.19,nd));
     color=mix(color,high,smoothstep(-.28,.96,nd));
@@ -392,7 +469,7 @@ const surface = /* glsl */ `
       color*=underBelly(vP);
     #endif
     #ifdef FLAKE
-      color+=vec3(.035,.05,.039)*vUV.y;
+      color+=(.094*vUV.y-.048+.136*(vUV.x-.5))*min(1.44,.63+.369*pile);
     #endif
     gl_FragColor=vec4(finishColor(color,N),1.);
   }
@@ -446,6 +523,7 @@ const eye = /* glsl */ `
 
 export function materials() {
   const global={
+    pile:{value:1},
     mouthShape:{value:new T.Vector4()},lipShape:{value:new T.Vector4()},lick:{value:0},
     simple:{value:false},grain:{value:grainTexture()},joints:{value:Array.from({length:8},()=>new T.Vector4())},
     center:{value:new T.Vector3()},glint:{value:1},
@@ -497,6 +575,9 @@ export function materials() {
     if(mat.defines.FOOT)mat.uniforms.heel={value:new T.Vector3()};
     if(mat.defines.EYE)mat.uniforms.gaze={value:new T.Vector2()};
     if(mat.defines.TOES)mat.uniforms.wiggle={value:new T.Vector3()};
+    if(mat.defines.SLEEVE)Object.assign(mat.uniforms,{
+      startPaw:{value:null},endPaw:{value:null},bendPaw:{value:null},reference:{value:null},radii:{value:new T.Vector2()}
+    });
     setLighting(mat);
     shared.set(key,mat);
     return mat;

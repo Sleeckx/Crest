@@ -6,6 +6,7 @@ import {heldProp} from './prank-props.js';
 import {mouthShape} from './mouth.js';
 import {footRadii} from './feet.js';
 import {materials} from './materials.js';
+import {coatBudget} from './fur.js';
 import {christmasHat} from './christmas.js';
 import {emblem,original,hornRoot,hornAngle,hornsOf,festive} from './looks.js';
 import {meshDetail,attach,ball,smallBall,paintedPiece,batchRigid,pear,plume,footEmblem,down,Limb,depthAt,facePatch,softenedStar} from './geometry.js';
@@ -276,8 +277,11 @@ export class Puppet {
     this.root=group(this.scene);
     this.body=group(this.root);
     this.skin=attach(this.body,new T.Mesh(pear(),tint('coat',toy('lagoon','BODY'))));
-    this.fleece=attach(this.body,new T.Mesh(down(lite?1850:30500),tint('coat',toy('lagoon','BODY FLAKE'))));
+    const capacity=coatBudget('fluffy');
+    this.fleece=attach(this.body,new T.Mesh(down(capacity.body),tint('coat',toy('lagoon','BODY FLAKE'))));
     this.fleece.renderOrder=1;
+    const socks=down(capacity.limb,'foot'),sleeves=down(capacity.limb,'arm');
+    this.socks=[];this.sleeves=[];
     const spike=plume();
     this.hornShapes=new Map([['classic',spike]]);
     const horn=tint('hornColor',toy('vanilla','CREST',.82,.38));
@@ -297,11 +301,22 @@ export class Puppet {
       const foot=tint('coat',toy('lagoon','LIMB FOOT',1,.18,s));
       const ft=group(this.root);
       ft.matrixAutoUpdate=false;
-      ball(ft,foot,0,0,0,...footRadii);
+      const heel=ball(ft,foot,0,0,0,...footRadii);
+      const sock=tint('coat',toy('lagoon','LIMB FOOT FLAKE',1,.18,s));
+      sock.uniforms.heel=foot.uniforms.heel;
+      const fuzz=attach(heel,new T.Mesh(socks,sock));
+      fuzz.renderOrder=1;this.socks.push(fuzz);
       const sole=group(ft);this.soles.push(sole);
       this.foot.push(ft);
       const hand=new Limb(this.body,arm,lite||modest?13:24,lite||modest?6:15);
       this.arms.push(hand);
+      const sleeve=tint('coat',toy('lagoon','LIMB SLEEVE FLAKE',1,.18,s));
+      const u=sleeve.uniforms;
+      u.startPaw.value=hand.a;u.endPaw.value=hand.b;
+      u.bendPaw.value=hand.curve;u.reference.value=hand.ref;
+      const hair=attach(hand,new T.Mesh(sleeves,sleeve));
+      hair.frustumCulled=false;hair.renderOrder=1;
+      this.sleeves.push(hair);
       const pad=group(this.body);
       this.mitts.push(pad);
       const eye=ball(this.body,toy('ink','EYE'),0,.164,0,.169,.19,.106);
@@ -345,10 +360,9 @@ export class Puppet {
   resize(unit,dpr,fibres=Infinity,level=0) {
     this.detail(level>=3);
     this.level=level;
-    this.fleece.visible=fibres>0;
+    this.fibres=this.lite?min(fibres,1850):fibres;
+    this.furStyle=null;
     this.materials.global.simple.value=level>=2;
-    const fur=this.fleece.geometry;
-    fur.setDrawRange(0,min(fur.attributes.position.count,3*fibres));
     const size=max(128,min(1120,Math.round(3.84*unit*dpr)));
     if(this.canvas.width!==size)this.renderer.setSize(size,size,false);
   }
@@ -360,6 +374,17 @@ export class Puppet {
   }
   dress(look=original){
     this.materials.dress(look);
+    const fur=look.fur||original.fur;
+    if(this.furStyle!==fur){
+      this.furStyle=fur;
+      const {pile,body,limb}=coatBudget(fur,this.fibres);
+      this.materials.global.pile.value=pile;
+      this.fleece.visible=body>0;
+      this.fleece.geometry.setDrawRange(0,body*3);
+      for(const m of [...this.sleeves,...this.socks]){
+        m.visible=limb>0;m.geometry.setDrawRange(0,limb*3);
+      }
+    }
     const horns=hornsOf(look),print=look.print;
     if(this.hornStyle!==horns){
       this.hornStyle=horns;
@@ -479,6 +504,7 @@ export class Puppet {
       if(contacts)joint(4+i,tmp.copy(ft.position).applyMatrix4(this.root.matrixWorld),height+.031);
       const arm=this.arms[i],{a,b:end,c,r0,r1}=p.arms[i];
       arm.bend(...a,...end,...c,r0,r1);
+      if(this.sleeves[i].visible)this.sleeves[i].material.uniforms.radii.value.set(r0,r1);
       joint(i,tmp.copy(arm.b).applyMatrix4(matrix),.18);
       if(contacts)joint(2+i,tmp.copy(arm.mid).applyMatrix4(matrix),.164);
       const pad=this.mitts[i];

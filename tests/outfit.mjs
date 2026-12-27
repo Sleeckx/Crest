@@ -35,6 +35,7 @@ try {
  await p.goto(file);await p.waitForFunction(()=>window.__crest);
  const first=await p.getAttribute('#fab img','src');
  await p.tap('#fab');await p.tap('[data-do=outfit]');await p.waitForTimeout(460);await check('open');
+ assert.ok(await p.isVisible('[data-look-tool=reset] svg path'),'Reset look has a visible icon');
  await select('coat','wisteria');await p.waitForTimeout(420);await check('lilac');
  await tab('horns');await select('horns','smooth');
  assert.ok(await p.isDisabled('[data-look=hornColor]'));
@@ -45,7 +46,7 @@ try {
  await p.tap('#tray .dismiss');await p.tap('#fab');await p.waitForTimeout(480);await shot('done');
  const changed=await p.getAttribute('#fab img','src');assert.notEqual(first,changed);
  await p.reload();await p.waitForFunction(()=>window.__crest);
- const expected={coat:'wisteria',horns:'buds',hornColor:'mint',print:'heart',padColor:'coral',hat:'bow'};
+ const expected={coat:'wisteria',horns:'buds',hornColor:'mint',print:'heart',padColor:'coral',hat:'bow',fur:'soft'};
  const look=()=>p.evaluate(keys=>Object.fromEntries(keys.map(k=>[k,__crest.game.memory[k]])),Object.keys(expected));
  assert.deepEqual(await look(),expected);
  assert.equal(await p.getAttribute('#fab img','src'),changed);

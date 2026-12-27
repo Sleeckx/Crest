@@ -55,15 +55,15 @@ test('malformed snapshots and old progress cannot erase the current score',t=>{
   assert.equal(tab.stars,40);assert.equal(tab.volley,9);
 });
 
-test('coat, horns and paw markings survive changes from another window',t=>{
+test('coat, fur, horns and paw markings survive changes from another window',t=>{
   const {values}=setup(t);
   const tab=readMemory();tab.stars=18;saveMemory(tab);
   const app=readMemory();
-  app.coat='wisteria';app.padColor='mint';app.print='heart';
+  app.coat='wisteria';app.fur='fluffy';app.padColor='mint';app.print='heart';
   app.horns='smooth';app.hat='bow';app.hornColor='rose';saveMemory(app);
   tab.stars+=2;saveMemory(tab);
   const final=readMemory();
-  assert.equal(final.stars,20);assert.equal(final.coat,'wisteria');
+  assert.equal(final.stars,20);assert.equal(final.coat,'wisteria');assert.equal(final.fur,'fluffy');
   assert.equal(final.hat,'bow');assert.equal(final.horns,'smooth');
   assert.equal(final.hornColor,'rose');assert.equal(final.print,'heart');
   assert.equal(final.padColor,'mint');

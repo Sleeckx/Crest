@@ -25,7 +25,7 @@
     "check:sing": "node tools/build.mjs --test && node tests/sing.mjs",
     "check:graphics": "node tools/build.mjs --test && node tests/levels.mjs && node tests/body-light.mjs",
     "check:performance": "node tools/build.mjs --test && node tests/phone-performance.mjs",
-    "check:outfit": "node tools/build.mjs --test && node tests/outfit.mjs && node tests/christmas.mjs",
+    "check:outfit": "node tools/build.mjs --test && node tests/fur.mjs && node tests/outfit.mjs && node tests/christmas.mjs",
     "check:treats": "node tools/build.mjs --test && node tests/treats.mjs",
     "check:feet": "node tools/build.mjs --test && node tests/feet.mjs",
     "check:bath": "node tools/build.mjs --test && node tests/bath.mjs",

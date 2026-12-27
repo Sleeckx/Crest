@@ -132,6 +132,10 @@ Surprise me|Verras me|Surpreende-me
 Horn color|Kleur van de hoorns|Cor dos chifres
 Pad color|Kleur van de zooltjes|Cor das almofadinhas
 Body color|Kleur van het lijfje|Cor do corpo
+Fur|Vacht|Pelo
+Short|Kort|Curto
+Soft|Zacht|Macio
+Fluffy|Pluizig|Fofo
 Lagoon|Lagune|Lagoa
 Ocean|Oceaan|Oceano
 Lilac|Lila|Lilás

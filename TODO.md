@@ -16,7 +16,7 @@
 
 ## Little signs of life
 
-- [ ] Let the player change fur density in Dress up. Match the arms and feet to the body with lighter but visible fuzz on the palms and soles. Test every coat at different graphics settings.
+- [x] Let the player change fur density in Dress up. Match the arms and feet to the body with lighter but visible fuzz on the palms and soles. Test every coat at different graphics settings.
 
 - [x] Look first, then turn his head towards what caught his eye.
 - [x] Vary his breathing with excitement, exertion and relaxation.

@@ -17,6 +17,7 @@ export const palette={
   coral:   ['#851933','#d22153','#f63c61','#ffad9a']
 };
 export const labels={
+  short:'Short',soft:'Soft',fluffy:'Fluffy',
   lagoon:'Lagoon',ocean:'Ocean',wisteria:'Lilac',berry:'Blossom',apricot:'Apricot',
   honey:'Honey',sprout:'Pistachio',cloud:'Marshmallow',mocha:'Cocoa',twilight:'Twilight',
   mint:'Mint',vanilla:'Vanilla',rose:'Rose',coral:'Cherry',
@@ -29,9 +30,9 @@ export const accents=['rose','coral','honey','vanilla','mint','ocean','wisteria'
 export const horns=['classic','smooth','twin','spiral','buds','bunny'];
 export const prints=['beans','heart','star','daisy','moon','spark'];
 export const styles={
-  coat:bodies,horns,hornColor:accents,print:prints,padColor:accents
+  coat:bodies,horns,hornColor:accents,print:prints,padColor:accents,fur:['short','soft','fluffy']
 };
-export const original={coat:'lagoon',horns:'classic',hornColor:'vanilla',print:'beans',padColor:'rose'};
+export const original={coat:'lagoon',horns:'classic',hornColor:'vanilla',print:'beans',padColor:'rose',fur:'soft'};
 export const styleKeys=Object.keys(styles);
 export const appearance=m=>Object.fromEntries(styleKeys.map(k=>[k,styles[k].includes(m[k])?m[k]:original[k]]));
 export const portraitKey=m=>[...styleKeys,'hat'].map(k=>m[k]).join('-')+

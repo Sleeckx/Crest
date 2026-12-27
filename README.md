@@ -94,6 +94,8 @@ Look for dreams about things you did together today, a sleepy grab for a slippin
 
 The big sun behind Crest sets as a nap begins or you start **Fireflies**. A crescent moon rises over the candy hills. Wake Crest or finish the game to watch the sunrise. You can even tap halfway through sunset to turn it around. With **Reduced motion** on, the sun and moon fade in place.
 
+In **Dress up → Body**, choose **Short**, **Soft** or **Fluffy** to change the fur on Crest’s body, arms and feet. Soft is the starting coat. The fur stays shorter on the palms and soles. On the lightest graphics settings the game uses a textured coat to save frames.
+
 Use **Paw → Dress up** for ten body colours, horn shapes (including no horns), coloured paw prints and accessories. The feet always match the coat. Pick the dice to try a surprise look or the curved arrow to return to the original. The tree opens five Christmas accessories from 6 December through 6 January, using local time. At midnight on 7 January, Crest returns to the regular horns and accessories you picked.
 
 Tap Crest’s name and then the portrait to save a square PNG. The installed version also offers that portrait to Chrome as its launcher icon. Android decides when to refresh an existing icon and may ask you to confirm a change. The portrait is rendered on the device and stays separate from the shared release files.
@@ -114,7 +116,7 @@ In **Drum solo**, tap either cymbal, the blue snare, the purple tom or the star 
 
 The arrows beside the song title switch tracks in the current mode. Tap the title to pick a specific song, or the square to stop. Music is optional. Sound effects begin with the first interaction.
 
-Crest targets 30 FPS or better during play. It measures delivered frames and reduces the cost of shadows, lights, fur, particles and rendering resolution when needed. On slower phones, the game also simplifies instruments and accessories and draws facial expressions directly on the body. At the two lowest settings, Crest reuses the background between changes, refreshes the stage lights less often and reuses the outlines of the five foam styles while they bounce and bend. Crest and the instruments keep moving on every frame, and a tap still lights up the stage at the moment of contact. Detail returns gradually as performance recovers. Photos always use the detailed model. Tilt, vibration and screen wake lock depend on device and browser permissions. Crest needs WebGL 2.
+Crest targets 30 FPS or better during play. It measures delivered frames and reduces the cost of shadows, lights, fur, particles and rendering resolution when needed. On slower phones, the game also simplifies instruments and accessories and draws facial expressions directly on the body. At the two lowest settings, Crest reuses the background between changes, refreshes the stage lights less often and reuses the outlines of the five foam styles while they bounce and bend. Crest and the instruments keep moving on every frame, and a tap still lights up the stage at the moment of contact. Detail returns gradually as performance recovers. Photos always use the detailed model. Shake gestures, vibration and screen wake lock depend on device and browser permissions. Crest needs WebGL 2.
 
 ## Development
 
@@ -128,7 +130,6 @@ Use Node.js 24 and run `npm ci`, then `npm test`. The unbundled game lives in `s
 - `npm run check:gestures` verifies Peekaboo, cheek squeezes, horn rubs, lifts and simulated sensors in phone-size Chrome.
 - `npm run check:bath` washes, styles and rinses with touch input in all three languages, including tool toggles, local foam, simultaneous tickles and stopping the water sound on release, cancellation or opening the camera.
 - `npm run check:garden` checks the butterfly transfer, hidden flower and return gesture with touch events in portrait and landscape.
-- `npm run check:nap` verifies the bedtime animation, dreams, wake-up and a goodnight kiss on all three favourite toys.
 - `npm run check:five` taps the rendered paw after a win at both edges of a small phone screen and checks the follow-up.
 - `npm run check:phone` checks the Call tile in three languages, shuffled friends across a reload, both sides of the conversation, rotation, hang-ups and touch reactions in offline Chrome.
 - `npm run check:speech` renders Crest’s recorded syllables in Chrome and measures the joins inside words, deliberate pauses, lip timing and interruptions.
@@ -138,7 +139,8 @@ Use Node.js 24 and run `npm ci`, then `npm test`. The unbundled game lives in `s
 - `npm run check:contact` tests petting and playing at the same time, spontaneous chatter and snack placement against the rendered lips in Chrome.
 - `npm run check:treats` checks queued treats, distinct calls and lip movements with the music off in offline Chrome.
 - `npm run check:feet` checks that the feet stay connected and match the touch targets across 64 phone poses. Use `LEVEL=6 npm run check:feet` for the lightest graphics setting.
-- `npm run check:outfit` verifies live colours, matching feet, horn shapes, saved looks, custom portraits and both Christmas date boundaries. `npm run check:nap` checks the sunset, moonrise, reduced motion, yawn, music, dreaming, early wake and timer resets. It also checks the position of plush eyes, horns and accessories across 864 poses on a tall phone.
+- `npm run check:outfit` verifies fur on bent arms and squashed feet, live colours, horn shapes, saved looks, custom portraits and both Christmas date boundaries. It checks full and reduced graphics and the controls on small phones.
+- `npm run check:nap` checks sunset, moonrise, reduced motion, yawning, music, dreams, early waking and timer resets. It verifies the position of plush eyes, horns and accessories across 864 poses and taps all three toys for a goodnight kiss.
 - `npm run check:updates` tests release changes and interrupted updates. `npm run check:sing` tests both playlists, playback controls and interactive vocals offline. `npm run check:tickles` checks repeated foot tickles, laughs and lift sounds in Chrome. `npm run check:portugal` checks translated menus at three phone sizes. `npm run check:performance` measures frame times in a 360 × 760 Chrome test with a 3× CPU slowdown. Use `BENCH_PLAY=1 BENCH_MUSIC=1 npm run check:performance` to play with the duck, switch hairstyles, rinse the foam and tap along to songs.
 - `npm run publish:files` rebuilds and copies the deployable files to the repository root. Commit the generated files together with the source changes. GitHub Pages serves the root of `main`.
 

@@ -31,6 +31,11 @@ function colors(key,m){
     return '<button'+attrs(key,id,m)+' style="--deep:'+low+';--mid:'+mid+';--light:'+high+';--shine:'+shine+'"><i></i></button>';
   }).join('')+'</div>';
 }
+function furOptions(m){
+  return '<div class="furOptions" role="group" aria-label="'+tr('Fur')+'">'+
+    '<span>'+tr('Fur')+'</span>'+styles.fur.map(id=>
+      '<button'+attrs('fur',id,m)+'>'+nameOf('fur',id)+'</button>').join('')+'</div>';
+}
 function portraitsOf(ui,key){
   const m=ui.m,items=itemsFor(key),year=christmasYear();
   const images=key==='print'?items.map(id=>padArt(m,id)):portraits(ui.scene,items.map(id=>apply({...m},key,id,year)),key==='festive'?158:108).map(c=>c.toDataURL());
@@ -78,14 +83,17 @@ export class Outfit {
     if(!this.year&&this.tab==='festive')this.tab='coat';
     const {ui,icon}=this,m=ui.m,key=this.tab;
     const frame=box();
-    const tools='<button data-look-tool="reset" aria-label="'+tr('Reset look')+'" title="'+tr('Reset look')+'">'+icon('reload')+'</button>'+
+    const tools='<button data-look-tool="reset" aria-label="'+tr('Reset look')+'" title="'+tr('Reset look')+'">'+icon('resetLook')+'</button>'+
       '<button data-look-tool="shuffle" aria-label="'+tr('Surprise me')+'" title="'+tr('Surprise me')+'">'+dice+'</button>';
     const tabs=Object.entries(categories).map(([k,label])=>'<button data-look-tab="'+k+'" aria-pressed="'+(key===k)+'">'+tr(label)+'</button>').join('')+
       (this.year?'<button data-look-tab="festive" aria-label="'+tr('Christmas')+'" title="'+tr('Christmas')+'" aria-pressed="'+(key==='festive')+'">'+tree+'</button>':'');
     frame.innerHTML='<div class="lookTools">'+tools+'</div><div class="lookTabs'+(this.year?' december':'')+'" role="group" aria-label="'+tr('Dress up')+'">'+tabs+'</div>'+
       '<div class="lookOptions"></div><div class="description"><b aria-live="polite"></b>'+(key==='festive'?'<small>'+tr('6 Dec – 6 Jan')+'</small>':'')+'</div>';
     const options=frame.querySelector('.lookOptions');
-    if(key==='coat')options.innerHTML=colors(key,m);
+    if(key==='coat'){
+      options.innerHTML=colors(key,m);
+      frame.querySelector('.description').insertAdjacentHTML('beforeend',furOptions(m));
+    }
     if(key==='horns')options.innerHTML=portraitsOf(ui,key)+colors('hornColor',m);
     if(key==='print')options.innerHTML=portraitsOf(ui,key)+colors('padColor',m);
     if(key==='hat'||key==='festive')options.innerHTML=portraitsOf(ui,key);
@@ -119,6 +127,7 @@ export class Outfit {
       if(this.tab==='festive')apply(m,'festive',pick(festive.slice(1).filter(id=>id!==m.festive)),this.year);
       else Object.assign(m,everyday);
       m.coat=pick(styles.coat.filter(k=>k!==m.coat));
+      m.fur=pick(styles.fur);
       m.horns=pick(styles.horns);m.hat=pick(wardrobe);
       m.hornColor=pick(styles.hornColor.filter(k=>k!==m.coat));
       m.padColor=pick(styles.padColor.filter(k=>k!==m.coat));

@@ -1,7 +1,7 @@
 import * as T from 'three';
 import {radiusAt,bellyX,bellyZ,footRadii} from './feet.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {PI,TAU,sin,cos,sqrt,max,min,abs,seeded,mix} from './math.js';
+import {PI,TAU,sin,cos,sqrt,max,min,abs,seeded,mix,clamp} from './math.js';
 
 const vec=(x=0,y=0,z=0)=>new T.Vector3(x,y,z);
 let sphere,smallSphere,lite;
@@ -108,20 +108,31 @@ export function pear(m=lite?36:78,n=lite?24:56) {
   return g;
 }
 
-// Short tapered fibres follow the surface in object space, even around the outline.
-export function down(strands=26000) {
-  const g=new T.BufferGeometry(),r=seeded(885);
+// The roots always live on the skin. Feet follow their unit sphere and
+// the elbow bend turns each arm's unit cross section into a curved tube.
+export function down(strands=26000,part='body') {
+  const arm=part==='arm',foot=part==='foot';
+  const g=new T.BufferGeometry(),r=seeded(arm?875:foot?824:885);
+  const section=arm?new Float32Array(strands*3):null;
   const position=new Float32Array(strands*9),normal=new Float32Array(strands*9),uv=new Float32Array(strands*6);
   const N=vec(),P=vec(),tangent=vec(),B=vec(),side=vec(),tip=vec(),left=vec();
   for(let k=0;k<strands;k++){
-    const a=TAU*(r()-.5),y=r()*2-1;
-    bodyNormal(a,y,N);bodyPoint(a,y,P);
-    tangent.set(cos(a),0,-sin(a)).normalize();
+    const a=TAU*(r()-.5),u=r();
+    if(arm||foot){
+      const t=u*1.52-.26;
+      const y=foot?u*2-1:(t-clamp(t))/.26,rad=sqrt(max(0,1-y*y));
+      P.set(rad*sin(a),y,rad*cos(a));N.copy(P);
+      if(arm)section.fill(clamp(t),k*3,k*3+3);
+    }else{
+      bodyNormal(a,u*2-1,N);bodyPoint(a,u*2-1,P);
+    }
+    if(arm||foot)tangent.set(cos(a),0,-sin(a));
+    else tangent.set(bellyX*cos(a),0,-bellyZ*sin(a)).normalize();
     B.crossVectors(N,tangent).normalize();
-    const len=.008+r()**3*.017;
-    side.copy(tangent).multiplyScalar(.002+r()*.0042).applyAxisAngle(N,r()*PI);
-    tip.copy(P).addScaledVector(N,len).addScaledVector(tangent,(r()-.5)*.021).addScaledVector(B,(r()-.75)*.022);
-    P.addScaledVector(N,-.002);
+    const scale=arm?5.7:foot?3.53:1;
+    side.copy(tangent).multiplyScalar((.0028+r()*.0051)*scale).applyAxisAngle(N,r()*PI);
+    tip.copy(P).addScaledVector(tangent,(r()-.5)*.024*scale).addScaledVector(B,(r()-.75)*.025*scale);
+    P.addScaledVector(N,-.002*scale);
     left.copy(P).sub(side).toArray(position,k*9);P.add(side).toArray(position,k*9+3);tip.toArray(position,k*9+6);
     const f=r();
     for(let i=0;i<3;i++){
@@ -131,6 +142,7 @@ export function down(strands=26000) {
   g.setAttribute('position',new T.BufferAttribute(position,3));
   g.setAttribute('normal',new T.BufferAttribute(normal,3));
   g.setAttribute('uv',new T.BufferAttribute(uv,2));
+  if(arm)g.setAttribute('section',new T.BufferAttribute(section,1));
   return g;
 }
 
