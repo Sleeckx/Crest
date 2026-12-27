@@ -53,6 +53,46 @@ test('only a settled garden is safe, including when a separate Together panel st
   }
 });
 
+for(const name of ['highFive','butterfly','present','nap']){
+  test('an update arriving during '+name+' waits for the garden and preserves the coat',async t=>{
+    const {g,step,until}=garden({settings:{fur:'fluffy'}});
+    const {workers,releases,trace}=launch(t,{online:false});
+    await settle();
+    const ui={...panel(),game:g,updateMemory(){trace.push('save '+g.memory.fur)}};
+    g.events.controlsVisible=()=>!!releases.pending;
+    if(name==='highFive'){
+      g.startGame('pairs');
+      g.play.celebrate(g.x,.631,true);
+      g.endGame();
+    }else if(name==='nap')g.act('nap');
+    else g.begin(name,{personal:true,side:1,auto:true});
+    step(.7);
+    assert.equal(g.name,name);
+    workers.report('b');
+    releases.step(ui,1);
+    step(.6);
+    assert.equal(g.name,name);
+    releases.step(ui,2);
+    assert.deepEqual(trace,['play','refresh']);
+    if(name==='nap'){
+      // The short idle gap before a chosen wake-up cuddle isn't safe.
+      g.feelings.pick=()=>'snuggle';
+      g.act('nap');
+      until(()=>g.action.pending==='snuggle');
+      releases.step(ui,3);
+      until(()=>g.name==='snuggle');
+      step(.72);
+      releases.step(ui,4);
+      assert.deepEqual(trace,['play','refresh']);
+    }else g.attend();
+    until(()=>g.name==='idle'&&!g.action.pending&&g.action.time>.2);
+    assert.equal(g.name,'idle');
+    releases.step(ui,5);
+    releases.step(ui,6);
+    assert.deepEqual(trace,['play','refresh','save fluffy','reload']);
+  });
+}
+
 test('real canceled touches, a pending peek, Memory and its exit each defer a verified update',async t=>{
   const {g,s,step}=garden();
   const {workers,releases,trace}=launch(t,{online:false});

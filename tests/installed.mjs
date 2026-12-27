@@ -56,6 +56,7 @@ try {
     const path=await page.getAttribute('link[rel=manifest]','href');
     if(color){
       await page.tap('[data-look=coat][data-choice='+color+']');
+      await page.tap('[data-look=fur][data-choice=fluffy]');
       await page.tap('[data-look-tab=horns]');
       await page.tap('[data-look=horns][data-choice=buds]');
       await page.tap('[data-look-tab=print]');
@@ -128,11 +129,13 @@ try {
   await app.locator('body[data-ready=true]').waitFor();
   const actual=await app.evaluate(()=>({
     url:location.href,offline:!navigator.onLine,app:matchMedia('(display-mode: standalone)').matches,
+    fur:JSON.parse(localStorage.getItem('crest.memories.v1')).fur,
     prompt:localStorage.getItem('crest.home-screen.v1'),
     name:document.getElementById('name').textContent,seen:document.getElementById('takeHome').hidden
   }));
   console.log('Installed and reopened',actual);
   assert.equal(actual.name,'Bibi');
+  assert.equal(actual.fur,'fluffy');
   assert.equal(actual.prompt,'installed');assert(actual.offline&&actual.app&&actual.seen);
   await app.tap('#fab');
   await app.tap('[data-do=settings]');

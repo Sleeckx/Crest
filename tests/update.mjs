@@ -123,6 +123,7 @@ async function verified(page,candies=24){
   await assertSilent(page);
   assert.equal(await page.textContent('#name'),'Fofinho');
   assert.equal(await page.textContent('#candies'),String(candies));
+  assert.equal((await memory(page)).fur,'fluffy');
 }
 const active=page=>page.evaluate(()=>window.offerUI?.game.name);
 try {
@@ -134,7 +135,7 @@ try {
   await page.evaluate(key=>{
     const memory=JSON.parse(localStorage.getItem(key));
     localStorage.setItem('crest.home-screen.v1','installed');
-    localStorage.setItem(key,JSON.stringify({...memory,name:'Fofinho',candies:24,lang:'pt',music:false}));
+    localStorage.setItem(key,JSON.stringify({...memory,name:'Fofinho',candies:24,lang:'pt',music:false,fur:'fluffy'}));
   },key);
   await page.close();
   page=await launch();await ready(page);
@@ -211,8 +212,12 @@ try {
   await assertSilent(page);
 
   await page.tap('[data-do=finish]');
-  // Ending a game opens the controls. Settings should also be safe
-  // even though the simulation is back to idle behind the panel.
+  // An already pending update reserves the quiet moment after a game.
+  // Do not start a fresh invitation, or reload while the rail is open.
+  assert.equal(await active(page),'idle');
+  assert.equal(await page.getAttribute('#fab','aria-expanded'),'true');
+  assert.equal(await count(page),1);
+  // Settings should also be safe when the garden returns to idle.
   await page.tap('[data-do=settings]');
   await page.waitForSelector('#language:visible');
   await page.selectOption('#language','nl');
@@ -233,6 +238,7 @@ try {
   await assertSilent(app);await app.close();
   assert.equal(updated.lang,'nl');assert.equal(await page.getAttribute('html','lang'),'nl');
   assert.equal(updated.music,false);
+  assert.equal(updated.fur,'fluffy');
   assert.deepEqual((await timeline(page)).filter(([, ,e])=>e==='ready'),[[1,'b','ready'],[2,'c','ready']]);
   console.log('C reached the idle app first and waited through Bubbles and Settings in the browser. Both saves survived.');
   await ctx.setOffline(true);
@@ -241,6 +247,7 @@ try {
   assert.equal(await page.evaluate(()=>navigator.onLine),false);
   await assertSilent(page);
   assert.equal((await memory(page)).bubbles,updated.bubbles);
+  assert.equal((await memory(page)).fur,'fluffy');
   assert.equal(await page.textContent('#name'),'Fofinho');
   assert.equal(await count(page),1);
   console.log('Updated release and progress available offline.');
